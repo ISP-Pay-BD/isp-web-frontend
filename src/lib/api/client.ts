@@ -121,9 +121,15 @@ export function getMemoryAccessToken(): string | null {
 /** Session-expiry hook, wired by the auth store (avoids an import cycle). */
 let onSessionExpired: (() => void) | null = null;
 let onTokenRefreshed: ((token: string) => void) | null = null;
-export function registerAuthHandlers(handlers: { onSessionExpired: () => void; onTokenRefreshed: (token: string) => void }) {
+let isAuthenticatedCheck: (() => boolean) | null = null;
+export function registerAuthHandlers(handlers: {
+  onSessionExpired: () => void;
+  onTokenRefreshed: (token: string) => void;
+  isAuthenticated?: () => boolean;
+}) {
   onSessionExpired = handlers.onSessionExpired;
   onTokenRefreshed = handlers.onTokenRefreshed;
+  isAuthenticatedCheck = handlers.isAuthenticated ?? null;
 }
 
 let refreshPromise: Promise<string> | null = null;
@@ -166,10 +172,30 @@ async function refreshAccessToken(): Promise<string> {
   return accessToken;
 }
 
-// Request Interceptor: Attach Access Token and Subdomain Tenant Slug
+function isPublicRequest(config: InternalAxiosRequestConfig): boolean {
+  if (config.withCredentials === false) return true;
+  const url = config.url ?? '';
+  return (
+    url.includes('/v1/auth/') ||
+    url.includes('/v1/public/') ||
+    /(^|\/)(v1\/)?common\//.test(url) ||
+    /\/auth\/(login|refresh|logout)(\?|$)/.test(url)
+  );
+}
+
+// Request Interceptor: Ensure Access Token (for protected routes), Attach Token & Subdomain Tenant Slug
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = getMemoryAccessToken();
+  async (config: InternalAxiosRequestConfig) => {
+    let token = getMemoryAccessToken();
+    const hasPersistedSession = isAuthenticatedCheck ? isAuthenticatedCheck() : true;
+    if (!token && hasPersistedSession && !isPublicRequest(config)) {
+      try {
+        token = await ensureAccessToken();
+      } catch {
+        onSessionExpired?.();
+        return Promise.reject(new ApiError('Your session has expired. Please sign in again.', 401, 'UNAUTHORIZED'));
+      }
+    }
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }

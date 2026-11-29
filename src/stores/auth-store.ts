@@ -127,6 +127,7 @@ export const useAuthStore = create<AuthState>()(
 
 // The HTTP client refreshes tokens and detects dead sessions; keep the store in sync.
 registerAuthHandlers({
+  isAuthenticated: () => useAuthStore.getState().isAuthenticated,
   onTokenRefreshed: (token) => useAuthStore.setState({ token }),
   onSessionExpired: () => {
     useAuthStore.getState().logout();
