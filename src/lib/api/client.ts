@@ -40,7 +40,7 @@ export const apiClient = axios.create({
 });
 
 /** Bare client for the refresh call — no interceptors, so no 401 loop. */
-const refreshClient = axios.create({
+export const refreshClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
@@ -129,7 +129,10 @@ export function registerAuthHandlers(handlers: { onSessionExpired: () => void; o
 let refreshPromise: Promise<string> | null = null;
 
 async function refreshAccessToken(): Promise<string> {
-  const refreshToken = typeof window !== 'undefined' ? localStorage.getItem(REFRESH_STORAGE_KEY) : null;
+  const refreshToken =
+    typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function'
+      ? window.localStorage.getItem(REFRESH_STORAGE_KEY)
+      : null;
 
   // POST /api/v1/auth/refresh (uses HttpOnly isp_refresh cookie, or legacy refresh_token if present)
   const res = await refreshClient.post<ApiResponse<{ access_token: string; refresh_token?: string }>>(
@@ -138,8 +141,8 @@ async function refreshAccessToken(): Promise<string> {
   );
   const accessToken = res.data?.data?.access_token;
   if (!accessToken) throw new ApiError('Session expired', 401, 'UNAUTHORIZED');
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(REFRESH_STORAGE_KEY);
+  if (typeof window !== 'undefined' && typeof window.localStorage?.removeItem === 'function') {
+    window.localStorage.removeItem(REFRESH_STORAGE_KEY);
   }
   setMemoryAccessToken(accessToken);
   onTokenRefreshed?.(accessToken);
@@ -168,13 +171,17 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const hadToken = Boolean(originalRequest?.headers?.Authorization);
+    const hasMemoryToken = Boolean(getMemoryAccessToken());
+    const isAuthEndpoint =
+      Boolean(originalRequest?.url?.includes('/v1/auth/')) ||
+      /\/auth\/(login|refresh|logout)(\?|$)/.test(originalRequest?.url ?? '');
 
     if (
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
-      hadToken &&
-      !originalRequest.url?.includes('/v1/auth/')
+      (hadToken || !hasMemoryToken) &&
+      !isAuthEndpoint
     ) {
       originalRequest._retry = true;
       try {

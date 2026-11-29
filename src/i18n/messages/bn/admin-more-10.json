@@ -310,6 +310,8 @@
         "emptyLedger": "এই POP-এর জন্য এখনও কোনো ফান্ডিং রেকর্ড হয়নি।"
       },
       "resellers": {
+        "allowNegative": "নেগেটিভ ব্যালেন্স অনুমতি দিন",
+        "disableNegative": "নেগেটিভ ব্যালেন্স বন্ধ করুন",
         "prepaid": "প্রিপেইড",
         "postpaid": "পোস্টপেইড",
         "colHub": "POP রিসেলার হাব",

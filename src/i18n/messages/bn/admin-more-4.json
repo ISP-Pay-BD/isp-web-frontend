@@ -72,6 +72,8 @@
         }
       },
       "routerDetail": {
+        "importing": "ইম্পোর্ট হচ্ছে…",
+        "importSecrets": "সিক্রেট ইম্পোর্ট করুন",
         "architecture": "আর্কিটেকচার",
         "backToRouters": "রাউটারের তালিকায় ফিরুন",
         "board": "বোর্ড",

@@ -94,7 +94,11 @@ export function useTicketStatus(id: string) {
 export function useTransferTicket(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (employeeIds: string[]) => http.post('/v1/staff-tickets/transfer', { ticket_ids: [id], employee_ids: employeeIds }),
+    mutationFn: (employeeIds: string[]) =>
+      http.post('/v1/staff-tickets/transfer', {
+        ticket_ids: [Number(id)],
+        employee_ids: employeeIds.map(Number),
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: supportKeys.detail(id) });
       qc.invalidateQueries({ queryKey: ['admin', 'support', 'list'] });

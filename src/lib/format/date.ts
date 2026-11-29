@@ -36,6 +36,11 @@ export function formatDateIso(value: string | Date | number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Calendar YYYY-MM-DD in Asia/Dhaka (UTC+6), never UTC. */
+export function formatDhakaDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BD_TZ }).format(date);
+}
+
 /** Relative short label e.g. "in 3 days" / "2 days ago" */
 export function formatRelativeDays(value: string | Date | number, now = new Date()): string {
   const date = value instanceof Date ? value : new Date(value);

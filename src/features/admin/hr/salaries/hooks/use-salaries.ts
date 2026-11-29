@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hrService, type RawRow } from '@/lib/api/services/employee.service';
 import { num, str } from '@/lib/api/case';
+import { formatDhakaDate } from '@/lib/format/date';
 import { hrKeys } from '../../shared/keys';
 import type { PaymentStatus, SalaryBreakdown, SalaryPaymentFormData, SalaryPaymentItem, SalaryPaymentSummary } from '../types';
 
@@ -85,13 +86,25 @@ export function useSalaryBreakdown(employeeId: string, month: string, year: numb
   });
 }
 
+function takaToCents(value: string | number): number {
+  const s = String(value).trim();
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(s);
+  if (!match) return Math.round(Number(s) * 100);
+  const whole = Number(match[1]);
+  const frac = (match[2] ?? '').padEnd(3, '0');
+  const cents = Number(frac.slice(0, 2));
+  const roundUp = Number(frac[2]) >= 5 ? 1 : 0;
+  return whole * 100 + cents + roundUp;
+}
+
 export function useRecordSalaryPayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: SalaryPaymentFormData) =>
       hrService.createPayment({
         employee_id: Number(v.employeeId),
-        amount: v.amount,
+        amount_cents: takaToCents(v.amount),
+        paid_at: formatDhakaDate(),
         month: v.month,
         year: v.year,
         status: v.status,
