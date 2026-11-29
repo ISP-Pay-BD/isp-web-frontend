@@ -19,12 +19,19 @@ export function AuthGuard({ allowedRoles, children }: AuthGuardProps) {
   const hydrated = useAuthHydrated();
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const authReady = useAuthStore((s) => s.authReady);
+  const restoreSession = useAuthStore((s) => s.restoreSession);
 
   useEffect(() => {
     if (!hydrated) return;
 
     if (!isAuthenticated || !user) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+      return;
+    }
+
+    if (!authReady) {
+      void restoreSession();
       return;
     }
 
@@ -39,9 +46,9 @@ export function AuthGuard({ allowedRoles, children }: AuthGuardProps) {
         user.role === 'user' ? '/customer/subscription?expired=1' : '/admin/subscription?expired=1';
       router.replace(target);
     }
-  }, [hydrated, isAuthenticated, user, allowedRoles, pathname, router]);
+  }, [hydrated, isAuthenticated, user, authReady, restoreSession, allowedRoles, pathname, router]);
 
-  if (!hydrated || !isAuthenticated || !user) {
+  if (!hydrated || !isAuthenticated || !user || !authReady) {
     return <PageSkeleton variant="dashboard" rows={6} />;
   }
 

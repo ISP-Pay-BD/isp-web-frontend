@@ -81,9 +81,12 @@ export function PortalHeader({ portal }: PortalHeaderProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const authReady = useAuthStore((s) => s.authReady);
+
   useEffect(() => {
+    if (!authReady) return;
     notificationService.getUnreadCount().then((count) => setUnreadNotifications(count));
-  }, []);
+  }, [authReady]);
 
   const loadNotifications = useCallback(async () => {
     const list = await notificationService.getNotifications(1, 10);

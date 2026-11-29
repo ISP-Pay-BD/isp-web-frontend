@@ -128,6 +128,23 @@ export function registerAuthHandlers(handlers: { onSessionExpired: () => void; o
 
 let refreshPromise: Promise<string> | null = null;
 
+function refreshAccessTokenSingleFlight(): Promise<string> {
+  refreshPromise ??= refreshAccessToken().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+/**
+ * Ensures an in-memory access token exists, calling the single-flight refresh
+ * endpoint at most once if no token is currently in memory.
+ */
+export async function ensureAccessToken(): Promise<string> {
+  const existing = getMemoryAccessToken();
+  if (existing) return existing;
+  return refreshAccessTokenSingleFlight();
+}
+
 async function refreshAccessToken(): Promise<string> {
   const refreshToken =
     typeof window !== 'undefined' && typeof window.localStorage?.getItem === 'function'
@@ -185,10 +202,7 @@ apiClient.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        refreshPromise ??= refreshAccessToken().finally(() => {
-          refreshPromise = null;
-        });
-        const token = await refreshPromise;
+        const token = await refreshAccessTokenSingleFlight();
         originalRequest.headers.Authorization = `Bearer ${token}`;
         return apiClient(originalRequest);
       } catch {

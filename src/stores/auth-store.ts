@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, UserRole } from '@/types/auth';
 import { clearAuthCookie, setAuthCookie } from '@/lib/auth/session-cookie';
-import { registerAuthHandlers, setMemoryAccessToken } from '@/lib/api/client';
+import { ensureAccessToken, getMemoryAccessToken, registerAuthHandlers, setMemoryAccessToken } from '@/lib/api/client';
 import { queryClient } from '@/lib/query-client';
 
 import { authService } from '@/lib/api/services/auth.service';
@@ -15,7 +15,10 @@ interface AuthState {
   isAuthenticated: boolean;
   /** False until zustand persist rehydrates from localStorage */
   hasHydrated: boolean;
+  /** True once an in-memory access token is confirmed (login or boot refresh). */
+  authReady: boolean;
   setHasHydrated: (value: boolean) => void;
+  restoreSession: () => Promise<boolean>;
   login: (email: string, password?: string, otp?: string, tenantSlug?: string) => Promise<User>;
   logout: () => void;
   syncSessionCookie: () => void;
@@ -33,8 +36,28 @@ export const useAuthStore = create<AuthState>()(
       token: null,
       isAuthenticated: false,
       hasHydrated: false,
+      authReady: false,
 
       setHasHydrated: (value) => set({ hasHydrated: value }),
+
+      restoreSession: async () => {
+        const existing = getMemoryAccessToken();
+        if (existing) {
+          set({ token: existing, authReady: true });
+          return true;
+        }
+        try {
+          const token = await ensureAccessToken();
+          set({ token, authReady: true });
+          return true;
+        } catch {
+          get().logout();
+          if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+            window.location.assign('/login?expired=1');
+          }
+          return false;
+        }
+      },
 
       login: async (email, password = '', otp, tenantSlug) => {
         const response = await authService.login({
@@ -50,6 +73,7 @@ export const useAuthStore = create<AuthState>()(
           user: response.user,
           token: response.token,
           isAuthenticated: true,
+          authReady: true,
         });
         setAuthCookie({
           userId: response.user.id,
@@ -62,7 +86,7 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         authService.logout().catch(() => {});
         setMemoryAccessToken(null);
-        set({ user: null, token: null, isAuthenticated: false });
+        set({ user: null, token: null, isAuthenticated: false, authReady: false });
         queryClient.clear();
         clearAuthCookie();
       },
