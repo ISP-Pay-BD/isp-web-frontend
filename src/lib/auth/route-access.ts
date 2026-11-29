@@ -38,6 +38,24 @@ export function getRoleForPath(pathname: string): UserRole | null {
   return null;
 }
 
+/** Admin routes that are tenant-admin only and must be blocked for resellerAdmin. */
+export const RESELLER_BLOCKED_PREFIXES = [
+  '/admin/inventory',
+  '/admin/purchase',
+  '/admin/user-access',
+  '/admin/wallet',
+  '/admin/recycle-bin',
+  '/admin/developers',
+  '/admin/pop/package-profit',
+  '/admin/reports/btrc',
+  '/admin/reports/usage',
+  '/admin/collections/cashbook',
+];
+
+export function isResellerBlockedPath(pathname: string): boolean {
+  return RESELLER_BLOCKED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 export function isRoleAllowedForPrefix(role: UserRole, pathname: string): boolean {
   if (role === 'employee' && (pathname.startsWith('/employee') || pathname.startsWith('/admin'))) {
     return true;
@@ -69,6 +87,10 @@ export function canAccessPath(
   pathname: string,
 ): { allowed: boolean; reason?: 'unauthenticated' | 'wrong_role' | 'expired' } {
   if (!isRoleAllowedForPrefix(role, pathname)) {
+    return { allowed: false, reason: 'wrong_role' };
+  }
+
+  if (role === 'resellerAdmin' && isResellerBlockedPath(pathname)) {
     return { allowed: false, reason: 'wrong_role' };
   }
 

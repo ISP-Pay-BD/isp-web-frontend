@@ -41,10 +41,14 @@ export function AuthGuard({ allowedRoles, children }: AuthGuardProps) {
     }
 
     const access = canAccessPath(user.role, user.status, pathname);
-    if (!access.allowed && access.reason === 'expired') {
-      const target =
-        user.role === 'user' ? '/customer/subscription?expired=1' : '/admin/subscription?expired=1';
-      router.replace(target);
+    if (!access.allowed) {
+      if (access.reason === 'expired') {
+        const target =
+          user.role === 'user' ? '/customer/subscription?expired=1' : '/admin/subscription?expired=1';
+        router.replace(target);
+        return;
+      }
+      router.replace('/403');
     }
   }, [hydrated, isAuthenticated, user, authReady, restoreSession, allowedRoles, pathname, router]);
 
@@ -52,7 +56,7 @@ export function AuthGuard({ allowedRoles, children }: AuthGuardProps) {
     return <PageSkeleton variant="dashboard" rows={6} />;
   }
 
-  if (!allowedRoles.includes(user.role)) {
+  if (!allowedRoles.includes(user.role) || !canAccessPath(user.role, user.status, pathname).allowed) {
     return <PageSkeleton variant="dashboard" rows={6} />;
   }
 

@@ -188,4 +188,43 @@ describe('apiClient 401 refresh behavior (R-1)', () => {
     expect(commonCalls).toBe(1);
     expect(onSessionExpired).not.toHaveBeenCalled();
   });
+
+  it('waits for /v1/auth/refresh before sending /v1/auth/me when memory token is empty', async () => {
+    let refreshCalls = 0;
+    let meCalls = 0;
+
+    const adapter: AxiosAdapter = async (config) => {
+      const url = config.url ?? '';
+      if (url.includes('/v1/auth/refresh')) {
+        refreshCalls += 1;
+        return {
+          data: { data: { access_token: 'boot-token' } },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      if (url.includes('/v1/auth/me')) {
+        meCalls += 1;
+        expect(config.headers.Authorization).toBe('Bearer boot-token');
+        return {
+          data: { data: { id: 42, role: 'employee' } },
+          status: 200,
+          statusText: 'OK',
+          headers: new AxiosHeaders(),
+          config,
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+    apiClient.defaults.adapter = adapter;
+    refreshClient.defaults.adapter = adapter;
+
+    const res = await apiClient.get('/v1/auth/me');
+    expect(res.data.data).toEqual({ id: 42, role: 'employee' });
+    expect(refreshCalls).toBe(1);
+    expect(meCalls).toBe(1);
+    expect(getMemoryAccessToken()).toBe('boot-token');
+  });
 });

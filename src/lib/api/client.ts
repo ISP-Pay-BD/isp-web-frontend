@@ -172,14 +172,16 @@ async function refreshAccessToken(): Promise<string> {
   return accessToken;
 }
 
+const PUBLIC_AUTH_URL_RE =
+  /\/(?:v1\/)?auth\/(login|refresh|logout|forgot-password|reset-password|register|otp\/verify|2fa\/verify|verify-otp|verify-2fa|tenants|tenant-picker|select-tenant|debug-accounts)(\?|$)/;
+
 function isPublicRequest(config: InternalAxiosRequestConfig): boolean {
   if (config.withCredentials === false) return true;
   const url = config.url ?? '';
   return (
-    url.includes('/v1/auth/') ||
+    PUBLIC_AUTH_URL_RE.test(url) ||
     url.includes('/v1/public/') ||
-    /(^|\/)(v1\/)?common\//.test(url) ||
-    /\/auth\/(login|refresh|logout)(\?|$)/.test(url)
+    /(^|\/)(v1\/)?common\//.test(url)
   );
 }
 
@@ -215,9 +217,7 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const hadToken = Boolean(originalRequest?.headers?.Authorization);
     const hasMemoryToken = Boolean(getMemoryAccessToken());
-    const isAuthEndpoint =
-      Boolean(originalRequest?.url?.includes('/v1/auth/')) ||
-      /\/auth\/(login|refresh|logout)(\?|$)/.test(originalRequest?.url ?? '');
+    const isAuthEndpoint = PUBLIC_AUTH_URL_RE.test(originalRequest?.url ?? '');
 
     if (
       error.response?.status === 401 &&
