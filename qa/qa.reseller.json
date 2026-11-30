@@ -54,7 +54,6 @@
     "/platform/settings": "^/platform/settings/software$",
     "/platform/support": "^/platform/support-tickets$",
     "/admin/collections/cashbook": "^/403$",
-    "/admin/customers/1041/subscription": "^/403$",
     "/admin/developers": "^/403$",
     "/admin/inventory/assign": "^/403$",
     "/admin/inventory/categories": "^/403$",
@@ -71,7 +70,8 @@
     "/admin/reports/btrc": "^/403$",
     "/admin/reports/usage": "^/403$",
     "/admin/user-access": "^/403$",
-    "/admin/wallet": "^/403$"
+    "/admin/wallet": "^/403$",
+    "/admin/customers/[id]/subscription": "^/403$"
   },
   "allowEmptyRoutes": [],
   "accessProbes": [],
