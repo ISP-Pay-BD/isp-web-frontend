@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   transformBackendCustomer,
   transformBackendDashboardStats,
@@ -6,6 +6,15 @@ import {
 } from '@/lib/api/adapters/admin.adapter';
 
 describe('admin.adapter', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T10:00:00+06:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('transforms backend customer payload into frontend Customer model', () => {
     const raw = {
       id: 55,
@@ -83,5 +92,21 @@ describe('admin.adapter', () => {
     expect(area.name).toBe('Mirpur');
     expect(area.subareas).toHaveLength(2);
     expect(area.subareas[0].name).toBe('Section 1');
+  });
+
+  it('treats date-only will_expire as active until 23:59:59 Asia/Dhaka', () => {
+    const raw = {
+      id: 56,
+      name: 'Expiry Check',
+      pppoe_name: 'expiry_check',
+      conn_status: 'active',
+      will_expire: '2026-11-30',
+    };
+
+    vi.setSystemTime(new Date('2026-11-30T22:00:00+06:00'));
+    expect(transformBackendCustomer(raw).status).toBe('active');
+
+    vi.setSystemTime(new Date('2026-12-01T00:01:00+06:00'));
+    expect(transformBackendCustomer(raw).status).toBe('expired');
   });
 });

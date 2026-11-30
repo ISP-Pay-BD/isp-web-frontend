@@ -52,7 +52,26 @@
     "/admin": "^/admin/dashboard$",
     "/platform": "^/platform/dashboard$",
     "/platform/settings": "^/platform/settings/software$",
-    "/platform/support": "^/platform/support-tickets$"
+    "/platform/support": "^/platform/support-tickets$",
+    "/admin/collections/cashbook": "^/403$",
+    "/admin/customers/1041/subscription": "^/403$",
+    "/admin/developers": "^/403$",
+    "/admin/inventory/assign": "^/403$",
+    "/admin/inventory/categories": "^/403$",
+    "/admin/inventory/items": "^/403$",
+    "/admin/inventory/locations": "^/403$",
+    "/admin/inventory/stock": "^/403$",
+    "/admin/inventory/transfers": "^/403$",
+    "/admin/inventory/units": "^/403$",
+    "/admin/pop/package-profit": "^/403$",
+    "/admin/purchase/bills": "^/403$",
+    "/admin/purchase/requisitions": "^/403$",
+    "/admin/purchase/vendors": "^/403$",
+    "/admin/recycle-bin": "^/403$",
+    "/admin/reports/btrc": "^/403$",
+    "/admin/reports/usage": "^/403$",
+    "/admin/user-access": "^/403$",
+    "/admin/wallet": "^/403$"
   },
   "allowEmptyRoutes": [],
   "accessProbes": [],
@@ -196,5 +215,9 @@
       "hotspot_profiles": 1,
       "hotspot_users": 1
     }
+  },
+  "_allowedRedirects_reasons": {
+    "blocked_for_reseller": "QA4 (2026-11-29): PHP gives a reseller no inventory, purchase, wallet, recycle-bin, developers, user-access, package-profit, BTRC/usage report or cashbook page, so route-access sends resellerAdmin to /403 before any API call. Approved by the user 2026-11-30.",
+    "/admin/customers/1041/subscription": "customer 1041 belongs to another POP; a reseller must get /403 (correct isolation)."
   }
 }

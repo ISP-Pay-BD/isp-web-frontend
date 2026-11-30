@@ -29,7 +29,10 @@ export function transformBackendCustomer(input: Record<string, unknown>): Custom
   const usageObj = obj(raw.usage);
 
   const expiry = cleanStr(raw.will_expire) || cleanStr(raw.expiry_date);
-  const expiryTs = expiry ? Date.parse(expiry.replace(' ', 'T')) : NaN;
+  const expiryIso = /^\d{4}-\d{2}-\d{2}$/.test(expiry)
+    ? `${expiry}T23:59:59+06:00`
+    : expiry.replace(' ', 'T');
+  const expiryTs = expiry ? Date.parse(expiryIso) : NaN;
   const status: CustomerStatus =
     Number.isFinite(expiryTs) && expiryTs < Date.now()
       ? 'expired'
