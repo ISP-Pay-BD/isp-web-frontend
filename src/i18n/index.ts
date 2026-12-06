@@ -38,6 +38,26 @@ import bnBillingEmployeeOps from './messages/bn/billing-employee-ops.json';
 import bnContentCms from './messages/bn/content-cms.json';
 import bnWave2Wiring from './messages/bn/wave2-wiring.json';
 import bnPublicPay from './messages/bn/public-pay.json';
+import bnGapSettingsPayments from './messages/bn/gap-settings-payments.json';
+import bnGapCustomersHr from './messages/bn/gap-customers-hr.json';
+import bnGapPlatformCustomer from './messages/bn/gap-platform-customer.json';
+import bnGapQuality from './messages/bn/gap-quality.json';
+import bnGapRouterCaptive from './messages/bn/gap-router-captive.json';
+import bnFqFormsA from './messages/bn/fq-forms-a.json';
+import bnFqFormsB from './messages/bn/fq-forms-b.json';
+import bnFqFormsC from './messages/bn/fq-forms-c.json';
+import bnFqFormsD from './messages/bn/fq-forms-d.json';
+import bnFqFormsE from './messages/bn/fq-forms-e.json';
+import bnRadius from './messages/bn/radius.json';
+import bnWireless from './messages/bn/wireless.json';
+import bnRemote from './messages/bn/remote.json';
+import bnGuestWifi from './messages/bn/guest-wifi.json';
+import bnGuestReports from './messages/bn/guest-reports.json';
+import bnGuestPayments from './messages/bn/guest-payments.json';
+import bnGuestExperience from './messages/bn/guest-experience.json';
+import bnSupportAssist from './messages/bn/support-assist.json';
+import bnNetworkWatch from './messages/bn/network-watch.json';
+import bnNetworkControl from './messages/bn/network-control.json';
 import type { AppLocale } from './config';
 
 type Tree = { [key: string]: string | Tree };
@@ -94,6 +114,26 @@ const bn = [
   bnContentCms,
   bnWave2Wiring,
   bnPublicPay,
+  bnGapSettingsPayments,
+  bnGapCustomersHr,
+  bnGapPlatformCustomer,
+  bnGapQuality,
+  bnGapRouterCaptive,
+  bnFqFormsA,
+  bnFqFormsB,
+  bnFqFormsC,
+  bnFqFormsD,
+  bnFqFormsE,
+  bnRadius,
+  bnWireless,
+  bnRemote,
+  bnGuestWifi,
+  bnGuestReports,
+  bnGuestPayments,
+  bnGuestExperience,
+  bnSupportAssist,
+  bnNetworkWatch,
+  bnNetworkControl,
   bnShared,
 ].reduce<Tree>((acc, part) => merge(acc, part as Tree), structuredClone(bnBase) as Tree);
 

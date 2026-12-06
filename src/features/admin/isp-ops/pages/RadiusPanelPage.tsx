@@ -2,10 +2,13 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import { Radio, Server, Activity, Send, ShieldCheck, CheckCircle2, XCircle, Settings2, Zap } from 'lucide-react';
 import { PageHeader } from '@/features/admin/shared';
+import { RadiusNav } from '@/features/admin/radius/components/RadiusNav';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -18,16 +21,19 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { formatCount } from '@/lib/format';
 import { useRouterOptions } from '@/features/admin/routers/hooks/useRouters';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { useSetupRadius, useTestRouterConnection } from '@/features/admin/routers/hooks/useRouterMutations';
 import { useDisconnectLogs, useDisconnectSession, type DisconnectLog } from '@/features/admin/routers/hooks/useRouterSessions';
 import type { RouterRow } from '@/features/admin/routers/types';
+import { coaDisconnectSchema, type CoaDisconnectValues } from '../schemas/crm-ops.schema';
+
+const emptyCoa: CoaDisconnectValues = { username: '', routerId: '' };
 
 export function RadiusPanelPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const nas = useRouterOptions({ ownedOnly: true });
   const logTable = useServerTable();
   const logs = useDisconnectLogs({ page: logTable.page, pageSize: logTable.pageSize, search: logTable.search });
@@ -37,10 +43,22 @@ export function RadiusPanelPage() {
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [coaModalOpen, setCoaModalOpen] = useState(false);
-  const [coaUsername, setCoaUsername] = useState('');
-  const [coaRouterId, setCoaRouterId] = useState('');
 
   const routers = useMemo(() => nas.data ?? [], [nas.data]);
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<CoaDisconnectValues>({
+    resolver: zodResolver(coaDisconnectSchema({ fallbackRouterId: routers[0]?.id })),
+    defaultValues: emptyCoa,
+  });
+  const errorOf = (key: keyof CoaDisconnectValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
   const polled = routers.filter((r) => r.cachedStatus !== '').length;
   const reachable = routers.filter((r) => r.cachedStatus === 'online').length;
   const summary = logs.data?.summary;
@@ -76,21 +94,17 @@ export function RadiusPanelPage() {
     [testConnection, t],
   );
 
-  const handleSendDisconnect = (e: React.FormEvent) => {
-    e.preventDefault();
-    const username = coaUsername.trim();
-    const routerId = coaRouterId || routers[0]?.id;
-    if (!username || !routerId) {
-      toast.error(t('admin.ops.radius.enterUsername', 'Enter a PPPoE username and pick the router'));
-      return;
-    }
+  const handleSendDisconnect = (form: CoaDisconnectValues) => {
+    const username = form.username.trim();
+    const routerId = form.routerId || routers[0]?.id;
+    if (!routerId) return; // the schema already flagged the router
     disconnect.mutate(
       { routerId, username },
       {
         onSuccess: () => {
           toast.success(t('admin.ops.radius.disconnected', '{name} disconnected', { name: username }));
           setCoaModalOpen(false);
-          setCoaUsername('');
+          setValue('username', '');
         },
       },
     );
@@ -240,7 +254,7 @@ export function RadiusPanelPage() {
       <PageHeader
         title={t('admin.ops.radius.title', 'FreeRADIUS & CoA / PoD')}
         subtitle={t('admin.ops.radius.subtitle', 'Your MikroTik routers are the Network Access Servers — configure RADIUS on them and force PPPoE disconnects')}
-        breadcrumb={[{ label: 'Dashboard', url: '/admin/dashboard' }, { label: 'Network' }, { label: 'RADIUS' }]}
+        breadcrumb={[{ label: 'Dashboard', url: '/admin/dashboard' }, { label: 'RADIUS', url: '/admin/radius' }, { label: 'Router tools' }]}
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCoaModalOpen(true)} disabled={routers.length === 0}>
@@ -254,6 +268,7 @@ export function RadiusPanelPage() {
           </div>
         }
       />
+      <RadiusNav />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur-sm shadow-sm flex flex-col justify-between">
@@ -367,26 +382,34 @@ export function RadiusPanelPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSendDisconnect} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit(handleSendDisconnect)} noValidate className="space-y-4 py-2">
             <div className="space-y-1.5">
               <Label htmlFor="coaUsername">{t('admin.ops.radius.fieldUsername', 'PPPoE Username *')}</Label>
-              <Input id="coaUsername" value={coaUsername} onChange={(e) => setCoaUsername(e.target.value)} required maxLength={100} />
+              <Input id="coaUsername" {...register('username')} aria-invalid={Boolean(errors.username) || undefined} maxLength={100} />
+              {errorOf('username')}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="coaNas">{t('admin.ops.radius.fieldRouter', 'Router (NAS)')}</Label>
-              <Select value={coaRouterId || routers[0]?.id || ''} onValueChange={(val) => { if (val) setCoaRouterId(String(val)); }}>
-                <SelectTrigger id="coaNas">
-                  <SelectValue placeholder={t('admin.ops.radius.selectRouter', 'Select router...')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {routers.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name} ({r.host})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Controller
+                control={control}
+                name="routerId"
+                render={({ field }) => (
+                  <Select value={field.value || routers[0]?.id || ''} onValueChange={(val) => { if (val) field.onChange(String(val)); }}>
+                    <SelectTrigger id="coaNas" aria-invalid={Boolean(errors.routerId) || undefined}>
+                      <SelectValue placeholder={t('admin.ops.radius.selectRouter', 'Select router...')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {routers.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name} ({r.host})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errorOf('routerId')}
             </div>
 
             <DialogFooter className="pt-2">
