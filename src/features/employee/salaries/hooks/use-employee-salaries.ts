@@ -9,8 +9,8 @@ import { mapSalary } from '@/features/employee/shared/lib/mappers';
 export function useEmployeeSalaries(page: number, perPage: number) {
   return useQuery({
     queryKey: [...employeeKeys.salaries, { page, perPage }],
-    queryFn: async () => {
-      const res = await employeeService.salaries({ page, per_page: perPage });
+    queryFn: async ({ signal }) => {
+      const res = await employeeService.salaries({ page, per_page: perPage }, signal);
       return { items: res.items.map(mapSalary), meta: res.meta };
     },
     placeholderData: keepPreviousData,

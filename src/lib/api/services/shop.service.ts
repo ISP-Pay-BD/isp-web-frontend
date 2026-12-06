@@ -76,12 +76,12 @@ export interface UpdateOrderStatusPayload {
 
 export const shopService = {
   // ── Customer Operations ────────────────────────────────────────────────
-  getCustomerProducts: async (params?: ProductQueryParams): Promise<ShopProduct[]> => {
-    return await http.get<ShopProduct[]>('/v1/customer/shop/products', params as Record<string, unknown>);
+  getCustomerProducts: async (params?: ProductQueryParams, signal?: AbortSignal): Promise<ShopProduct[]> => {
+    return await http.get<ShopProduct[]>('/v1/customer/shop/products', params as Record<string, unknown>, signal);
   },
 
-  getCustomerOrders: async (): Promise<ShopOrder[]> => {
-    return await http.get<ShopOrder[]>('/v1/customer/shop/orders');
+  getCustomerOrders: async (signal?: AbortSignal): Promise<ShopOrder[]> => {
+    return await http.get<ShopOrder[]>('/v1/customer/shop/orders', undefined, signal);
   },
 
   placeCustomerOrder: async (payload: PlaceOrderPayload): Promise<ShopOrder> => {
@@ -93,12 +93,12 @@ export const shopService = {
   },
 
   // ── Admin Operations ───────────────────────────────────────────────────
-  getAdminProducts: async (params?: ProductQueryParams): Promise<ShopProduct[]> => {
-    return await http.get<ShopProduct[]>('/v1/shop/products', params as Record<string, unknown>);
+  getAdminProducts: async (params?: ProductQueryParams, signal?: AbortSignal): Promise<ShopProduct[]> => {
+    return await http.get<ShopProduct[]>('/v1/shop/products', params as Record<string, unknown>, signal);
   },
 
-  getAdminProduct: async (id: number | string): Promise<ShopProduct> => {
-    return await http.get<ShopProduct>(`/v1/shop/products/${id}`);
+  getAdminProduct: async (id: number | string, signal?: AbortSignal): Promise<ShopProduct> => {
+    return await http.get<ShopProduct>(`/v1/shop/products/${id}`, undefined, signal);
   },
 
   createProduct: async (payload: SaveProductPayload): Promise<ShopProduct> => {
@@ -113,12 +113,12 @@ export const shopService = {
     return await http.delete<{ success: boolean; message: string }>(`/v1/shop/products/${id}`);
   },
 
-  getAdminOrders: async (params?: OrderQueryParams): Promise<ShopOrder[]> => {
-    return await http.get<ShopOrder[]>('/v1/shop/orders', params as Record<string, unknown>);
+  getAdminOrders: async (params?: OrderQueryParams, signal?: AbortSignal): Promise<ShopOrder[]> => {
+    return await http.get<ShopOrder[]>('/v1/shop/orders', params as Record<string, unknown>, signal);
   },
 
-  getAdminOrder: async (id: number | string): Promise<ShopOrder> => {
-    return await http.get<ShopOrder>(`/v1/shop/orders/${id}`);
+  getAdminOrder: async (id: number | string, signal?: AbortSignal): Promise<ShopOrder> => {
+    return await http.get<ShopOrder>(`/v1/shop/orders/${id}`, undefined, signal);
   },
 
   updateOrderStatus: async (id: number | string, payload: UpdateOrderStatusPayload): Promise<ShopOrder> => {

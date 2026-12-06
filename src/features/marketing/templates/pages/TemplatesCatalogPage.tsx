@@ -16,6 +16,7 @@ function TemplateCard({ tpl }: { tpl: PublicTemplate }) {
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors duration-200 ease-out hover:border-white/20">
       <div className="relative aspect-video overflow-hidden bg-white/[0.04]">
         {tpl.image ? (
+          // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={tpl.image}

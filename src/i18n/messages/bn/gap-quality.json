@@ -1,0 +1,32 @@
+{
+  "validation": {
+    "activation_date_is_required": "অ্যাক্টিভেশনের তারিখ দিন",
+    "amount_must_be_at_least_0_01": "পরিমাণ কমপক্ষে ০.০১ হতে হবে",
+    "billing_date_is_required": "বিলিংয়ের তারিখ দিন",
+    "choose_a_customer": "একজন গ্রাহক বেছে নিন",
+    "choose_a_status": "একটি স্ট্যাটাস বেছে নিন",
+    "choose_how_the_deposit_was_received": "জমা কীভাবে পাওয়া গেছে তা বেছে নিন",
+    "contact_person_is_required": "যোগাযোগের ব্যক্তির নাম দিন",
+    "customer_name_is_required": "গ্রাহকের নাম দিন",
+    "end_time_cannot_be_before_the_start_time": "শেষের সময় শুরুর সময়ের আগে হতে পারে না",
+    "enter_0_or_a_positive_amount": "০ বা ধনাত্মক পরিমাণ দিন",
+    "enter_the_amount": "পরিমাণ দিন",
+    "enter_the_received_date": "প্রাপ্তির তারিখ দিন",
+    "invoice_date_is_required": "ইনভয়েসের তারিখ দিন",
+    "keep_this_under_1000_characters": "১০০০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_128_characters": "১২৮ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_2000_characters": "২০০০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_255_characters": "২৫৫ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_32_characters": "৩২ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_5000_characters": "৫০০০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_64_characters": "৬৪ অক্ষরের মধ্যে রাখুন",
+    "mobile_number_is_required": "মোবাইল নম্বর দিন",
+    "password_and_confirm_password_do_not_match": "পাসওয়ার্ড ও কনফার্ম পাসওয়ার্ড মিলছে না",
+    "select_a_client": "একজন ক্লায়েন্ট বেছে নিন",
+    "select_a_provider": "একটি প্রোভাইডার বেছে নিন",
+    "serial_number_is_required": "সিরিয়াল নম্বর দিন",
+    "start_time_is_required": "শুরুর সময় দিন",
+    "the_received_date_cannot_be_in_the_future": "প্রাপ্তির তারিখ ভবিষ্যতের হতে পারে না",
+    "title_is_required": "শিরোনাম দিন"
+  }
+}

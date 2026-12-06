@@ -13,3 +13,27 @@ export const paymentSchema = z.object({
 });
 
 export type PaymentFormValues = z.infer<typeof paymentSchema>;
+
+export interface RecordPaymentInput {
+  customerId: string;
+  amountBdt: number;
+  billingMonth: string;
+  status: 'successful' | 'pending' | 'failed';
+  method: string;
+  trxId?: string;
+  note?: string;
+}
+
+/** Submit mapping: optional trx id / note are trimmed and only sent when non-blank. */
+export function toPaymentCreateBody(input: RecordPaymentInput): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    customer: Number(input.customerId),
+    amount: input.amountBdt,
+    month: input.billingMonth,
+    status: input.status,
+    paid_via: input.method,
+  };
+  if (input.trxId?.trim()) body.method_trx = input.trxId.trim();
+  if (input.note?.trim()) body.comment = input.note.trim();
+  return body;
+}

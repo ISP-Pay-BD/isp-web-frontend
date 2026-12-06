@@ -9,8 +9,8 @@ import { mapAttendanceRow } from '@/features/employee/shared/lib/mappers';
 export function useEmployeeAttendance(page: number, perPage: number) {
   return useQuery({
     queryKey: [...employeeKeys.attendance, { page, perPage }],
-    queryFn: async () => {
-      const res = await employeeService.attendance({ page, per_page: perPage });
+    queryFn: async ({ signal }) => {
+      const res = await employeeService.attendance({ page, per_page: perPage }, signal);
       return { items: res.items.map(mapAttendanceRow), meta: res.meta };
     },
     placeholderData: keepPreviousData,

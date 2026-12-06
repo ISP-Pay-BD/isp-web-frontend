@@ -38,8 +38,8 @@ export function useOltDevices({ page, pageSize, search, brand }: OltListParams) 
   const params = { page, limit: pageSize, search: search || undefined, brand: brand || undefined };
   return useQuery({
     queryKey: oltKeys.list(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/olts', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/olts', params, { signal });
       const rawBrands = asList(res.raw.brands).map(mapBrandOption);
       return {
         items: res.items.map(mapOlt),
@@ -56,8 +56,8 @@ export function useOltDevices({ page, pageSize, search, brand }: OltListParams) 
 export function useOltOptions() {
   return useQuery({
     queryKey: oltKeys.options,
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/olts', { page: 1, limit: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/olts', { page: 1, limit: 100 }, { signal });
       return { items: res.items.map(mapOlt), total: res.meta.total };
     },
   });
@@ -67,8 +67,8 @@ export function useOltOptions() {
 export function useOltCatalog() {
   return useQuery({
     queryKey: oltKeys.catalog,
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/olts', { page: 1, limit: 1 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/olts', { page: 1, limit: 1 }, { signal });
       return {
         brands: asList(res.raw.brands).map(mapBrandOption),
         usage: asList(res.raw.brand_counts).map(mapBrandUsage),

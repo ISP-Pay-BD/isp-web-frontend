@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Users, Award, Plus, Download, Phone, MapPin, Pencil, Trash2, UserPlus, X } from 'lucide-react';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -32,20 +33,12 @@ import { CatalogCustomerPicker } from '../components/CatalogCustomerPicker';
 import type { CustomerOption, Dealer } from '../catalog.types';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { dealerFormSchema, type DealerFormValues } from '../schemas/billing-ops.schema';
 
 type StatusFilter = '' | 'active' | 'inactive';
 
-interface DealerForm {
-  name: string;
-  contact_person: string;
-  mobile: string;
-  area_id: string;
-  commission_percent: string;
-  status: 'active' | 'inactive';
-}
-
-const toForm = (d?: Dealer | null): DealerForm => ({
+const toForm = (d?: Dealer | null): DealerFormValues => ({
   name: d?.name ?? '',
   contact_person: d?.contactPerson ?? '',
   mobile: d?.mobile ?? '',
@@ -55,20 +48,23 @@ const toForm = (d?: Dealer | null): DealerForm => ({
 });
 
 function DealerFormDialog({ dealer, open, onOpenChange }: { dealer: Dealer | null; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const save = useSaveCatalogItem('dealers');
   const areasQuery = useAreaOptions();
   const areas = areasQuery.data ?? [];
-  const { register, handleSubmit, setValue, watch, reset, setError, formState: { errors } } = useForm<DealerForm>({
+  const { register, control, handleSubmit, reset, setError, formState: { errors } } = useForm<DealerFormValues>({
+    resolver: zodResolver(dealerFormSchema),
     defaultValues: toForm(dealer),
   });
   useEffect(() => {
     if (open) reset(toForm(dealer));
   }, [open, dealer, reset]);
-  const areaId = watch('area_id');
-  const status = watch('status');
+  const errorOf = (key: keyof DealerFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
-  const onSubmit = (v: DealerForm) =>
+  const onSubmit = (v: DealerFormValues) =>
     save.mutate(
       {
         id: dealer?.id,
@@ -106,45 +102,52 @@ function DealerFormDialog({ dealer, open, onOpenChange }: { dealer: Dealer | nul
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5 pt-2">
           <div className="space-y-1.5">
             <Label htmlFor="dealer-name" className="text-xs font-semibold">{t('admin.ops.dealers.fieldName', 'Dealer Name *')}</Label>
-            <Input id="dealer-name" className="text-xs h-9" {...register('name', { required: t('admin.ops.dealers.nameRequired', 'Name is required') })} />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            <Input id="dealer-name" className="text-xs h-9" {...register('name')} aria-invalid={Boolean(errors.name) || undefined} />
+            {errorOf('name')}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="dealer-contact" className="text-xs font-semibold">{t('admin.ops.dealers.fieldContactPerson', 'Contact Person')}</Label>
-              <Input id="dealer-contact" className="text-xs h-9" {...register('contact_person')} />
+              <Input id="dealer-contact" className="text-xs h-9" {...register('contact_person')} aria-invalid={Boolean(errors.contact_person) || undefined} />
+              {errorOf('contact_person')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dealer-mobile" className="text-xs font-semibold">{t('admin.ops.dealers.fieldMobile', 'Mobile')}</Label>
-              <Input id="dealer-mobile" inputMode="tel" className="text-xs h-9 font-mono" {...register('mobile')} />
-              {errors.mobile && <p className="text-xs text-destructive">{errors.mobile.message}</p>}
+              <Input id="dealer-mobile" inputMode="tel" className="text-xs h-9 font-mono" {...register('mobile')} aria-invalid={Boolean(errors.mobile) || undefined} />
+              {errorOf('mobile')}
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coverage-area" className="text-xs font-semibold">{t('admin.ops.dealers.fieldArea', 'Coverage Area')}</Label>
-            <Select value={areaId || 'none'} onValueChange={(v) => setValue('area_id', v && v !== 'none' ? String(v) : '')}>
-              <SelectTrigger id="coverage-area" className="text-xs h-9">
-                <SelectValue>
-                  {(v: string | null) =>
-                    v && v !== 'none'
-                      ? (areas.find((a) => a.id === v)?.name ?? dealer?.areaName ?? v)
-                      : areasQuery.isLoading
-                        ? t('admin.ops.dealers.loadingAreas', 'Loading areas…')
-                        : t('admin.ops.dealers.noArea', 'No area')
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none" className="text-xs">{t('admin.ops.dealers.noArea', 'No area')}</SelectItem>
-                {areas.map((a) => (
-                  <SelectItem key={a.id} value={a.id} className="text-xs">{a.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.area_id && <p className="text-xs text-destructive">{errors.area_id.message}</p>}
+            <Controller
+              control={control}
+              name="area_id"
+              render={({ field }) => (
+                <Select value={field.value || 'none'} onValueChange={(v) => field.onChange(v && v !== 'none' ? String(v) : '')}>
+                  <SelectTrigger id="coverage-area" className="text-xs h-9">
+                    <SelectValue>
+                      {(v: string | null) =>
+                        v && v !== 'none'
+                          ? (areas.find((a) => a.id === v)?.name ?? dealer?.areaName ?? v)
+                          : areasQuery.isLoading
+                            ? t('admin.ops.dealers.loadingAreas', 'Loading areas…')
+                            : t('admin.ops.dealers.noArea', 'No area')
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none" className="text-xs">{t('admin.ops.dealers.noArea', 'No area')}</SelectItem>
+                    {areas.map((a) => (
+                      <SelectItem key={a.id} value={a.id} className="text-xs">{a.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errorOf('area_id')}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -157,22 +160,29 @@ function DealerFormDialog({ dealer, open, onOpenChange }: { dealer: Dealer | nul
                 step="0.01"
                 className="text-xs h-9 font-mono"
                 {...register('commission_percent')}
+                aria-invalid={Boolean(errors.commission_percent) || undefined}
               />
-              {errors.commission_percent && <p className="text-xs text-destructive">{errors.commission_percent.message}</p>}
+              {errorOf('commission_percent')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="status" className="text-xs font-semibold">{t('admin.customerPayments.list.colStatus', 'Status')}</Label>
-              <Select value={status} onValueChange={(v) => setValue('status', v === 'inactive' ? 'inactive' : 'active')}>
-                <SelectTrigger id="status" className="text-xs h-9">
-                  <SelectValue>
-                    {(v: string | null) => (v === 'inactive' ? t('status.inactive', 'Inactive') : t('status.active', 'Active'))}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active" className="text-xs">{t('status.active', 'Active')}</SelectItem>
-                  <SelectItem value="inactive" className="text-xs">{t('status.inactive', 'Inactive')}</SelectItem>
-                </SelectContent>
-              </Select>
+              <Controller
+                control={control}
+                name="status"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={(v) => field.onChange(v === 'inactive' ? 'inactive' : 'active')}>
+                    <SelectTrigger id="status" className="text-xs h-9">
+                      <SelectValue>
+                        {(v: string | null) => (v === 'inactive' ? t('status.inactive', 'Inactive') : t('status.active', 'Active'))}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active" className="text-xs">{t('status.active', 'Active')}</SelectItem>
+                      <SelectItem value="inactive" className="text-xs">{t('status.inactive', 'Inactive')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t">

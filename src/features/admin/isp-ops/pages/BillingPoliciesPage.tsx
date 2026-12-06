@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import {
   ShieldCheck,
@@ -40,7 +42,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatBdtWithSymbol, formatCount } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import {
   fmtDay,
   fmtStamp,
@@ -51,10 +53,10 @@ import {
   useWaivePolicyCharge,
   useMarkPolicyChargePaid,
   type BillingPolicy,
-  type BillingPolicyInput,
   type PolicyCharge,
   type PolicyPreviewSection,
 } from '../hooks/use-billing-config';
+import { billingPolicySchema, collectChargeSchema, type BillingPolicyValues, type CollectChargeValues } from '../schemas/billing-ops.schema';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -116,9 +118,7 @@ function PreviewBlock({
   );
 }
 
-type FormState = Record<Exclude<keyof BillingPolicyInput, 'autoSuspend'>, string> & { autoSuspendOn: boolean };
-
-function toForm(p: BillingPolicy): FormState {
+function toForm(p: BillingPolicy): BillingPolicyValues {
   return {
     billingCycleDay: String(p.billingCycleDay),
     graceDays: String(p.graceDays),
@@ -131,10 +131,30 @@ function toForm(p: BillingPolicy): FormState {
 }
 
 export function BillingPoliciesPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { data: policy, isLoading, isError, error, refetch } = useBillingPolicy();
   const save = useSaveBillingPolicy();
-  const [form, setForm] = useState<FormState | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<BillingPolicyValues>({
+    resolver: zodResolver(billingPolicySchema),
+    defaultValues: { billingCycleDay: '', graceDays: '', autoSuspendOn: false, autoSuspendDays: '', lateFeeAmount: '', lateFeePercent: '', reconnectionFee: '' },
+  });
+  const errorOf = (key: keyof BillingPolicyValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const autoSuspendOn = watch('autoSuspendOn');
+  const openEdit = (p: BillingPolicy) => {
+    reset(toForm(p));
+    setEditOpen(true);
+  };
 
   const preview = useBillingPolicyPreview();
   const [chargeStatus, setChargeStatus] = useState('pending');
@@ -147,10 +167,14 @@ export function BillingPoliciesPage() {
   const [toWaive, setToWaive] = useState<PolicyCharge | null>(null);
   const markPaid = useMarkPolicyChargePaid();
   const [toCollect, setToCollect] = useState<PolicyCharge | null>(null);
-  const [collectPaymentId, setCollectPaymentId] = useState('');
-  const [collectNote, setCollectNote] = useState('');
+  const collectForm = useForm<CollectChargeValues>({ resolver: zodResolver(collectChargeSchema), defaultValues: { paymentId: '', note: '' } });
+  const collectErrors = collectForm.formState.errors;
+  const collectErrorOf = (key: keyof CollectChargeValues) => {
+    const message = collectErrors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
-  const confirmCollect = () => {
+  const confirmCollect = ({ paymentId: collectPaymentId, note: collectNote }: CollectChargeValues) => {
     if (!toCollect) return;
     const target = toCollect;
     markPaid.mutate(
@@ -164,8 +188,7 @@ export function BillingPoliciesPage() {
             }),
           );
           setToCollect(null);
-          setCollectPaymentId('');
-          setCollectNote('');
+          collectForm.reset({ paymentId: '', note: '' });
         },
       },
     );
@@ -211,9 +234,7 @@ export function BillingPoliciesPage() {
     );
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form) return;
+  const handleSave = (form: BillingPolicyValues) => {
     save.mutate(
       {
         billingCycleDay: Number(form.billingCycleDay),
@@ -227,7 +248,7 @@ export function BillingPoliciesPage() {
       {
         onSuccess: () => {
           toast.success(t('admin.ops.billingPolicies.saved', 'Billing policy saved'));
-          setForm(null);
+          setEditOpen(false);
         },
       },
     );
@@ -369,7 +390,6 @@ export function BillingPoliciesPage() {
     },
   ];
 
-  const set = (k: keyof FormState, v: string | boolean) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
   return (
     <div className="space-y-6 w-full pb-20">
@@ -385,7 +405,7 @@ export function BillingPoliciesPage() {
         actions={
           <Button
             size="sm"
-            onClick={() => setForm(toForm(policy))}
+            onClick={() => openEdit(policy)}
             className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
           >
             <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.billingPolicies.editPolicy', 'Edit Policy')}
@@ -526,7 +546,7 @@ export function BillingPoliciesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setForm(toForm(policy))}
+                      onClick={() => openEdit(policy)}
                       className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
                     >
                       <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
@@ -727,37 +747,51 @@ export function BillingPoliciesPage() {
                 : null}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 py-1">
-            <div className="space-y-1.5">
-              <Label htmlFor="collect-payment">{t('admin.ops.billingPolicies.paymentId', 'Payment ID (optional)')}</Label>
-              <Input
-                id="collect-payment"
-                inputMode="numeric"
-                placeholder={t('admin.ops.billingPolicies.paymentIdHint', 'Successful payment that included this fee')}
-                value={collectPaymentId}
-                onChange={(e) => setCollectPaymentId(e.target.value.replace(/[^0-9]/g, ''))}
-              />
+          <form onSubmit={collectForm.handleSubmit(confirmCollect)} noValidate>
+            <div className="grid gap-3 py-1">
+              <div className="space-y-1.5">
+                <Label htmlFor="collect-payment">{t('admin.ops.billingPolicies.paymentId', 'Payment ID (optional)')}</Label>
+                <Controller
+                  control={collectForm.control}
+                  name="paymentId"
+                  render={({ field }) => (
+                    <Input
+                      id="collect-payment"
+                      inputMode="numeric"
+                      placeholder={t('admin.ops.billingPolicies.paymentIdHint', 'Successful payment that included this fee')}
+                      name={field.name}
+                      ref={field.ref}
+                      value={field.value}
+                      onBlur={field.onBlur}
+                      onChange={(e) => field.onChange(e.target.value.replace(/[^0-9]/g, ''))}
+                      aria-invalid={Boolean(collectErrors.paymentId) || undefined}
+                    />
+                  )}
+                />
+                {collectErrorOf('paymentId')}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="collect-note">{t('admin.ops.billingPolicies.noteOptional', 'Note (optional)')}</Label>
+                <Input id="collect-note" {...collectForm.register('note')} aria-invalid={Boolean(collectErrors.note) || undefined} />
+                {collectErrorOf('note')}
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="collect-note">{t('admin.ops.billingPolicies.noteOptional', 'Note (optional)')}</Label>
-              <Input id="collect-note" value={collectNote} onChange={(e) => setCollectNote(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setToCollect(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button onClick={confirmCollect} disabled={markPaid.isPending}>
-              {markPaid.isPending ? t('admin.ops.billingPolicies.saving', 'Saving…') : t('admin.ops.billingPolicies.markCollected', 'Mark collected')}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="ghost" onClick={() => setToCollect(null)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button type="submit" disabled={markPaid.isPending}>
+                {markPaid.isPending ? t('admin.ops.billingPolicies.saving', 'Saving…') : t('admin.ops.billingPolicies.markCollected', 'Mark collected')}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
       {/* Edit drawer */}
-      <Sheet open={form !== null} onOpenChange={(open) => !open && setForm(null)}>
+      <Sheet open={editOpen} onOpenChange={(open) => !open && setEditOpen(false)}>
         <SheetContent className="w-full sm:max-w-md overflow-y-auto p-6 space-y-6">
-          {form && (
+          {editOpen && (
             <>
               <SheetHeader>
                 <Badge
@@ -772,7 +806,7 @@ export function BillingPoliciesPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <form onSubmit={handleSave} className="space-y-4 text-xs">
+              <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label htmlFor="bp-cycle" className="font-semibold text-foreground">{t('admin.ops.billingPolicies.fieldCycleDay', 'Billing Cycle Day')}</label>
@@ -781,11 +815,11 @@ export function BillingPoliciesPage() {
                       type="number"
                       min={1}
                       max={28}
-                      required
-                      value={form.billingCycleDay}
-                      onChange={(e) => set('billingCycleDay', e.target.value)}
+                      {...register('billingCycleDay')}
+                      aria-invalid={Boolean(errors.billingCycleDay) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf('billingCycleDay')}
                     <p className="text-xs text-muted-foreground">1–28</p>
                   </div>
                   <div className="space-y-1">
@@ -795,11 +829,11 @@ export function BillingPoliciesPage() {
                       type="number"
                       min={0}
                       max={60}
-                      required
-                      value={form.graceDays}
-                      onChange={(e) => set('graceDays', e.target.value)}
+                      {...register('graceDays')}
+                      aria-invalid={Boolean(errors.graceDays) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf('graceDays')}
                   </div>
                 </div>
 
@@ -809,7 +843,13 @@ export function BillingPoliciesPage() {
                       <p className="font-semibold text-foreground">{t('admin.ops.billingPolicies.fieldAutoSuspend', 'Automatic Line Suspension')}</p>
                       <p className="text-xs text-muted-foreground">{t('admin.ops.billingPolicies.fieldAutoSuspendHint', 'Disconnect lines still online after this many days')}</p>
                     </div>
-                    <Switch aria-label={t('admin.ops.billingPolicies.fieldAutoSuspend', 'Automatic Line Suspension')} checked={form.autoSuspendOn} onCheckedChange={(v) => set('autoSuspendOn', Boolean(v))} />
+                    <Controller
+                      control={control}
+                      name="autoSuspendOn"
+                      render={({ field }) => (
+                        <Switch aria-label={t('admin.ops.billingPolicies.fieldAutoSuspend', 'Automatic Line Suspension')} checked={field.value} onCheckedChange={(v) => field.onChange(Boolean(v))} />
+                      )}
+                    />
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="bp-suspend" className="font-semibold text-foreground">{t('admin.ops.billingPolicies.fieldSuspendAfter', 'Suspend After (Days)')}</label>
@@ -818,12 +858,12 @@ export function BillingPoliciesPage() {
                       type="number"
                       min={0}
                       max={90}
-                      required
-                      disabled={!form.autoSuspendOn}
-                      value={form.autoSuspendDays}
-                      onChange={(e) => set('autoSuspendDays', e.target.value)}
+                      disabled={!autoSuspendOn}
+                      {...register('autoSuspendDays')}
+                      aria-invalid={Boolean(errors.autoSuspendDays) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf('autoSuspendDays')}
                     <p className="text-xs text-muted-foreground">{t('admin.ops.billingPolicies.fieldSuspendHint', 'Must not be shorter than the grace period.')}</p>
                   </div>
                 </Card>
@@ -836,10 +876,11 @@ export function BillingPoliciesPage() {
                       type="number"
                       min={0}
                       step="0.01"
-                      value={form.lateFeeAmount}
-                      onChange={(e) => set('lateFeeAmount', e.target.value)}
+                      {...register('lateFeeAmount')}
+                      aria-invalid={Boolean(errors.lateFeeAmount) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf('lateFeeAmount')}
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="bp-late-pct" className="font-semibold text-foreground">{t('admin.ops.billingPolicies.fieldLatePercent', 'Late Fee (%)')}</label>
@@ -849,10 +890,11 @@ export function BillingPoliciesPage() {
                       min={0}
                       max={100}
                       step="0.01"
-                      value={form.lateFeePercent}
-                      onChange={(e) => set('lateFeePercent', e.target.value)}
+                      {...register('lateFeePercent')}
+                      aria-invalid={Boolean(errors.lateFeePercent) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf('lateFeePercent')}
                   </div>
                 </div>
 
@@ -863,10 +905,11 @@ export function BillingPoliciesPage() {
                     type="number"
                     min={0}
                     step="0.01"
-                    value={form.reconnectionFee}
-                    onChange={(e) => set('reconnectionFee', e.target.value)}
+                    {...register('reconnectionFee')}
+                    aria-invalid={Boolean(errors.reconnectionFee) || undefined}
                     className="h-9 text-xs font-mono"
                   />
+                  {errorOf('reconnectionFee')}
                 </div>
 
                 <div className="pt-4 space-y-2">
@@ -880,7 +923,7 @@ export function BillingPoliciesPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setForm(null)}
+                    onClick={() => setEditOpen(false)}
                     className="w-full text-xs h-9 border-border/80 hover:bg-accent"
                   >
                     {t('common.cancel', 'Cancel')}

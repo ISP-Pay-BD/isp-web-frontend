@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { ServerCrash, RefreshCw, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { reportError } from '@/lib/monitoring/error-reporter';
 
 export default function ErrorPage({
   error,
@@ -13,7 +14,7 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    reportError(error, { boundary: 'app/error' });
   }, [error]);
 
   return (

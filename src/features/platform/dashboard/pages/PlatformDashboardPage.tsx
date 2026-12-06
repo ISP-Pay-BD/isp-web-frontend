@@ -44,7 +44,7 @@ export function PlatformDashboardPage() {
   };
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'dashboard'],
-    queryFn: () => platformService.getDashboard(),
+    queryFn: ({ signal }) => platformService.getDashboard(signal),
   });
 
   if (isLoading) {

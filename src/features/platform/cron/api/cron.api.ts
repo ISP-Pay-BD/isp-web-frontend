@@ -82,8 +82,8 @@ function mapJob(r: Raw, lockTtl: Map<string, number>): CronJob {
 
 /** Contract: Rust lane R9 (`.lanes/run-2026-11-23/R9-cron-reward-report-inv.md` → "Paths for Next.js"). super_admin only. */
 export const cronApi = {
-  status: async (): Promise<CronStatus> => {
-    const d = (await http.get<Raw>('/v1/platform/cron/status')) ?? {};
+  status: async (signal?: AbortSignal): Promise<CronStatus> => {
+    const d = (await http.get<Raw>('/v1/platform/cron/status', undefined, signal)) ?? {};
     const locks = new Map<string, number>(
       ((d.active_locks ?? []) as Raw[]).map((l) => [str(l.job), num(l.ttl_ms)] as [string, number]),
     );

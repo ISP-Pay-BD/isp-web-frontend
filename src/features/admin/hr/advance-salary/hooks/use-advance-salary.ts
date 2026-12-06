@@ -35,13 +35,13 @@ export interface AdvanceFilters {
 export function useAdvanceSalary(filters: AdvanceFilters) {
   return useQuery({
     queryKey: [...hrKeys.advances, 'list', filters],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listAdvances({
         page: filters.page,
         per_page: filters.perPage,
         search: filters.search || undefined,
         status: filters.status !== 'all' ? filters.status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapAdvance), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -51,8 +51,8 @@ export function useAdvanceSalary(filters: AdvanceFilters) {
 export function useAdvanceSummary() {
   return useQuery({
     queryKey: [...hrKeys.advances, 'summary'],
-    queryFn: async (): Promise<AdvanceSummary> => {
-      const r = await hrService.advanceSummary();
+    queryFn: async ({ signal }): Promise<AdvanceSummary> => {
+      const r = await hrService.advanceSummary(signal);
       return {
         totalCount: num(r.total_count),
         pendingCount: num(r.pending_count),

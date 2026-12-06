@@ -20,7 +20,7 @@ export function HelpPage({ portal = false }: { portal?: boolean }) {
   const t = useTranslations();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['customer', 'news', NOTICE_PAGE],
-    queryFn: () => customerService.getNews(NOTICE_PAGE),
+    queryFn: ({ signal }) => customerService.getNews(NOTICE_PAGE, signal),
     enabled: portal,
   });
 

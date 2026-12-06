@@ -39,7 +39,7 @@ export function ContactsPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'contacts', { search, status, page }],
-    queryFn: () => platformService.getLeads({ search, status, page, perPage: PER_PAGE }),
+    queryFn: ({ signal }) => platformService.getLeads({ search, status, page, perPage: PER_PAGE }, signal),
     placeholderData: keepPreviousData,
   });
 

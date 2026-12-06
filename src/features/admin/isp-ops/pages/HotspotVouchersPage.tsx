@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -56,9 +58,8 @@ import {
   Trash2,
   Loader2,
 } from 'lucide-react';
-import { useTranslations } from '@/i18n/locale-context';
-
-const DURATION_RE = /^(\d{1,4}[wdhm]){1,4}$/;
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { voucherGenerateSchema, type VoucherGenerateValues } from '../schemas/billing-ops.schema';
 const ALL = '__all__';
 
 function useVoucherStatusLabels(): Record<VoucherStatus, string> {
@@ -361,44 +362,35 @@ function VouchersBody({
   );
 }
 
-interface GenerateForm {
-  profile: string;
-  qty: string;
-  codeLength: string;
-  prefix: string;
-  timeLimit: string;
-  dataLimitMb: string;
-  batch: string;
-}
-
-const EMPTY_FORM: GenerateForm = { profile: '', qty: '', codeLength: '6', prefix: '', timeLimit: '', dataLimitMb: '', batch: '' };
+const EMPTY_FORM: VoucherGenerateValues = { profile: '', qty: '', codeLength: '6', prefix: '', timeLimit: '', dataLimitMb: '', batch: '' };
 
 function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; routerName: string; onClose: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const profilesQuery = useHotspotProfiles(routerId);
   const generate = useGenerateVouchers(routerId);
-  const [form, setForm] = useState<GenerateForm>(EMPTY_FORM);
   const [result, setResult] = useState<GenerateVouchersResult | null>(null);
-  const set = (patch: Partial<GenerateForm>) => setForm((f) => ({ ...f, ...patch }));
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<VoucherGenerateValues>({ resolver: zodResolver(voucherGenerateSchema), defaultValues: EMPTY_FORM });
+  const errorOf = (key: keyof VoucherGenerateValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-destructive text-xs">{te(message)}</p> : null;
+  };
 
   const profiles = profilesQuery.data?.profiles ?? [];
-  const profile = form.profile || profiles[0]?.name || '';
-  const qty = Number(form.qty);
-  const len = Number(form.codeLength);
-  const errors = {
-    qty: !Number.isInteger(qty) || qty < 1 || qty > 500 ? t('admin.ops.vouchers.err.qty', 'Between 1 and 500') : '',
-    codeLength: !Number.isInteger(len) || len < 3 || len > 12 ? t('admin.ops.vouchers.err.codeLength', 'Between 3 and 12') : '',
-    prefix: form.prefix && !/^[A-Za-z0-9]{1,16}$/.test(form.prefix) ? t('admin.ops.vouchers.err.prefix', 'Letters and digits only') : '',
-    timeLimit: form.timeLimit && !DURATION_RE.test(form.timeLimit) ? t('admin.ops.vouchers.err.timeLimit', 'Use a duration like 12h or 1d') : '',
-    batch: form.batch.length > 40 ? t('admin.ops.vouchers.err.batch', 'At most 40 characters') : '',
-  };
-  const invalid = Object.values(errors).some(Boolean) || !profile;
+  const profile = watch('profile') || profiles[0]?.name || '';
+  const batchName = watch('batch').trim();
 
-  const submit = () => {
+  const submit = (form: VoucherGenerateValues) => {
+    if (!profile) return;
     const input: GenerateVouchersInput = {
       profile,
-      qty,
-      codeLength: len,
+      qty: Number(form.qty),
+      codeLength: Number(form.codeLength),
       prefix: form.prefix,
       timeLimit: form.timeLimit,
       dataLimitMb: form.dataLimitMb,
@@ -457,9 +449,9 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
                 disabled={created.length === 0}
                 onClick={() =>
                   downloadCsv(
-                    `hotspot_vouchers_${routerName || routerId}_${form.batch.trim() || profile}.csv`,
+                    `hotspot_vouchers_${routerName || routerId}_${batchName || profile}.csv`,
                     ['Voucher Code', 'Profile', 'Batch'],
-                    created.map((v) => [v.code, profile, form.batch.trim()]),
+                    created.map((v) => [v.code, profile, batchName]),
                   )
                 }
               >
@@ -472,12 +464,7 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
             </DialogFooter>
           </>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!invalid) submit();
-            }}
-          >
+          <form onSubmit={handleSubmit(submit)} noValidate>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Ticket className="h-5 w-5 text-primary" />
@@ -489,27 +476,33 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
             <div className="grid gap-4 py-4">
               <div className="space-y-1.5">
                 <Label htmlFor="vch-profile">{t('admin.ops.vouchers.fieldProfile', 'Profile *')}</Label>
-                <Select value={profile || null} onValueChange={(v) => v && set({ profile: String(v) })}>
-                  <SelectTrigger id="vch-profile" className="w-full" disabled={profilesQuery.isLoading}>
-                    <SelectValue
-                      placeholder={
-                        profilesQuery.isLoading
-                          ? t('admin.ops.vouchers.profilesLoading', 'Loading profiles…')
-                          : profilesQuery.isError
-                            ? t('admin.ops.vouchers.profilesFailed', 'Could not load profiles')
-                            : t('admin.ops.vouchers.profilesNone', 'No profiles on router')
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {profiles.map((p) => (
-                      <SelectItem key={p.id || p.name} value={p.name}>
-                        {p.name}
-                        {p.validity ? ` · ${p.validity}` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="profile"
+                  render={({ field }) => (
+                    <Select value={profile || null} onValueChange={(v) => v && field.onChange(String(v))}>
+                      <SelectTrigger id="vch-profile" className="w-full" disabled={profilesQuery.isLoading}>
+                        <SelectValue
+                          placeholder={
+                            profilesQuery.isLoading
+                              ? t('admin.ops.vouchers.profilesLoading', 'Loading profiles…')
+                              : profilesQuery.isError
+                                ? t('admin.ops.vouchers.profilesFailed', 'Could not load profiles')
+                                : t('admin.ops.vouchers.profilesNone', 'No profiles on router')
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {profiles.map((p) => (
+                          <SelectItem key={p.id || p.name} value={p.name}>
+                            {p.name}
+                            {p.validity ? ` · ${p.validity}` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
                 {profilesQuery.isError ? (
                   <button type="button" className="text-xs text-primary underline" onClick={() => void profilesQuery.refetch()}>
                     {t('admin.ops.vouchers.profilesRetry', 'Retry loading profiles')}
@@ -525,12 +518,10 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
                     type="number"
                     min={1}
                     max={500}
-                    value={form.qty}
-                    onChange={(e) => set({ qty: e.target.value })}
-                    aria-invalid={Boolean(form.qty) && Boolean(errors.qty)}
-                    required
+                    {...register('qty')}
+                    aria-invalid={Boolean(errors.qty) || undefined}
                   />
-                  {form.qty && errors.qty ? <p className="text-destructive text-xs">{errors.qty}</p> : null}
+                  {errorOf('qty')}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="vch-len">{t('admin.ops.vouchers.fieldLength', 'Code Length')}</Label>
@@ -539,52 +530,68 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
                     type="number"
                     min={3}
                     max={12}
-                    value={form.codeLength}
-                    onChange={(e) => set({ codeLength: e.target.value })}
-                    aria-invalid={Boolean(errors.codeLength)}
+                    {...register('codeLength')}
+                    aria-invalid={Boolean(errors.codeLength) || undefined}
                   />
-                  {errors.codeLength ? <p className="text-destructive text-xs">{errors.codeLength}</p> : null}
+                  {errorOf('codeLength')}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="vch-prefix">{t('admin.ops.vouchers.fieldPrefix', 'Code Prefix')}</Label>
-                  <Input
-                    id="vch-prefix"
-                    value={form.prefix}
-                    onChange={(e) => set({ prefix: e.target.value.trim() })}
-                    placeholder={t('admin.ops.vouchers.optional', 'Optional')}
-                    className="font-mono"
-                    aria-invalid={Boolean(errors.prefix)}
+                  <Controller
+                    control={control}
+                    name="prefix"
+                    render={({ field }) => (
+                      <Input
+                        id="vch-prefix"
+                        name={field.name}
+                        ref={field.ref}
+                        value={field.value}
+                        onBlur={field.onBlur}
+                        onChange={(e) => field.onChange(e.target.value.trim())}
+                        placeholder={t('admin.ops.vouchers.optional', 'Optional')}
+                        className="font-mono"
+                        aria-invalid={Boolean(errors.prefix) || undefined}
+                      />
+                    )}
                   />
-                  {errors.prefix ? <p className="text-destructive text-xs">{errors.prefix}</p> : null}
+                  {errorOf('prefix')}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="vch-batch">{t('admin.ops.vouchers.fieldBatch', 'Batch Name')}</Label>
                   <Input
                     id="vch-batch"
-                    value={form.batch}
-                    onChange={(e) => set({ batch: e.target.value })}
+                    {...register('batch')}
                     placeholder={t('admin.ops.vouchers.optional', 'Optional')}
-                    aria-invalid={Boolean(errors.batch)}
+                    aria-invalid={Boolean(errors.batch) || undefined}
                   />
-                  {errors.batch ? <p className="text-destructive text-xs">{errors.batch}</p> : null}
+                  {errorOf('batch')}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="vch-time">{t('admin.ops.vouchers.fieldTime', 'Time Limit')}</Label>
-                  <Input
-                    id="vch-time"
-                    value={form.timeLimit}
-                    onChange={(e) => set({ timeLimit: e.target.value.trim() })}
-                    placeholder={t('admin.ops.vouchers.timePlaceholder', 'Optional, e.g. 1d')}
-                    className="font-mono"
-                    aria-invalid={Boolean(errors.timeLimit)}
+                  <Controller
+                    control={control}
+                    name="timeLimit"
+                    render={({ field }) => (
+                      <Input
+                        id="vch-time"
+                        name={field.name}
+                        ref={field.ref}
+                        value={field.value}
+                        onBlur={field.onBlur}
+                        onChange={(e) => field.onChange(e.target.value.trim())}
+                        placeholder={t('admin.ops.vouchers.timePlaceholder', 'Optional, e.g. 1d')}
+                        className="font-mono"
+                        aria-invalid={Boolean(errors.timeLimit) || undefined}
+                      />
+                    )}
                   />
-                  {errors.timeLimit ? <p className="text-destructive text-xs">{errors.timeLimit}</p> : null}
+                  {errorOf('timeLimit')}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="vch-data">{t('admin.ops.vouchers.fieldData', 'Data Limit (MB)')}</Label>
@@ -592,10 +599,11 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
                     id="vch-data"
                     type="number"
                     min={0}
-                    value={form.dataLimitMb}
-                    onChange={(e) => set({ dataLimitMb: e.target.value })}
+                    {...register('dataLimitMb')}
                     placeholder={t('admin.ops.vouchers.dataPlaceholder', 'Unlimited if empty')}
+                    aria-invalid={Boolean(errors.dataLimitMb) || undefined}
                   />
+                  {errorOf('dataLimitMb')}
                 </div>
               </div>
             </div>
@@ -604,7 +612,7 @@ function GenerateDialog({ routerId, routerName, onClose }: { routerId: string; r
               <Button type="button" variant="outline" onClick={onClose}>
                 {t('common.cancel', 'Cancel')}
               </Button>
-              <Button type="submit" disabled={invalid || generate.isPending}>
+              <Button type="submit" disabled={!profile || generate.isPending}>
                 {generate.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {t('admin.ops.vouchers.submit', 'Generate Vouchers')}
               </Button>

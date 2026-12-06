@@ -115,8 +115,8 @@ export const authService = {
     });
   },
 
-  me: async (): Promise<User> => {
-    const rawData = await http.get<BackendAuthData>(AUTH_ME);
+  me: async (signal?: AbortSignal): Promise<User> => {
+    const rawData = await http.get<BackendAuthData>(AUTH_ME, undefined, signal);
     return transformBackendAuthUser(rawData);
   },
 

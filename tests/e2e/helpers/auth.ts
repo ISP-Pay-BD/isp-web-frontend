@@ -1,10 +1,22 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import { test, type BrowserContext, type Page } from '@playwright/test';
+
+/**
+ * E2E passwords come from the environment only (never commit them):
+ * E2E_ADMIN_PASSWORD, E2E_CUSTOMER_PASSWORD, E2E_SUPER_ADMIN_PASSWORD, E2E_EMPLOYEE_PASSWORD.
+ * A spec that logs in as a role whose password is unset is skipped.
+ */
+function envPassword(name: string): string | undefined {
+  const v = process.env[name];
+  return v && v.trim() ? v : undefined;
+}
 
 export interface TestUserSession {
   id: string;
   name: string;
   email: string;
   password?: string;
+  /** Env var that holds `password` (named in the skip message). */
+  passwordEnv: string;
   role: 'admin' | 'user' | 'super_admin' | 'employee' | 'resellerAdmin';
   status: 'active' | 'inactive';
   tenantId: string;
@@ -14,7 +26,8 @@ export const ADMIN_SESSION: TestUserSession = {
   id: '1001',
   name: 'Alpha Owner',
   email: 'owner@example.com',
-  password: 'Alpha#12345',
+  password: envPassword('E2E_ADMIN_PASSWORD'),
+  passwordEnv: 'E2E_ADMIN_PASSWORD',
   role: 'admin',
   status: 'active',
   tenantId: '1',
@@ -24,7 +37,8 @@ export const CUSTOMER_SESSION: TestUserSession = {
   id: '1005',
   name: 'Alpha User',
   email: 'user@alpha.example',
-  password: 'Alpha#User1',
+  password: envPassword('E2E_CUSTOMER_PASSWORD'),
+  passwordEnv: 'E2E_CUSTOMER_PASSWORD',
   role: 'user',
   status: 'active',
   tenantId: '1',
@@ -34,7 +48,8 @@ export const PLATFORM_SESSION: TestUserSession = {
   id: '4001',
   name: 'Super Admin',
   email: 'root@isppaybd.local',
-  password: 'Sup3r#Root!',
+  password: envPassword('E2E_SUPER_ADMIN_PASSWORD'),
+  passwordEnv: 'E2E_SUPER_ADMIN_PASSWORD',
   role: 'super_admin',
   status: 'active',
   tenantId: '4',
@@ -44,7 +59,8 @@ export const EMPLOYEE_SESSION: TestUserSession = {
   id: '1004',
   name: 'Alpha Emp',
   email: 'emp@alpha.example',
-  password: 'Alpha#Emp1',
+  password: envPassword('E2E_EMPLOYEE_PASSWORD'),
+  passwordEnv: 'E2E_EMPLOYEE_PASSWORD',
   role: 'employee',
   status: 'active',
   tenantId: '1',
@@ -52,13 +68,13 @@ export const EMPLOYEE_SESSION: TestUserSession = {
 
 const tokenCache = new Map<string, string>();
 
-async function getRealToken(email: string, password?: string): Promise<string> {
+async function getRealToken(email: string, password: string): Promise<string> {
   if (tokenCache.has(email)) return tokenCache.get(email)!;
   try {
     const res = await fetch('http://localhost:8080/api/v1/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: email, password: password || 'Alpha#12345' }),
+      body: JSON.stringify({ username: email, password }),
     });
     const d = await res.json();
     const token = d?.data?.access_token;
@@ -73,8 +89,9 @@ async function getRealToken(email: string, password?: string): Promise<string> {
 }
 
 export async function loginAs(context: BrowserContext, page: Page, session: TestUserSession) {
+  test.skip(!session.password, `${session.passwordEnv} is not set — skipping the ${session.role} login`);
   // 1. Get real JWT access token from backend
-  const realToken = await getRealToken(session.email, session.password);
+  const realToken = await getRealToken(session.email, session.password ?? '');
 
   // 2. Set the server-side proxy cookie
   const cookiePayload = {

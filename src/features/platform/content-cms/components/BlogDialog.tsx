@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { Button } from '@/components/ui/button';
@@ -16,17 +17,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useSaveBlog } from '../hooks/use-content-cms';
 import { CmsImage } from './CmsImage';
 import { MediaUploadButton } from './MediaUploadButton';
-import type { BlogInput, BlogPost } from '../types';
+import { blogFormSchema, type BlogFormValues } from '../schemas/content-cms.schema';
+import type { BlogPost } from '../types';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function toForm(post: BlogPost | null): BlogInput {
+function toForm(post: BlogPost | null): BlogFormValues {
   return {
     title: post?.title ?? '',
     category: post?.category ?? '',
@@ -51,8 +53,11 @@ export function BlogDialog({
   editing: BlogPost | null;
   categories: string[];
 }) {
-  const t = useTranslations();
-  const form = useForm<BlogInput>({ defaultValues: toForm(null) });
+  const { t, te } = useLocale();
+  const form = useForm<BlogFormValues>({
+    resolver: zodResolver(blogFormSchema),
+    defaultValues: toForm(null),
+  });
   const save = useSaveBlog(editing?.id ?? null);
 
   useEffect(() => {
@@ -83,6 +88,12 @@ export function BlogDialog({
   );
 
   const err = form.formState.errors;
+  const errorOf = (key: keyof BlogFormValues) => {
+    const message = err[key]?.message;
+    return typeof message === 'string' ? (
+      <p className="text-destructive text-xs">{te(message)}</p>
+    ) : null;
+  };
   const thumb = form.watch('thumbnail');
 
   return (
@@ -95,53 +106,38 @@ export function BlogDialog({
               : t('platform.cms.blogs.newTitle', 'New blog post')}
           </DialogTitle>
         </DialogHeader>
-        <form id="blog-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="blog-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="blog-title">{t('platform.cms.blogs.fieldTitle', 'Title')}</Label>
             <Input
               id="blog-title"
-              aria-invalid={Boolean(err.title)}
+              aria-invalid={Boolean(err.title) || undefined}
               placeholder={t(
                 'platform.cms.blogs.titlePlaceholder',
                 'e.g. 5 ways billing automation saves ISP overhead',
               )}
-              {...form.register('title', {
-                validate: (v) => {
-                  const n = v.trim().length;
-                  if (n === 0) return t('platform.cms.blogs.titleRequired', 'Title is required');
-                  if (n < 5)
-                    return t('platform.cms.blogs.titleMin', 'Title must be at least 5 characters');
-                  if (n > 255)
-                    return t('platform.cms.blogs.titleMax', 'Title cannot exceed 255 characters');
-                  return true;
-                },
-              })}
+              {...form.register('title')}
             />
-            {err.title ? <p className="text-destructive text-xs">{err.title.message}</p> : null}
+            {errorOf('title')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="blog-category">{t('platform.cms.fieldCategory', 'Category')}</Label>
             <Input
               id="blog-category"
               list="blog-categories"
-              aria-invalid={Boolean(err.category)}
+              aria-invalid={Boolean(err.category) || undefined}
               placeholder={t(
                 'platform.cms.blogs.categoryPlaceholder',
                 'e.g. ISP Billing, Automation',
               )}
-              {...form.register('category', {
-                validate: (v) =>
-                  v.trim() !== '' || t('platform.cms.categoryRequired', 'Category is required'),
-              })}
+              {...form.register('category')}
             />
             <datalist id="blog-categories">
               {categories.map((c) => (
                 <option key={c} value={c} />
               ))}
             </datalist>
-            {err.category ? (
-              <p className="text-destructive text-xs">{err.category.message}</p>
-            ) : null}
+            {errorOf('category')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="blog-author">{t('platform.cms.blogs.fieldAuthor', 'Author')}</Label>
@@ -200,14 +196,11 @@ export function BlogDialog({
             <Textarea
               id="blog-content"
               rows={10}
-              aria-invalid={Boolean(err.content)}
+              aria-invalid={Boolean(err.content) || undefined}
               className="font-mono text-xs"
-              {...form.register('content', {
-                validate: (v) =>
-                  v.trim() !== '' || t('platform.cms.blogs.contentRequired', 'Content is required'),
-              })}
+              {...form.register('content')}
             />
-            {err.content ? <p className="text-destructive text-xs">{err.content.message}</p> : null}
+            {errorOf('content')}
           </div>
           <label className="border-border/40 flex items-center justify-between gap-3 rounded-lg border p-3">
             <span className="text-sm">

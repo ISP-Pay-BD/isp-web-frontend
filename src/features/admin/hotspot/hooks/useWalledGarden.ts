@@ -9,13 +9,13 @@ import { deviceRetry, hotspotKeys, type PageParams } from './useHotspotData';
 export function useWalledGarden(routerId: string | null, { page, pageSize, search }: PageParams) {
   return useQuery({
     queryKey: [...hotspotKeys.walledGarden(routerId ?? ''), { page, pageSize, search }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>('/v1/hotspot/walled-garden', {
         router_id: routerId,
         page,
         limit: pageSize,
         search: search || undefined,
-      });
+      }, { signal });
       return {
         items: res.items.map(mapWalledGardenRule),
         meta: res.meta,

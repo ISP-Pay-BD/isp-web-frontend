@@ -25,6 +25,7 @@ export function CmsImage({
   return (
     <div className={cn('bg-muted flex items-center justify-center overflow-hidden', className)}>
       {url && failed !== url ? (
+        // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}

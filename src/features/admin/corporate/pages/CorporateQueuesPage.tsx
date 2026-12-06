@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -15,7 +17,7 @@ import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DataTable } from '@/features/shared/data-table';
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useRouterOptions } from '@/features/admin/routers/hooks/useRouters';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import {
@@ -26,22 +28,35 @@ import {
   type CorporateQueue,
   type QueueFilter,
 } from '../hooks/useCorporateQueues';
+import { corporateImportSchema, type CorporateImportValues } from '../schemas/import.schema';
 
 const FILTERS: QueueFilter[] = ['all', 'linked', 'unlinked', 'disabled'];
 const selectClass =
   'h-9 w-full rounded-lg border border-border/70 bg-background/80 px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 export function CorporateQueuesPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const routers = useRouterOptions({ ownedOnly: true });
   const [routerId, setRouterId] = useState('');
   const [status, setStatus] = useState<QueueFilter>('all');
   const table = useServerTable();
   const { page, pageSize, search } = table;
   const [importRows, setImportRows] = useState<CorporateQueue[] | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [packageId, setPackageId] = useState('');
-  const [areaId, setAreaId] = useState('');
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    getValues,
+    formState: { errors },
+  } = useForm<CorporateImportValues>({
+    resolver: zodResolver(corporateImportSchema),
+    defaultValues: { customerName: '', packageId: '', areaId: '' },
+  });
+  const errorOf = (key: keyof CorporateImportValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   // One router at a time: every unreachable router costs a connect timeout.
   const activeRouterId = routerId || routers.data?.[0]?.id || '';
@@ -57,17 +72,18 @@ export function CorporateQueuesPage() {
   const summary = queues.data?.summary;
   const offline = queues.isError && queues.error?.status === 503;
 
-  const openImport = (rows: CorporateQueue[]) => {
-    setImportRows(rows);
-    setCustomerName(rows.length === 1 ? rows[0].name : '');
-  };
+  const openImport = useCallback(
+    (rows: CorporateQueue[]) => {
+      setImportRows(rows);
+      // The package and area picked last time stay selected, as before.
+      const { packageId, areaId } = getValues();
+      reset({ customerName: rows.length === 1 ? rows[0].name : '', packageId, areaId });
+    },
+    [getValues, reset],
+  );
 
-  const submitImport = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!importRows || !packageId || !areaId) {
-      toast.error(t('admin.corporate.queues.toast.pickPackageArea', 'Pick a package and an area for the new customers'));
-      return;
-    }
+  const submitImport = ({ customerName, packageId, areaId }: CorporateImportValues) => {
+    if (!importRows) return;
     importer.mutate(
       {
         routerId: activeRouterId,
@@ -177,7 +193,7 @@ export function CorporateQueuesPage() {
           ) : null,
       },
     ],
-    [t, filterLabel],
+    [t, filterLabel, openImport],
   );
 
   if (routers.isLoading) return <PageSkeleton variant="table" />;
@@ -345,48 +361,63 @@ export function CorporateQueuesPage() {
               )}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={submitImport} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit(submitImport)} noValidate className="space-y-4 py-2">
             {importRows?.length === 1 ? (
               <div className="space-y-1.5">
                 <Label htmlFor="corpName">{t('admin.corporate.queues.fieldName', 'Customer name')}</Label>
-                <Input id="corpName" value={customerName} onChange={(e) => setCustomerName(e.target.value)} maxLength={100} />
+                <Input id="corpName" {...register('customerName')} maxLength={100} aria-invalid={Boolean(errors.customerName) || undefined} />
+                {errorOf('customerName')}
               </div>
             ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="corpPackage">{t('admin.corporate.queues.fieldPackage', 'Package *')}</Label>
-              <select id="corpPackage" className={selectClass} value={packageId} onChange={(e) => setPackageId(e.target.value)} disabled={packages.isLoading}>
-                <option value="">{packages.isLoading
-                  ? t('admin.corporate.queues.packagesLoading', 'Loading packages…')
-                  : packages.isError
-                    ? t('admin.corporate.queues.packagesFailed', 'Could not load packages')
-                    : t('admin.corporate.queues.packagePlaceholder', 'Select a package')}</option>
-                {(packages.data ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                control={control}
+                name="packageId"
+                render={({ field }) => (
+                  <select id="corpPackage" className={selectClass} value={field.value} onChange={field.onChange} onBlur={field.onBlur} aria-invalid={Boolean(errors.packageId) || undefined} disabled={packages.isLoading}>
+                    <option value="">{packages.isLoading
+                      ? t('admin.corporate.queues.packagesLoading', 'Loading packages…')
+                      : packages.isError
+                        ? t('admin.corporate.queues.packagesFailed', 'Could not load packages')
+                        : t('admin.corporate.queues.packagePlaceholder', 'Select a package')}</option>
+                    {(packages.data ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              {errorOf('packageId')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="corpArea">{t('admin.corporate.queues.fieldArea', 'Area *')}</Label>
-              <select id="corpArea" className={selectClass} value={areaId} onChange={(e) => setAreaId(e.target.value)} disabled={areas.isLoading}>
-                <option value="">{areas.isLoading
-                  ? t('admin.corporate.queues.areasLoading', 'Loading areas…')
-                  : areas.isError
-                    ? t('admin.corporate.queues.areasFailed', 'Could not load areas')
-                    : t('admin.corporate.queues.areaPlaceholder', 'Select an area')}</option>
-                {(areas.data ?? []).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                control={control}
+                name="areaId"
+                render={({ field }) => (
+                  <select id="corpArea" className={selectClass} value={field.value} onChange={field.onChange} onBlur={field.onBlur} aria-invalid={Boolean(errors.areaId) || undefined} disabled={areas.isLoading}>
+                    <option value="">{areas.isLoading
+                      ? t('admin.corporate.queues.areasLoading', 'Loading areas…')
+                      : areas.isError
+                        ? t('admin.corporate.queues.areasFailed', 'Could not load areas')
+                        : t('admin.corporate.queues.areaPlaceholder', 'Select an area')}</option>
+                    {(areas.data ?? []).map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              {errorOf('areaId')}
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setImportRows(null)}>
                 {t('common.cancel', 'Cancel')}
               </Button>
-              <Button type="submit" disabled={importer.isPending || !packageId || !areaId}>
+              <Button type="submit" disabled={importer.isPending}>
                 {importer.isPending ? t('admin.corporate.queues.importing', 'Importing…') : t('admin.corporate.queues.import', 'Import')}
               </Button>
             </DialogFooter>

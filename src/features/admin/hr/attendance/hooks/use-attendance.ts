@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hrService, type RawRow } from '@/lib/api/services/employee.service';
+import { saveBlob } from '@/lib/api/client';
 import { num, str } from '@/lib/api/case';
 import { hrKeys } from '../../shared/keys';
 import type { AttendanceFilters, AttendanceItem, AttendanceStatus, AttendanceSummary, AttendanceUpdate } from '../types';
@@ -35,14 +36,14 @@ function filterParams(f: Omit<AttendanceFilters, 'page' | 'perPage' | 'search'>)
 export function useAttendance(filters: AttendanceFilters) {
   return useQuery({
     queryKey: [...hrKeys.attendance, 'list', filters],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listAttendance({
         ...filterParams(filters),
         page: filters.page,
         per_page: filters.perPage,
         search: filters.search || undefined,
         status: filters.status !== 'all' ? filters.status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapAttendance), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -54,8 +55,8 @@ export function useAttendanceSummary(filters: Pick<AttendanceFilters, 'employeeI
   const key = { employeeId: filters.employeeId, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
   return useQuery({
     queryKey: [...hrKeys.attendance, 'summary', key],
-    queryFn: async (): Promise<AttendanceSummary> => {
-      const r = await hrService.attendanceSummary(filterParams(filters));
+    queryFn: async ({ signal }): Promise<AttendanceSummary> => {
+      const r = await hrService.attendanceSummary(filterParams(filters), signal);
       return { total: num(r.total), present: num(r.present), late: num(r.late), absent: num(r.absent) };
     },
     placeholderData: keepPreviousData,
@@ -75,6 +76,24 @@ export function useUpdateAttendance() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: hrKeys.attendance });
       qc.invalidateQueries({ queryKey: ['admin', 'hr', 'employee'] });
+    },
+  });
+}
+
+/** Query for GET /v1/attendance/export — same window/status as the list (PHP `EmployeeAttendance::export`). */
+export function attendanceExportParams(f: Pick<AttendanceFilters, 'employeeId' | 'dateFrom' | 'dateTo' | 'status'>) {
+  return {
+    ...filterParams(f),
+    status: f.status !== 'all' ? f.status : undefined,
+  };
+}
+
+/** Downloads the filtered attendance as CSV. */
+export function useExportAttendance() {
+  return useMutation({
+    mutationFn: async (f: Pick<AttendanceFilters, 'employeeId' | 'dateFrom' | 'dateTo' | 'status'>) => {
+      const { blob, filename } = await hrService.exportAttendance(attendanceExportParams(f));
+      saveBlob(blob, filename ?? 'attendance.csv');
     },
   });
 }

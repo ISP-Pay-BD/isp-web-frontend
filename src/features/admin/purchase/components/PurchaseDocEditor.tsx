@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { FileCheck2, Plus, Receipt, Trash2 } from 'lucide-react';
 import {
@@ -25,7 +27,8 @@ import { useSupplierOptions } from '@/features/admin/inventory/hooks/use-supplie
 import { OptionSelect } from '@/features/admin/inventory/shared/OptionSelect';
 import { FieldError, fieldError } from '@/features/admin/inventory/shared/form-utils';
 import { todayYmd } from '@/features/admin/inventory/shared/table-utils';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { purchaseDocSchema, type PurchaseDocValues, type PurchaseLineValues } from '../schemas/purchase.schema';
 import type { PurchaseDoc, PurchaseDocKind, PurchaseDocPayload } from '../api';
 import { usePurchaseDoc, useSavePurchaseDoc } from '../hooks/use-purchase-docs';
 
@@ -37,20 +40,8 @@ interface PurchaseDocEditorProps {
   docId: string | null;
 }
 
-interface LineState {
-  key: string;
-  id?: string;
-  itemId: string;
-  qty: string;
-  rate: string;
-  unitId: string;
-  vendorId: string;
-  description: string;
-}
-
-let lineSeq = 0;
-const newLine = (): LineState => ({
-  key: `new-${++lineSeq}`,
+const newLine = (): PurchaseLineValues => ({
+  lineId: '',
   itemId: '',
   qty: '1',
   rate: '',
@@ -99,34 +90,49 @@ function EditorBody({ kind, docId, onDone }: { kind: PurchaseDocKind; docId: str
 }
 
 function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDoc | null; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const label = kindLabel(t, kind);
   const isEdit = doc !== null;
-  const [requisitionDate, setRequisitionDate] = useState(doc?.requisitionDate.slice(0, 10) || todayYmd());
-  const [deadline, setDeadline] = useState(doc?.deadline.slice(0, 10) ?? '');
-  const [remarks, setRemarks] = useState(doc?.remarks ?? '');
-  const [lines, setLines] = useState<LineState[]>(() =>
-    doc && doc.lines.length > 0
-      ? doc.lines.map((l) => ({
-          key: `line-${l.id}`,
-          id: l.id,
-          itemId: l.itemId,
-          qty: String(l.qty),
-          rate: String(l.rate),
-          unitId: l.unitId ?? '',
-          vendorId: l.vendorId ?? '',
-          description: l.description,
-        }))
-      : [newLine()],
-  );
-  const [localError, setLocalError] = useState<Record<string, string>>({});
+  const {
+    register,
+    control,
+    handleSubmit,
+    getValues,
+    setValue,
+    formState: { errors },
+  } = useForm<PurchaseDocValues>({
+    resolver: zodResolver(purchaseDocSchema),
+    defaultValues: {
+      requisitionDate: doc?.requisitionDate.slice(0, 10) || todayYmd(),
+      deadline: doc?.deadline.slice(0, 10) ?? '',
+      remarks: doc?.remarks ?? '',
+      lines:
+        doc && doc.lines.length > 0
+          ? doc.lines.map((l) => ({
+              lineId: l.id,
+              itemId: l.itemId,
+              qty: String(l.qty),
+              rate: String(l.rate),
+              unitId: l.unitId ?? '',
+              vendorId: l.vendorId ?? '',
+              description: l.description,
+            }))
+          : [newLine()],
+    },
+  });
+  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const requisitionDate = useWatch({ control, name: 'requisitionDate' });
+  const lines = useWatch({ control, name: 'lines' });
 
   const itemsQuery = useInventoryItemOptions();
   const unitsQuery = useUnitOptions();
   const suppliersQuery = useSupplierOptions();
   const save = useSavePurchaseDoc(kind);
   const err = save.error;
-  const errorFor = (key: string) => localError[key] ?? fieldError(err, key);
+  /** Client rule (translated) first, then the backend's validation message for the same key. */
+  const shown = (message: string | undefined, apiKey: string) => (message ? te(message) : fieldError(err, apiKey));
+  const lineError = (i: number, field: keyof PurchaseLineValues, apiKey: string) =>
+    shown(errors.lines?.[i]?.[field]?.message, `items.${i}.${apiKey}`);
 
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
   const itemOptions = useMemo(
@@ -139,41 +145,22 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
     [suppliersQuery.data],
   );
 
+  const lineAmount = (i: number) => num(lines[i]?.qty ?? '') * num(lines[i]?.rate ?? '');
   const total = lines.reduce((acc, l) => acc + num(l.qty) * num(l.rate), 0);
 
-  const updateLine = (key: string, patch: Partial<LineState>) =>
-    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-
-  const selectItem = (key: string, itemId: string) => {
-    const item = items.find((i) => i.id === itemId);
-    setLines((prev) =>
-      prev.map((l) =>
-        l.key === key
-          ? { ...l, itemId, rate: l.rate === '' && item && item.unitPrice > 0 ? String(item.unitPrice) : l.rate }
-          : l,
-      ),
-    );
+  /** Picking an item pre-fills an empty rate with the item's catalogue price. */
+  const selectItem = (i: number, itemId: string) => {
+    const item = items.find((x) => x.id === itemId);
+    if (getValues(`lines.${i}.rate`) === '' && item && item.unitPrice > 0) setValue(`lines.${i}.rate`, String(item.unitPrice));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-    lines.forEach((l, i) => {
-      if (!l.itemId) errors[`items.${i}.item_id`] = t('admin.purchase.editor.selectItemError', 'Select an item');
-      if (!(num(l.qty) > 0)) errors[`items.${i}.qty`] = t('admin.purchase.editor.qtyError', 'Qty must be > 0');
-      if (l.rate === '' || num(l.rate, -1) < 0) errors[`items.${i}.rate`] = t('admin.purchase.editor.rateError', 'Rate must be ≥ 0');
-    });
-    if (lines.length === 0) errors.items = t('admin.purchase.editor.linesError', 'Add at least one line');
-    if (deadline && requisitionDate && deadline < requisitionDate) errors.deadline = t('admin.purchase.editor.deadlineError', 'Deadline is before the date');
-    setLocalError(errors);
-    if (Object.keys(errors).length > 0) return;
-
+  const onSave = ({ requisitionDate, deadline, remarks, lines }: PurchaseDocValues) => {
     const body: PurchaseDocPayload = {
       requisition_date: requisitionDate || undefined,
       deadline: deadline || undefined,
       remarks: remarks.trim() || undefined,
       items: lines.map((l) => ({
-        id: l.id ? idParam(l.id) : undefined,
+        id: l.lineId ? idParam(l.lineId) : undefined,
         item_id: idParam(l.itemId),
         qty: num(l.qty),
         rate: num(l.rate),
@@ -202,7 +189,7 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
   const Icon = kind === 'bill' ? Receipt : FileCheck2;
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Icon className="h-5 w-5 text-primary" />
@@ -224,56 +211,69 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
             <Input
               id="doc-date"
               type="date"
-              value={requisitionDate}
-              onChange={(e) => setRequisitionDate(e.target.value)}
+              {...register('requisitionDate')}
               className="font-mono"
+              aria-invalid={Boolean(shown(errors.requisitionDate?.message, 'requisition_date')) || undefined}
             />
-            <FieldError message={errorFor('requisition_date')} />
+            <FieldError message={shown(errors.requisitionDate?.message, 'requisition_date')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="doc-deadline">{t('admin.purchase.editor.deadline', 'Deadline')}</Label>
             <Input
               id="doc-deadline"
               type="date"
-              value={deadline}
               min={requisitionDate || undefined}
-              onChange={(e) => setDeadline(e.target.value)}
+              {...register('deadline')}
               className="font-mono"
+              aria-invalid={Boolean(shown(errors.deadline?.message, 'deadline')) || undefined}
             />
-            <FieldError message={errorFor('deadline')} />
+            <FieldError message={shown(errors.deadline?.message, 'deadline')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="doc-remarks">{t('admin.purchase.editor.remarks', 'Remarks')}</Label>
-            <Input id="doc-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-            <FieldError message={errorFor('remarks')} />
+            <Input
+              id="doc-remarks"
+              {...register('remarks')}
+              aria-invalid={Boolean(shown(errors.remarks?.message, 'remarks')) || undefined}
+            />
+            <FieldError message={shown(errors.remarks?.message, 'remarks')} />
           </div>
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label>{t('admin.purchase.editor.lineItems', 'Line Items *')}</Label>
-            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setLines((prev) => [...prev, newLine()])}>
+            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => append(newLine())}>
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               {t('admin.purchase.editor.addLine', 'Add Line')}
             </Button>
           </div>
-          <FieldError message={errorFor('items')} />
+          <FieldError message={shown(errors.lines?.message ?? errors.lines?.root?.message, 'items')} />
 
           <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
-            {lines.map((l, i) => (
-              <div key={l.key} className="space-y-2 rounded-lg border border-border/60 bg-card/60 p-3">
+            {fields.map((l, i) => (
+              <div key={l.id} className="space-y-2 rounded-lg border border-border/60 bg-card/60 p-3">
                 <div className="grid grid-cols-12 items-start gap-2">
                   <div className="col-span-12 space-y-1 sm:col-span-5">
-                    <OptionSelect
-                      value={l.itemId}
-                      onChange={(v) => selectItem(l.key, v)}
-                      options={itemOptions}
-                      placeholder={itemsQuery.isLoading ? t('admin.purchase.editor.loadingItems', 'Loading items…') : t('admin.purchase.editor.selectItem', 'Select item')}
-                      disabled={itemsQuery.isLoading}
-                      invalid={Boolean(errorFor(`items.${i}.item_id`))}
-                      className="h-9"
+                    <Controller
+                      control={control}
+                      name={`lines.${i}.itemId`}
+                      render={({ field }) => (
+                        <OptionSelect
+                          value={field.value}
+                          onChange={(v) => {
+                            field.onChange(v);
+                            selectItem(i, v);
+                          }}
+                          options={itemOptions}
+                          placeholder={itemsQuery.isLoading ? t('admin.purchase.editor.loadingItems', 'Loading items…') : t('admin.purchase.editor.selectItem', 'Select item')}
+                          disabled={itemsQuery.isLoading}
+                          invalid={Boolean(lineError(i, 'itemId', 'item_id'))}
+                          className="h-9"
+                        />
+                      )}
                     />
-                    <FieldError message={errorFor(`items.${i}.item_id`)} />
+                    <FieldError message={lineError(i, 'itemId', 'item_id')} />
                   </div>
                   <div className="col-span-4 space-y-1 sm:col-span-2">
                     <Input
@@ -282,12 +282,11 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
                       step="any"
                       aria-label={t('admin.purchase.editor.quantity', 'Quantity')}
                       placeholder={t('admin.purchase.editor.qty', 'Qty')}
-                      value={l.qty}
-                      onChange={(e) => updateLine(l.key, { qty: e.target.value })}
-                      aria-invalid={Boolean(errorFor(`items.${i}.qty`)) || undefined}
+                      {...register(`lines.${i}.qty`)}
+                      aria-invalid={Boolean(lineError(i, 'qty', 'qty')) || undefined}
                       className="h-9"
                     />
-                    <FieldError message={errorFor(`items.${i}.qty`)} />
+                    <FieldError message={lineError(i, 'qty', 'qty')} />
                   </div>
                   <div className="col-span-4 space-y-1 sm:col-span-2">
                     <Input
@@ -296,15 +295,14 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
                       step="any"
                       aria-label={t('admin.purchase.editor.rate', 'Rate')}
                       placeholder={t('admin.purchase.editor.rate', 'Rate')}
-                      value={l.rate}
-                      onChange={(e) => updateLine(l.key, { rate: e.target.value })}
-                      aria-invalid={Boolean(errorFor(`items.${i}.rate`)) || undefined}
+                      {...register(`lines.${i}.rate`)}
+                      aria-invalid={Boolean(lineError(i, 'rate', 'rate')) || undefined}
                       className="h-9"
                     />
-                    <FieldError message={errorFor(`items.${i}.rate`)} />
+                    <FieldError message={lineError(i, 'rate', 'rate')} />
                   </div>
                   <div className="col-span-3 flex h-9 items-center justify-end text-sm font-semibold tabular-nums text-foreground sm:col-span-2">
-                    {formatBdtWithSymbol(num(l.qty) * num(l.rate))}
+                    {formatBdtWithSymbol(lineAmount(i))}
                   </div>
                   <div className="col-span-1 flex h-9 items-center justify-end">
                     <Button
@@ -313,8 +311,8 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
                       size="sm"
                       className="h-8 w-8 p-0 text-rose-500 hover:text-rose-500"
                       aria-label={t('admin.purchase.editor.removeLine', 'Remove line')}
-                      disabled={lines.length === 1}
-                      onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}
+                      disabled={fields.length === 1}
+                      onClick={() => remove(i)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -322,36 +320,47 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
                 </div>
                 <div className="grid grid-cols-12 gap-2">
                   <div className="col-span-6 space-y-1 sm:col-span-3">
-                    <OptionSelect
-                      value={l.unitId}
-                      onChange={(v) => updateLine(l.key, { unitId: v })}
-                      options={unitOptions}
-                      noneLabel={t('admin.purchase.editor.noUnit', 'No unit')}
-                      disabled={unitsQuery.isLoading}
-                      className="h-9 text-xs"
+                    <Controller
+                      control={control}
+                      name={`lines.${i}.unitId`}
+                      render={({ field }) => (
+                        <OptionSelect
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={unitOptions}
+                          noneLabel={t('admin.purchase.editor.noUnit', 'No unit')}
+                          disabled={unitsQuery.isLoading}
+                          className="h-9 text-xs"
+                        />
+                      )}
                     />
-                    <FieldError message={errorFor(`items.${i}.unit_id`)} />
+                    <FieldError message={lineError(i, 'unitId', 'unit_id')} />
                   </div>
                   <div className="col-span-6 space-y-1 sm:col-span-4">
-                    <OptionSelect
-                      value={l.vendorId}
-                      onChange={(v) => updateLine(l.key, { vendorId: v })}
-                      options={vendorOptions}
-                      noneLabel={t('admin.purchase.editor.noVendor', 'No vendor')}
-                      disabled={suppliersQuery.isLoading}
-                      className="h-9 text-xs"
+                    <Controller
+                      control={control}
+                      name={`lines.${i}.vendorId`}
+                      render={({ field }) => (
+                        <OptionSelect
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={vendorOptions}
+                          noneLabel={t('admin.purchase.editor.noVendor', 'No vendor')}
+                          disabled={suppliersQuery.isLoading}
+                          className="h-9 text-xs"
+                        />
+                      )}
                     />
-                    <FieldError message={errorFor(`items.${i}.vendor_id`)} />
+                    <FieldError message={lineError(i, 'vendorId', 'vendor_id')} />
                   </div>
                   <div className="col-span-12 space-y-1 sm:col-span-5">
                     <Input
                       aria-label={t('admin.purchase.editor.description', 'Description')}
                       placeholder={t('admin.purchase.editor.descriptionOptional', 'Description (optional)')}
-                      value={l.description}
-                      onChange={(e) => updateLine(l.key, { description: e.target.value })}
+                      {...register(`lines.${i}.description`)}
                       className="h-9 text-xs"
                     />
-                    <FieldError message={errorFor(`items.${i}.description`)} />
+                    <FieldError message={lineError(i, 'description', 'description')} />
                   </div>
                 </div>
               </div>
@@ -361,9 +370,9 @@ function DocForm({ kind, doc, onDone }: { kind: PurchaseDocKind; doc: PurchaseDo
 
         <div className="flex items-center justify-end gap-3 border-t border-border/60 pt-3">
           <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {lines.length === 1
-              ? t('admin.purchase.editor.lineTotalOne', '{n} line · Total', { n: lines.length })
-              : t('admin.purchase.editor.lineTotalMany', '{n} lines · Total', { n: lines.length })}
+            {fields.length === 1
+              ? t('admin.purchase.editor.lineTotalOne', '{n} line · Total', { n: fields.length })
+              : t('admin.purchase.editor.lineTotalMany', '{n} lines · Total', { n: fields.length })}
           </span>
           <span className="text-xl font-bold tabular-nums text-foreground">{formatBdtWithSymbol(total)}</span>
         </div>

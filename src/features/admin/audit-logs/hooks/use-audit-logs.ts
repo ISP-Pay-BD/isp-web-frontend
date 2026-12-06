@@ -73,7 +73,7 @@ function toEntry(row: Record<string, unknown>): AuditLogEntry {
 export function useAuditLogs(params: AuditLogParams) {
   return useQuery({
     queryKey: ['admin', 'audit-logs', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Record<string, unknown>>(`/v1/reseller/customers/${getResellerId()}/audit-logs`, {
         page: params.page,
         per_page: params.pageSize,
@@ -81,7 +81,7 @@ export function useAuditLogs(params: AuditLogParams) {
         action: params.action || undefined,
         from: params.from || undefined,
         to: params.to || undefined,
-      });
+      }, { signal });
       return {
         items: res.items.map(toEntry),
         meta: res.meta,

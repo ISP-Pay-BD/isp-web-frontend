@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { platformService } from '@/lib/api/services/platform.service';
 import { handleApiError } from '@/lib/api/utils/error-handler';
@@ -19,9 +20,28 @@ import { Save } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PlatformSoftwareSettings } from '@/features/platform/types';
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
+import {
+  LEGAL_MAX_CHARS,
+  softwareSettingsSchema,
+  type SoftwareSettingsFormValues as SettingsForm,
+} from '../schemas/software-settings.schema';
 
-type SettingsForm = Omit<PlatformSoftwareSettings, 'maintenanceMode' | 'maintenanceAllowIps' | 'baseDomain'>;
+function toForm(s: PlatformSoftwareSettings): SettingsForm {
+  return {
+    appName: s.appName,
+    supportEmail: s.supportEmail,
+    supportPhone: s.supportPhone,
+    primaryBrandColor: s.primaryBrandColor,
+    sessionTimeoutMinutes: String(s.sessionTimeoutMinutes),
+    yearlyDiscountMonths: String(s.yearlyDiscountMonths),
+    yearlyDiscountPercent: String(s.yearlyDiscountPercent),
+    allowSelfRegistration: s.allowSelfRegistration,
+    notificationWebhookUrl: s.notificationWebhookUrl,
+    privacyPolicy: s.privacyPolicy,
+    termsOfService: s.termsOfService,
+  };
+}
 
 const FIELD_MAP: Record<string, keyof SettingsForm> = {
   app_name: 'appName',
@@ -37,26 +57,19 @@ const FIELD_MAP: Record<string, keyof SettingsForm> = {
   terms_of_service: 'termsOfService',
 };
 
-/** Matches the API limit (settings.value is TEXT; Bangla is 3 bytes per character). */
-const LEGAL_MAX_CHARS = 20000;
-
-function Err({ msg }: { msg?: string }) {
-  return msg ? <p className="text-xs text-destructive">{msg}</p> : null;
-}
-
 export function SoftwareSettingsPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const queryClient = useQueryClient();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'settings'],
-    queryFn: () => platformService.getSoftwareSettings(),
+    queryFn: ({ signal }) => platformService.getSoftwareSettings(signal),
   });
 
-  const form = useForm<SettingsForm>();
+  const form = useForm<SettingsForm>({ resolver: zodResolver(softwareSettingsSchema) });
 
   useEffect(() => {
-    if (data) form.reset(data);
+    if (data) form.reset(toForm(data));
   }, [data, form]);
 
   const saveMutation = useMutation({
@@ -99,6 +112,11 @@ export function SoftwareSettingsPage() {
   }
 
   const errors = form.formState.errors;
+  const errorOf = (key: keyof SettingsForm) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const invalid = (key: keyof SettingsForm) => Boolean(errors[key]) || undefined;
 
   return (
     <div className="space-y-6">
@@ -116,7 +134,7 @@ export function SoftwareSettingsPage() {
         }
       />
 
-      <form onSubmit={form.handleSubmit((v) => saveMutation.mutate(v))} className="space-y-6">
+      <form onSubmit={form.handleSubmit((v) => saveMutation.mutate(v))} noValidate className="space-y-6">
         <Card className="border-border/60">
           <CardHeader>
             <CardTitle className="text-base">{t('platform.settings.software.general', 'General')}</CardTitle>
@@ -124,8 +142,8 @@ export function SoftwareSettingsPage() {
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="appName">{t('platform.settings.software.appName', 'Application Name')}</Label>
-              <Input id="appName" {...form.register('appName')} />
-              <Err msg={errors.appName?.message} />
+              <Input id="appName" aria-invalid={invalid('appName')} {...form.register('appName')} />
+              {errorOf('appName')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="baseDomain">{t('platform.settings.software.baseDomain', 'Tenant Base Domain')}</Label>
@@ -134,26 +152,26 @@ export function SoftwareSettingsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="supportEmail">{t('platform.settings.software.supportEmail', 'Support Email')}</Label>
-              <Input id="supportEmail" type="email" {...form.register('supportEmail')} />
-              <Err msg={errors.supportEmail?.message} />
+              <Input id="supportEmail" type="email" aria-invalid={invalid('supportEmail')} {...form.register('supportEmail')} />
+              {errorOf('supportEmail')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="supportPhone">{t('platform.settings.software.supportPhone', 'Support Phone')}</Label>
-              <Input id="supportPhone" {...form.register('supportPhone')} />
-              <Err msg={errors.supportPhone?.message} />
+              <Input id="supportPhone" aria-invalid={invalid('supportPhone')} {...form.register('supportPhone')} />
+              {errorOf('supportPhone')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="primaryBrandColor">{t('platform.settings.software.brandColor', 'Primary Brand Color')}</Label>
               <div className="flex gap-2">
                 <Input type="color" aria-label={t('platform.settings.software.brandColorPicker', 'Pick brand color')} {...form.register('primaryBrandColor')} className="h-9 w-14 p-1" />
-                <Input id="primaryBrandColor" {...form.register('primaryBrandColor')} className="font-mono text-xs" />
+                <Input id="primaryBrandColor" aria-invalid={invalid('primaryBrandColor')} {...form.register('primaryBrandColor')} className="font-mono text-xs" />
               </div>
-              <Err msg={errors.primaryBrandColor?.message} />
+              {errorOf('primaryBrandColor')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="sessionTimeoutMinutes">{t('platform.settings.software.sessionTimeout', 'Session Timeout (minutes, 0 = default)')}</Label>
-              <Input id="sessionTimeoutMinutes" type="number" min={0} {...form.register('sessionTimeoutMinutes')} />
-              <Err msg={errors.sessionTimeoutMinutes?.message} />
+              <Input id="sessionTimeoutMinutes" type="number" min={0} aria-invalid={invalid('sessionTimeoutMinutes')} {...form.register('sessionTimeoutMinutes')} />
+              {errorOf('sessionTimeoutMinutes')}
             </div>
           </CardContent>
         </Card>
@@ -165,18 +183,18 @@ export function SoftwareSettingsPage() {
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="yearlyDiscountMonths">{t('platform.settings.software.yearlyMonths', 'Yearly Free Months (0–11)')}</Label>
-              <Input id="yearlyDiscountMonths" type="number" min={0} max={11} {...form.register('yearlyDiscountMonths')} />
-              <Err msg={errors.yearlyDiscountMonths?.message} />
+              <Input id="yearlyDiscountMonths" type="number" min={0} max={11} aria-invalid={invalid('yearlyDiscountMonths')} {...form.register('yearlyDiscountMonths')} />
+              {errorOf('yearlyDiscountMonths')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="yearlyDiscountPercent">{t('platform.settings.software.yearlyPercent', 'Yearly Discount Badge % (0–99)')}</Label>
-              <Input id="yearlyDiscountPercent" type="number" min={0} max={99} {...form.register('yearlyDiscountPercent')} />
-              <Err msg={errors.yearlyDiscountPercent?.message} />
+              <Input id="yearlyDiscountPercent" type="number" min={0} max={99} aria-invalid={invalid('yearlyDiscountPercent')} {...form.register('yearlyDiscountPercent')} />
+              {errorOf('yearlyDiscountPercent')}
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="notificationWebhookUrl">{t('platform.settings.software.webhookUrl', 'Notification Webhook URL')}</Label>
-              <Input id="notificationWebhookUrl" {...form.register('notificationWebhookUrl')} className="font-mono text-xs" />
-              <Err msg={errors.notificationWebhookUrl?.message} />
+              <Input id="notificationWebhookUrl" aria-invalid={invalid('notificationWebhookUrl')} {...form.register('notificationWebhookUrl')} className="font-mono text-xs" />
+              {errorOf('notificationWebhookUrl')}
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border/40 p-4 sm:col-span-2">
               <div>
@@ -226,10 +244,11 @@ export function SoftwareSettingsPage() {
                   id={doc.id}
                   rows={8}
                   maxLength={LEGAL_MAX_CHARS}
+                  aria-invalid={invalid(doc.id)}
                   placeholder={t('platform.settings.software.legalPlaceholder', 'Write your {name} here', { name: doc.label.toLowerCase() })}
                   {...form.register(doc.id)}
                 />
-                <Err msg={errors[doc.id]?.message} />
+                {errorOf(doc.id)}
                 {(data[doc.id] ?? '').trim() ? (
                   <Link href={doc.href} target="_blank" className="text-xs text-primary hover:underline">
                     {t('platform.settings.software.viewPublished', 'View published page ({href})', { href: doc.href })}

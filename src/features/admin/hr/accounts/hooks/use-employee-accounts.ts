@@ -34,14 +34,14 @@ export interface AccountFilters {
 export function useEmployeeAccounts(filters: AccountFilters) {
   return useQuery({
     queryKey: [...hrKeys.accounts, filters],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listAccounts({
         page: filters.page,
         per_page: filters.perPage,
         search: filters.search || undefined,
         month: filters.month,
         year: filters.year,
-      });
+      }, signal);
       return { items: res.items.map(mapAccount), meta: res.meta };
     },
     placeholderData: keepPreviousData,

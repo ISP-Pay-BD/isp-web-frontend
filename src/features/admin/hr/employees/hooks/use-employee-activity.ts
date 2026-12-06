@@ -9,7 +9,7 @@ import { mapActivity } from './mappers';
 export function useEmployeeActivity(employeeId: string, date: string) {
   return useQuery({
     queryKey: [...hrKeys.employee(employeeId), 'activity', date],
-    queryFn: async () => mapActivity(await hrService.getEmployeeActivity(employeeId, date || undefined)),
+    queryFn: async ({ signal }) => mapActivity(await hrService.getEmployeeActivity(employeeId, date || undefined, signal)),
     placeholderData: keepPreviousData,
     enabled: !!employeeId,
   });

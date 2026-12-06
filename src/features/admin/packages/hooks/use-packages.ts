@@ -11,14 +11,14 @@ const PACKAGES = ['admin', 'packages'] as const;
 export function usePackages(params: { page: number; perPage: number; search?: string; status?: string }) {
   return useQuery({
     queryKey: [...PACKAGES, 'list', params],
-    queryFn: () => packagesApi.list(params),
+    queryFn: ({ signal }) => packagesApi.list(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });
 }
 
 export function usePackageSummary() {
-  return useQuery({ queryKey: [...PACKAGES, 'summary'], queryFn: packagesApi.summary });
+  return useQuery({ queryKey: [...PACKAGES, 'summary'], queryFn: ({ signal }) => packagesApi.summary(signal) });
 }
 
 /** Package writes; the form maps validation errors itself (meta.silent). */

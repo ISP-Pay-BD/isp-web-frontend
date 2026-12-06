@@ -79,8 +79,8 @@ export function useAdminNews({ kind, page, pageSize, search, status, audience }:
   return useQuery({
     queryKey: newsKeys.list(params),
     // Backend route: `GET /api/common/news` (baseURL already ends in `/api`).
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/common/news', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/common/news', params, { signal });
       const s = (res.raw.stats ?? {}) as Record<string, unknown>;
       const stats: NewsStats = {
         total: num(s.total),

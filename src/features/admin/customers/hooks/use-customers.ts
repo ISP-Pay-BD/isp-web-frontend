@@ -22,7 +22,7 @@ export const customerKeys = {
 export function useCustomers(params: CustomerListParams = {}, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: customerKeys.list(params),
-    queryFn: () => customersApi.list(params),
+    queryFn: ({ signal }) => customersApi.list(params, signal),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   });
@@ -32,7 +32,7 @@ export function useCustomers(params: CustomerListParams = {}, options: { enabled
 export function useCustomerSummary(filters: CustomerListFilters = {}) {
   return useQuery({
     queryKey: customerKeys.summary(filters),
-    queryFn: () => customersApi.summary(filters),
+    queryFn: ({ signal }) => customersApi.summary(filters, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -42,7 +42,7 @@ export function useCustomer(id: string, options: { compact?: boolean } = {}) {
   const compact = Boolean(options.compact);
   return useQuery({
     queryKey: customerKeys.detail(id, compact),
-    queryFn: () => customersApi.detail(id, compact),
+    queryFn: ({ signal }) => customersApi.detail(id, compact, signal),
     enabled: Boolean(id),
   });
 }
@@ -54,7 +54,7 @@ export function usePrefetchCustomer() {
     (id: string) =>
       queryClient.prefetchQuery({
         queryKey: customerKeys.detail(id, false),
-        queryFn: () => customersApi.detail(id, false),
+        queryFn: ({ signal }) => customersApi.detail(id, false, signal),
         staleTime: 30_000,
       }),
     [queryClient],
@@ -65,7 +65,7 @@ export function usePrefetchCustomer() {
 export function useCustomerSession(id: string) {
   return useQuery({
     queryKey: customerKeys.session(id),
-    queryFn: () => customersApi.session(id),
+    queryFn: ({ signal }) => customersApi.session(id, signal),
     enabled: Boolean(id),
     refetchInterval: (query) => (query.state.data?.routerOnline === false ? false : 60_000),
     refetchIntervalInBackground: false,
@@ -75,7 +75,7 @@ export function useCustomerSession(id: string) {
 export function useMacStatus(id: string) {
   return useQuery({
     queryKey: customerKeys.macStatus(id),
-    queryFn: () => customersApi.macStatus(id),
+    queryFn: ({ signal }) => customersApi.macStatus(id, signal),
     enabled: Boolean(id),
   });
 }
@@ -83,7 +83,7 @@ export function useMacStatus(id: string) {
 export function useCustomerAudit(id: string, page: number, perPage: number) {
   return useQuery({
     queryKey: customerKeys.audit(id, page, perPage),
-    queryFn: () => customersApi.auditLogs(id, page, perPage),
+    queryFn: ({ signal }) => customersApi.auditLogs(id, page, perPage, signal),
     enabled: Boolean(id),
     placeholderData: keepPreviousData,
   });
@@ -92,7 +92,7 @@ export function useCustomerAudit(id: string, page: number, perPage: number) {
 export function useFreeRequests(params: { status?: string; search?: string; page?: number; perPage?: number }) {
   return useQuery({
     queryKey: customerKeys.freeRequests(params),
-    queryFn: () => customersApi.freeRequests(params),
+    queryFn: ({ signal }) => customersApi.freeRequests(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -101,9 +101,9 @@ export function useFreeRequests(params: { status?: string; search?: string; page
 export function useFreeRequestCounts() {
   return useQuery({
     queryKey: ['admin', 'customers', 'free-requests', 'counts'],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const [pending, approved, rejected] = await Promise.all(
-        (['pending', 'approved', 'rejected'] as const).map((status) => customersApi.freeRequests({ status, perPage: 1 })),
+        (['pending', 'approved', 'rejected'] as const).map((status) => customersApi.freeRequests({ status, perPage: 1 }, signal)),
       );
       return { pending: pending.meta.total, approved: approved.meta.total, rejected: rejected.meta.total };
     },
@@ -115,30 +115,30 @@ export function useFreeRequestCounts() {
 const OPTION_STALE = 5 * 60_000;
 
 export function useAreaOptions() {
-  return useQuery({ queryKey: ['admin', 'options', 'areas'], queryFn: optionsApi.areas, staleTime: OPTION_STALE });
+  return useQuery({ queryKey: ['admin', 'options', 'areas'], queryFn: ({ signal }) => optionsApi.areas(signal), staleTime: OPTION_STALE });
 }
 
 export function useSubAreaOptions(areaId: string | undefined) {
   return useQuery({
     queryKey: ['admin', 'options', 'sub-areas', areaId],
-    queryFn: () => optionsApi.subAreas(areaId as string),
+    queryFn: ({ signal }) => optionsApi.subAreas(areaId as string, signal),
     enabled: Boolean(areaId),
     staleTime: OPTION_STALE,
   });
 }
 
 export function usePackageOptions() {
-  return useQuery({ queryKey: ['admin', 'options', 'packages'], queryFn: optionsApi.packages, staleTime: OPTION_STALE });
+  return useQuery({ queryKey: ['admin', 'options', 'packages'], queryFn: ({ signal }) => optionsApi.packages(signal), staleTime: OPTION_STALE });
 }
 
 export function useRouterOptions() {
-  return useQuery({ queryKey: ['admin', 'options', 'routers'], queryFn: optionsApi.routers, staleTime: OPTION_STALE });
+  return useQuery({ queryKey: ['admin', 'options', 'routers'], queryFn: ({ signal }) => optionsApi.routers(signal), staleTime: OPTION_STALE });
 }
 
 export function usePppoeProfiles(routerId: string | undefined) {
   return useQuery({
     queryKey: ['admin', 'options', 'pppoe-profiles', routerId],
-    queryFn: () => optionsApi.pppoeProfiles(routerId as string),
+    queryFn: ({ signal }) => optionsApi.pppoeProfiles(routerId as string, signal),
     enabled: Boolean(routerId),
     staleTime: OPTION_STALE,
   });
@@ -263,6 +263,25 @@ export function useCustomerActions() {
     sendSms: useMutation({
       mutationFn: (v: { ids: string[]; content: string }) => customersApi.sendSms(v.ids, v.content),
       onSuccess: (res) => toast.success(messageOf(res, t('admin.customers.toast.smsSent', 'SMS sent'))),
+    }),
+    transfer: useMutation({
+      mutationFn: customersApi.transfer,
+      onSuccess: (res) => {
+        invalidate();
+        toast.success(t('admin.customers.transfer.done', 'Transferred {n} customer(s)', { n: res?.updated ?? 0 }));
+      },
+    }),
+    sendVoice: useMutation({
+      mutationFn: (v: { ids: string[]; templateId: string }) => customersApi.sendVoice(v.ids, v.templateId),
+      onSuccess: (res) => {
+        const r = res as { count?: number; sent?: number; failed?: number };
+        toast.success(
+          t('admin.customers.voice.queued', 'Voice SMS queued for {n} customer(s), {failed} failed', {
+            n: r?.count ?? r?.sent ?? 0,
+            failed: r?.failed ?? 0,
+          }),
+        );
+      },
     }),
     kick: useMutation({
       mutationFn: customersApi.kick,

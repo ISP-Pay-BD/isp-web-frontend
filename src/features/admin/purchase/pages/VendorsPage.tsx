@@ -51,7 +51,10 @@ import { FieldError, fieldError } from '@/features/admin/inventory/shared/form-u
 import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '@/features/admin/inventory/shared/table-utils';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { vendorFormSchema, type VendorFormValues } from '../schemas/purchase.schema';
 const MENU = 'inventory_purchess';
 
 export function VendorsPage() {
@@ -335,7 +338,7 @@ export function VendorsPage() {
   );
 }
 
-type VendorField = keyof SupplierPayload;
+type VendorField = keyof VendorFormValues;
 
 type FieldDef = { key: VendorField; label: string; required?: boolean; type?: string; half?: boolean };
 
@@ -352,31 +355,29 @@ const vendorFields = (t: ReturnType<typeof useTranslations>): FieldDef[] => [
 ];
 
 function VendorForm({ vendor, onDone }: { vendor: Supplier | null; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const fields = vendorFields(t);
-  const [values, setValues] = useState<Record<VendorField, string>>({
-    company_name: vendor?.companyName ?? '',
-    contact_person: vendor?.contactPerson ?? '',
-    email: vendor?.email ?? '',
-    mobile_number: vendor?.mobileNumber ?? '',
-    phone_number: vendor?.phoneNumber ?? '',
-    website: vendor?.website ?? '',
-    facebook_url: vendor?.facebookUrl ?? '',
-    skype_id: vendor?.skypeId ?? '',
-    address: vendor?.address ?? '',
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<VendorFormValues>({
+    resolver: zodResolver(vendorFormSchema),
+    defaultValues: {
+      company_name: vendor?.companyName ?? '',
+      contact_person: vendor?.contactPerson ?? '',
+      email: vendor?.email ?? '',
+      mobile_number: vendor?.mobileNumber ?? '',
+      phone_number: vendor?.phoneNumber ?? '',
+      website: vendor?.website ?? '',
+      facebook_url: vendor?.facebookUrl ?? '',
+      skype_id: vendor?.skypeId ?? '',
+      address: vendor?.address ?? '',
+    },
   });
-  const [localError, setLocalError] = useState<Partial<Record<VendorField, string>>>({});
   const save = useSaveSupplier();
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Partial<Record<VendorField, string>> = {};
-    if (values.mobile_number && !/^\+?\d{6,15}$/.test(values.mobile_number.trim())) {
-      errors.mobile_number = t('admin.purchase.vendors.mobileError', 'Mobile number must be 6–15 digits (optional leading +)');
-    }
-    setLocalError(errors);
-    if (Object.keys(errors).length > 0) return;
-
+  const onSave = (values: VendorFormValues) => {
     const trimmed = (k: VendorField) => values[k].trim() || undefined;
     const body: SupplierPayload = {
       company_name: values.company_name.trim(),
@@ -405,7 +406,7 @@ function VendorForm({ vendor, onDone }: { vendor: Supplier | null; onDone: () =>
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Building2 className="h-5 w-5 text-primary" />
@@ -416,7 +417,8 @@ function VendorForm({ vendor, onDone }: { vendor: Supplier | null; onDone: () =>
 
       <div className="grid grid-cols-2 gap-3 py-4">
         {fields.map((f) => {
-          const message = localError[f.key] ?? fieldError(save.error, f.key);
+          const clientMessage = errors[f.key]?.message;
+          const message = clientMessage ? te(clientMessage) : fieldError(save.error, f.key);
           return (
             <div key={f.key} className={f.half ? 'col-span-2 space-y-1.5 sm:col-span-1' : 'col-span-2 space-y-1.5'}>
               <Label htmlFor={`v-${f.key}`}>
@@ -426,8 +428,7 @@ function VendorForm({ vendor, onDone }: { vendor: Supplier | null; onDone: () =>
               <Input
                 id={`v-${f.key}`}
                 type={f.type ?? 'text'}
-                value={values[f.key]}
-                onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                {...register(f.key)}
                 aria-invalid={Boolean(message) || undefined}
                 required={f.required}
               />

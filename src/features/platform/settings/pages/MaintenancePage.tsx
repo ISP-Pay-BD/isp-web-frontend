@@ -21,12 +21,12 @@ export function MaintenancePage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'settings'],
-    queryFn: () => platformService.getSoftwareSettings(),
+    queryFn: ({ signal }) => platformService.getSoftwareSettings(signal),
   });
 
   const stats = useQuery({
     queryKey: ['platform', 'dashboard'],
-    queryFn: () => platformService.getDashboard(),
+    queryFn: ({ signal }) => platformService.getDashboard(signal),
   });
 
   const toggleMutation = useMutation({

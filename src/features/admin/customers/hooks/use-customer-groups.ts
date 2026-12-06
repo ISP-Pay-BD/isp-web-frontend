@@ -10,19 +10,19 @@ const GROUPS = ['admin', 'customer-groups'] as const;
 export function useCustomerGroups(params: { page: number; perPage: number; search?: string; billingMode?: string }) {
   return useQuery({
     queryKey: [...GROUPS, 'list', params],
-    queryFn: () => groupsApi.list(params),
+    queryFn: ({ signal }) => groupsApi.list(params, signal),
     placeholderData: keepPreviousData,
   });
 }
 
 export function useCustomerGroupSummary() {
-  return useQuery({ queryKey: [...GROUPS, 'summary'], queryFn: groupsApi.summary });
+  return useQuery({ queryKey: [...GROUPS, 'summary'], queryFn: ({ signal }) => groupsApi.summary(signal) });
 }
 
 export function useGroupMembers(groupId: string | null, page: number, perPage: number, search: string) {
   return useQuery({
     queryKey: [...GROUPS, 'members', groupId, page, perPage, search],
-    queryFn: () => groupsApi.members(groupId as string, page, perPage, search),
+    queryFn: ({ signal }) => groupsApi.members(groupId as string, page, perPage, search, signal),
     enabled: Boolean(groupId),
     placeholderData: keepPreviousData,
   });

@@ -30,7 +30,7 @@ export function TenantsListPage() {
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['platform', 'tenants', 'list', { page, pageSize, search, status }],
-    queryFn: () => platformService.getTenants({ page, perPage: pageSize, search, status }),
+    queryFn: ({ signal }) => platformService.getTenants({ page, perPage: pageSize, search, status }, signal),
     placeholderData: keepPreviousData,
   });
 

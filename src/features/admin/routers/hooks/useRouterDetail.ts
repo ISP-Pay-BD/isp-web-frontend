@@ -83,7 +83,7 @@ function mapLive(raw: unknown): RouterLive {
 export function useRouterDetail(id: string) {
   return useQuery({
     queryKey: routerKeys.detail(id),
-    queryFn: async () => mapRouter(await http.get<unknown>(`/v1/routers/${id}/detail`)),
+    queryFn: async ({ signal }) => mapRouter(await http.get<unknown>(`/v1/routers/${id}/detail`, undefined, signal)),
     enabled: Boolean(id),
   });
 }
@@ -92,7 +92,7 @@ export function useRouterDetail(id: string) {
 export function useRouterLive(id: string) {
   return useQuery({
     queryKey: [...routerKeys.detail(id), 'live'],
-    queryFn: async () => mapLive(await http.get<unknown>(`/v1/routers/${id}/live-details`)),
+    queryFn: async ({ signal }) => mapLive(await http.get<unknown>(`/v1/routers/${id}/live-details`, undefined, signal)),
     enabled: Boolean(id),
     retry: false,
     staleTime: 30_000,

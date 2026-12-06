@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ShoppingBag,
   Package,
@@ -48,17 +48,26 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import {
-  shopService,
   type ShopProduct,
   type ShopOrder,
   type SaveProductPayload,
 } from '@/lib/api/services/shop.service';
+import {
+  useAdminShopOrders,
+  useAdminShopProducts,
+  useDeleteShopProduct,
+  useSaveShopProduct,
+  useUpdateShopOrderStatus,
+} from '../hooks/use-admin-shop';
 
 export function ShopManagementPage() {
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
-  const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [orders, setOrders] = useState<ShopOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const productsQuery = useAdminShopProducts();
+  const ordersQuery = useAdminShopOrders();
+  const products = productsQuery.data ?? [];
+  const orders = ordersQuery.data ?? [];
+  const loading = productsQuery.isPending || ordersQuery.isPending;
+  const loadFailed = productsQuery.isError || ordersQuery.isError;
   const [searchProduct, setSearchProduct] = useState('');
   const [orderFilter, setOrderFilter] = useState('all');
 
@@ -76,33 +85,20 @@ export function ShopManagementPage() {
     description: '',
     status: 'active',
   });
-  const [savingProduct, setSavingProduct] = useState(false);
+  const saveProduct = useSaveShopProduct();
+  const deleteProduct = useDeleteShopProduct();
+  const savingProduct = saveProduct.isPending;
 
   // Order status update modal
   const [selectedOrder, setSelectedOrder] = useState<ShopOrder | null>(null);
   const [newOrderStatus, setNewOrderStatus] = useState<string>('pending');
   const [adminNotes, setAdminNotes] = useState<string>('');
-  const [updatingOrder, setUpdatingOrder] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [prods, ords] = await Promise.all([
-        shopService.getAdminProducts(),
-        shopService.getAdminOrders(),
-      ]);
-      setProducts(prods || []);
-      setOrders(ords || []);
-    } catch {
-      toast.error('Failed to load shop management data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const updateOrderStatus = useUpdateShopOrderStatus();
+  const updatingOrder = updateOrderStatus.isPending;
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (loadFailed) toast.error('Failed to load shop management data');
+  }, [loadFailed]);
 
   const handleOpenAddProduct = () => {
     setEditingProduct(null);
@@ -137,7 +133,7 @@ export function ShopManagementPage() {
     setProductModalOpen(true);
   };
 
-  const handleSaveProduct = async () => {
+  const handleSaveProduct = () => {
     if (!productForm.title.trim()) {
       toast.error('Product title is required');
       return;
@@ -147,36 +143,33 @@ export function ShopManagementPage() {
       return;
     }
 
-    setSavingProduct(true);
-    try {
-      if (editingProduct) {
-        await shopService.updateProduct(editingProduct.id, productForm);
-        toast.success('Product updated successfully');
-      } else {
-        await shopService.createProduct(productForm);
-        toast.success('Product created successfully');
-      }
-      setProductModalOpen(false);
-      const prods = await shopService.getAdminProducts();
-      setProducts(prods || []);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save product';
-      toast.error(msg);
-    } finally {
-      setSavingProduct(false);
-    }
+    const isEdit = !!editingProduct;
+    saveProduct.mutate(
+      { id: editingProduct?.id, payload: productForm },
+      {
+        onSuccess: () => {
+          toast.success(isEdit ? 'Product updated successfully' : 'Product created successfully');
+          setProductModalOpen(false);
+        },
+        onError: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Failed to save product';
+          toast.error(msg);
+        },
+      },
+    );
   };
 
-  const handleDeleteProduct = async (id: number) => {
+  const handleDeleteProduct = (id: number) => {
     if (!confirm('Are you sure you want to delete this product?')) return;
-    try {
-      await shopService.deleteProduct(id);
-      toast.success('Product removed');
-      setProducts((prev) => prev.filter((p) => p.id !== id));
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete product';
-      toast.error(msg);
-    }
+    deleteProduct.mutate(id, {
+      onSuccess: () => {
+        toast.success('Product removed');
+      },
+      onError: (err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Failed to delete product';
+        toast.error(msg);
+      },
+    });
   };
 
   const handleOpenUpdateOrder = (o: ShopOrder) => {
@@ -185,24 +178,29 @@ export function ShopManagementPage() {
     setAdminNotes(o.admin_notes ?? '');
   };
 
-  const handleSaveOrderStatus = async () => {
+  const handleSaveOrderStatus = () => {
     if (!selectedOrder) return;
-    setUpdatingOrder(true);
-    try {
-      await shopService.updateOrderStatus(selectedOrder.id, {
-        status: newOrderStatus,
-        admin_notes: adminNotes.trim() || undefined,
-      });
-      toast.success(`Order #${selectedOrder.id} status updated to ${newOrderStatus}`);
-      setSelectedOrder(null);
-      const ords = await shopService.getAdminOrders();
-      setOrders(ords || []);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to update order';
-      toast.error(msg);
-    } finally {
-      setUpdatingOrder(false);
-    }
+    const orderId = selectedOrder.id;
+    const status = newOrderStatus;
+    updateOrderStatus.mutate(
+      {
+        id: orderId,
+        payload: {
+          status,
+          admin_notes: adminNotes.trim() || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success(`Order #${orderId} status updated to ${status}`);
+          setSelectedOrder(null);
+        },
+        onError: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Failed to update order';
+          toast.error(msg);
+        },
+      },
+    );
   };
 
   const getOrderStatusBadge = (status: string) => {
@@ -323,6 +321,8 @@ export function ShopManagementPage() {
                         <div className="flex items-center gap-3">
                           <div className="h-10 w-10 rounded border bg-muted/30 flex items-center justify-center shrink-0 overflow-hidden">
                             {p.image ? (
+                              // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
+                              // eslint-disable-next-line @next/next/no-img-element
                               <img src={p.image} alt={p.title} className="w-full h-full object-cover" />
                             ) : (
                               <Package className="h-5 w-5 text-muted-foreground/50" />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ImageIcon, Plus, Pencil, Trash2 } from 'lucide-react';
 import { platformService } from '@/lib/api/services/platform.service';
@@ -19,10 +20,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { ProductShowcaseItem, ShowcaseInput } from '@/features/platform/types';
-import { useTranslations } from '@/i18n/locale-context';
+import type { ProductShowcaseItem } from '@/features/platform/types';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { showcaseFormSchema, type ShowcaseFormValues } from '../schemas/showcase.schema';
 
-const EMPTY: ShowcaseInput = { name: '', target: 'website', bullets: '', sort_order: 0, status: 'active' };
+const EMPTY: ShowcaseFormValues = { name: '', target: 'website', bullets: '', sort_order: '0', status: 'active' };
 
 function ShowcaseDialog({
   open,
@@ -33,9 +35,9 @@ function ShowcaseDialog({
   onOpenChange: (open: boolean) => void;
   editing: ProductShowcaseItem | null;
 }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const qc = useQueryClient();
-  const form = useForm<ShowcaseInput>({ defaultValues: EMPTY });
+  const form = useForm<ShowcaseFormValues>({ resolver: zodResolver(showcaseFormSchema), defaultValues: EMPTY });
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +47,7 @@ function ShowcaseDialog({
             name: editing.name,
             target: editing.target,
             bullets: editing.bullets.join('\n'),
-            sort_order: editing.sortOrder,
+            sort_order: String(editing.sortOrder),
             status: editing.status,
           }
         : EMPTY,
@@ -53,7 +55,7 @@ function ShowcaseDialog({
   }, [open, editing, form]);
 
   const save = useMutation({
-    mutationFn: (v: ShowcaseInput) => {
+    mutationFn: (v: ShowcaseFormValues) => {
       const payload = { ...v, sort_order: Number(v.sort_order) || 0 };
       return editing ? platformService.updateShowcase(editing.id, payload) : platformService.createShowcase(payload);
     },
@@ -66,6 +68,10 @@ function ShowcaseDialog({
   });
 
   const err = form.formState.errors;
+  const errorOf = (key: keyof ShowcaseFormValues) => {
+    const message = err[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -73,11 +79,11 @@ function ShowcaseDialog({
         <DialogHeader>
           <DialogTitle>{editing ? t('platform.showcase.page.editTitle', 'Edit {name}', { name: editing.name }) : t('platform.showcase.page.newTitle', 'New showcase section')}</DialogTitle>
         </DialogHeader>
-        <form id="showcase-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
+        <form id="showcase-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="sc-name">{t('platform.showcase.page.sectionName', 'Section name')}</Label>
-            <Input id="sc-name" {...form.register('name', { required: t('platform.showcase.page.nameRequired', 'Name is required'), minLength: { value: 2, message: t('platform.showcase.page.nameMin', 'At least 2 characters') } })} />
-            {err.name ? <p className="text-xs text-destructive">{err.name.message}</p> : null}
+            <Input id="sc-name" aria-invalid={Boolean(err.name) || undefined} {...form.register('name')} />
+            {errorOf('name')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="sc-target">{t('platform.showcase.page.shownOn', 'Shown on')}</Label>
@@ -85,11 +91,12 @@ function ShowcaseDialog({
               <option value="website">{t('platform.showcase.page.website', 'Website')}</option>
               <option value="mobile">{t('platform.showcase.page.mobileApp', 'Mobile app')}</option>
             </select>
-            {err.target ? <p className="text-xs text-destructive">{err.target.message}</p> : null}
+            {errorOf('target')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="sc-sort">{t('platform.showcase.page.sortOrder', 'Sort order')}</Label>
-            <Input id="sc-sort" type="number" min={0} {...form.register('sort_order')} />
+            <Input id="sc-sort" type="number" min={0} aria-invalid={Boolean(err.sort_order) || undefined} {...form.register('sort_order')} />
+            {errorOf('sort_order')}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="sc-bullets">{t('platform.showcase.page.highlights', 'Highlights (one per line)')}</Label>
@@ -127,7 +134,7 @@ export function ShowcasePage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'showcase'],
-    queryFn: () => platformService.getShowcaseSections(),
+    queryFn: ({ signal }) => platformService.getShowcaseSections(signal),
   });
 
   const remove = useMutation({
@@ -242,6 +249,7 @@ export function ShowcasePage() {
               <div>
                 <div className="relative aspect-video bg-muted flex items-center justify-center overflow-hidden">
                   {item.thumbnailUrl ? (
+                    // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.thumbnailUrl} alt={item.name} className="h-full w-full object-cover" />
                   ) : (

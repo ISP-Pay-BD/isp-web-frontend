@@ -17,6 +17,7 @@ export function BlogCover({ post, className }: { post: PublicBlogPost; className
   return (
     <div className={cn('relative overflow-hidden bg-white/[0.04]', className)}>
       {src ? (
+        // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}

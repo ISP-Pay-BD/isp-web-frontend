@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import {
   Smartphone,
@@ -40,9 +41,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { handleApiError } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { useDeleteCatalogItem, useMobilePlans, useSaveCatalogItem } from '../hooks/use-catalog';
 import type { MobilePlan } from '../catalog.types';
+import { mobilePlanSchema, type MobilePlanValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol, formatCount } from '@/lib/format';
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -54,15 +56,7 @@ type Translate = ReturnType<typeof useTranslations>;
 const perGb = (t: Translate, p: MobilePlan) =>
   p.dataGb > 0 ? `৳${(p.price / p.dataGb).toFixed(2)}/GB` : t('admin.ops.mobilePlans.voiceOnly', 'Voice only');
 
-interface PlanForm {
-  name: string;
-  operator: string;
-  data_gb: string;
-  minutes: string;
-  validity_days: string;
-  price: string;
-  active: boolean;
-}
+type PlanForm = MobilePlanValues;
 
 const toForm = (p?: MobilePlan | null): PlanForm => ({
   name: p?.name ?? '',
@@ -75,9 +69,13 @@ const toForm = (p?: MobilePlan | null): PlanForm => ({
 });
 
 function PlanFormDialog({ plan, open, onOpenChange }: { plan: MobilePlan | null; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const save = useSaveCatalogItem('mobile-plans');
-  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<PlanForm>({ defaultValues: toForm(plan) });
+  const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<PlanForm>({ resolver: zodResolver(mobilePlanSchema), defaultValues: toForm(plan) });
+  const errorOf = (key: keyof PlanForm) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
   useEffect(() => {
     if (open) reset(toForm(plan));
   }, [open, plan, reset]);
@@ -105,7 +103,7 @@ function PlanFormDialog({ plan, open, onOpenChange }: { plan: MobilePlan | null;
       },
     );
 
-  const num = (name: keyof PlanForm, label: string, required = false, step = '1') => (
+  const num = (name: 'data_gb' | 'minutes' | 'validity_days' | 'price', label: string, required = false, step = '1') => (
     <div className="space-y-1.5">
       <Label htmlFor={`plan-${name}`} className="text-xs font-semibold text-muted-foreground">
         {label}
@@ -117,9 +115,10 @@ function PlanFormDialog({ plan, open, onOpenChange }: { plan: MobilePlan | null;
         min={0}
         step={step}
         className="h-9 text-xs font-mono"
-        {...register(name, required ? { required: t('admin.ops.mobilePlans.fieldRequired', '{field} is required', { field: label }) } : {})}
+        aria-invalid={Boolean(errors[name]) || undefined}
+        {...register(name)}
       />
-      {errors[name] && <p className="text-xs text-destructive">{String(errors[name]?.message)}</p>}
+      {errorOf(name)}
     </div>
   );
 
@@ -130,17 +129,17 @@ function PlanFormDialog({ plan, open, onOpenChange }: { plan: MobilePlan | null;
           <DialogTitle className="flex items-center gap-2"><Plus className="h-5 w-5 text-primary" /> {plan ? t('admin.ops.mobilePlans.editTitle', 'Edit Mobile Plan') : t('admin.ops.mobilePlans.createTitle', 'Create Mobile Plan')}</DialogTitle>
           <DialogDescription className="text-xs">{t('admin.ops.mobilePlans.formDesc', 'Operator bundle with data quota, voice minutes, validity and price.')}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="plan-name" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.mobilePlans.fieldTitle', 'Plan Title *')}</Label>
-              <Input id="plan-name" className="h-9 text-xs" {...register('name', { required: t('admin.ops.mobilePlans.titleRequired', 'Title is required') })} />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+              <Input id="plan-name" className="h-9 text-xs" aria-invalid={Boolean(errors.name) || undefined} {...register('name')} />
+              {errorOf('name')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="plan-operator" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.mobilePlans.fieldOperator', 'Operator *')}</Label>
-              <Input id="plan-operator" className="h-9 text-xs" {...register('operator', { required: t('admin.ops.mobilePlans.operatorRequired', 'Operator is required') })} />
-              {errors.operator && <p className="text-xs text-destructive">{errors.operator.message}</p>}
+              <Input id="plan-operator" className="h-9 text-xs" aria-invalid={Boolean(errors.operator) || undefined} {...register('operator')} />
+              {errorOf('operator')}
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

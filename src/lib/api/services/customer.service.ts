@@ -68,26 +68,28 @@ export const customerService = {
   /* ---- Home ---------------------------------------------------------- */
 
   /** GET /v1/customer/dashboard — JWT-scoped home aggregate. */
-  getDashboard: async () => mapCustomerDashboard(await http.get('/v1/customer/dashboard')),
+  getDashboard: async (signal?: AbortSignal) =>
+    mapCustomerDashboard(await http.get('/v1/customer/dashboard', undefined, signal)),
 
   /** GET /v1/customer/support/contact — the owning ISP's helpline. */
-  getSupportContact: async () =>
-    mapSupportContact(await http.get('/v1/customer/support/contact', { user_id: getAuthUserId() })),
+  getSupportContact: async (signal?: AbortSignal) =>
+    mapSupportContact(await http.get('/v1/customer/support/contact', { user_id: getAuthUserId() }, signal)),
 
   /** GET /v1/customer/usage — live rx/tx counters of the PPPoE session. */
-  getUsage: async () => mapCustomerUsage(await http.get('/v1/customer/usage', { user_id: getAuthUserId() })),
+  getUsage: async (signal?: AbortSignal) =>
+    mapCustomerUsage(await http.get('/v1/customer/usage', { user_id: getAuthUserId() }, signal)),
 
   /** GET /v1/news — the provider's notices (paginated `{data, pagination}`). */
-  getNews: async (params: PageParams) => {
-    const res = await http.getPage<unknown>('/v1/news', pageQuery(params));
+  getNews: async (params: PageParams, signal?: AbortSignal) => {
+    const res = await http.getPage<unknown>('/v1/news', pageQuery(params), { signal });
     return { items: res.items.map(mapCustomerNotice), meta: res.meta };
   },
 
   /* ---- Subscription / packages / profile ----------------------------- */
 
   /** GET /v1/customer/subscription/index — users row + package catalogue (shared by subscription, packages, profile, pay). */
-  getSubscription: async () =>
-    mapCustomerSubscription(await http.get('/v1/customer/subscription/index', { limit: 100 })),
+  getSubscription: async (signal?: AbortSignal) =>
+    mapCustomerSubscription(await http.get('/v1/customer/subscription/index', { limit: 100 }, signal)),
 
   /**
    * POST /v1/customer/subscription/renew — creates a *pending* invoice; the
@@ -124,11 +126,12 @@ export const customerService = {
   /* ---- Payments ------------------------------------------------------ */
 
   /** GET /v1/customer/payment-fetch — the customer's own payments, paginated. */
-  getPayments: async (params: PageParams) => {
-    const res = await http.getPage<unknown>('/v1/customer/payment-fetch', {
-      user_id: getAuthUserId(),
-      ...pageQuery(params),
-    });
+  getPayments: async (params: PageParams, signal?: AbortSignal) => {
+    const res = await http.getPage<unknown>(
+      '/v1/customer/payment-fetch',
+      { user_id: getAuthUserId(), ...pageQuery(params) },
+      { signal },
+    );
     return { items: res.items.map(mapCustomerPayment), meta: res.meta };
   },
 
@@ -143,22 +146,22 @@ export const customerService = {
     }),
 
   /** GET /v1/customer/json/invoice-print — a settled payment with customer + issuer. */
-  getInvoice: async (invoiceId: string) =>
+  getInvoice: async (invoiceId: string, signal?: AbortSignal) =>
     mapCustomerInvoice(
-      await http.get('/v1/customer/json/invoice-print', { invoice_id: invoiceId, user_id: getAuthUserId() }),
+      await http.get('/v1/customer/json/invoice-print', { invoice_id: invoiceId, user_id: getAuthUserId() }, signal),
     ),
 
   /* ---- Support tickets (shared JWT-scoped /v1/tickets) --------------- */
 
-  getTickets: async (params: PageParams) => {
+  getTickets: async (params: PageParams, signal?: AbortSignal) => {
     const me = String(getAuthUserId());
-    const res = await http.getPage<unknown>('/v1/tickets', pageQuery(params));
+    const res = await http.getPage<unknown>('/v1/tickets', pageQuery(params), { signal });
     return { items: res.items.map((t) => mapCustomerTicket(t, me)), meta: res.meta };
   },
 
-  getTicket: async (id: string) => {
+  getTicket: async (id: string, signal?: AbortSignal) => {
     const me = String(getAuthUserId());
-    return mapCustomerTicket(await http.get(`/v1/tickets/${encodeURIComponent(id)}`), me);
+    return mapCustomerTicket(await http.get(`/v1/tickets/${encodeURIComponent(id)}`, undefined, signal), me);
   },
 
   createTicket: async (payload: CreateTicketPayload) => http.post<{ id?: number | string }>('/v1/tickets', payload),
@@ -169,10 +172,12 @@ export const customerService = {
   /* ---- Router control ------------------------------------------------ */
 
   /** GET /v1/customer/router-control/targets → `{user_id, targets[]}`. */
-  getRouterTargets: async () => mapRouterTargets(await http.get('/v1/customer/router-control/targets')),
+  getRouterTargets: async (signal?: AbortSignal) =>
+    mapRouterTargets(await http.get('/v1/customer/router-control/targets', undefined, signal)),
 
   /** GET /v1/customer/router-control/devices — connection + home devices (when the CPE supports it). */
-  getRouterDevices: async () => mapRouterDevices(await http.get('/v1/customer/router-control/devices')),
+  getRouterDevices: async (signal?: AbortSignal) =>
+    mapRouterDevices(await http.get('/v1/customer/router-control/devices', undefined, signal)),
 
   /** POST /v1/customer/router-control/reboot */
   rebootRouter: async (targetId?: string) =>
@@ -206,23 +211,25 @@ export const customerService = {
 
   /* ---- Rewards ------------------------------------------------------- */
 
-  getRewardWallet: async () => mapRewardWallet(await http.get('/v1/customer/reward/wallet')),
+  getRewardWallet: async (signal?: AbortSignal) => mapRewardWallet(await http.get('/v1/customer/reward/wallet', undefined, signal)),
 
-  getReferralOverview: async () => mapReferralOverview(await http.get('/v1/customer/referral/overview')),
+  getReferralOverview: async (signal?: AbortSignal) =>
+    mapReferralOverview(await http.get('/v1/customer/referral/overview', undefined, signal)),
 
   /** GET /v1/customer/reward/transactions — `{items, pagination}`. */
-  getRewardTransactions: async (params: PageParams) => {
-    const res = await http.getPage<unknown>('/v1/customer/reward/transactions', pageQuery(params));
+  getRewardTransactions: async (params: PageParams, signal?: AbortSignal) => {
+    const res = await http.getPage<unknown>('/v1/customer/reward/transactions', pageQuery(params), { signal });
     return { items: res.items.map(mapRewardTransaction), meta: res.meta };
   },
 
   /** GET /v1/customer/reward/redeem-preview — computes caps, commits nothing. */
-  getRedeemPreview: async (packageId: string) =>
-    mapRedeemPreview(await http.get('/v1/customer/reward/redeem-preview', { package_id: packageId })),
+  getRedeemPreview: async (packageId: string, signal?: AbortSignal) =>
+    mapRedeemPreview(await http.get('/v1/customer/reward/redeem-preview', { package_id: packageId }, signal)),
 
   /* ---- Notifications ------------------------------------------------- */
 
-  getNotifications: async () => mapNotificationInbox(await http.get('/v1/customer/notifications')),
+  getNotifications: async (signal?: AbortSignal) =>
+    mapNotificationInbox(await http.get('/v1/customer/notifications', undefined, signal)),
 
   /**
    * POST /v1/customer/notifications/read. The controller reads

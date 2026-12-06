@@ -71,8 +71,8 @@ export function useCustomerFeedbackList({ page, pageSize, search, rating }: Cust
   };
   return useQuery({
     queryKey: customerFeedbackKeys.list(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/customer-feedback', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/customer-feedback', params, { signal });
       return { items: res.items.map(mapRow), meta: res.meta, summary: mapSummary(res.raw.summary) };
     },
     placeholderData: keepPreviousData,

@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,7 +34,7 @@ import { DataTable } from '@/features/shared/data-table';
 import { saveBlob } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { formatBdtWithSymbol, formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { toast } from 'sonner';
 import {
@@ -55,10 +57,10 @@ import {
   useContractMutations,
   useContracts,
   useContractSummary,
-  type BillingCustomerOption,
   type Contract,
   type ContractStatus,
 } from '../hooks/use-billing-config';
+import { contractFormSchema, type ContractFormValues } from '../schemas/billing-ops.schema';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -432,16 +434,32 @@ function ContractForm({
   statuses: ContractStatus[];
   onDone: () => void;
 }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const isNew = target === 'new';
   const { create, update } = useContractMutations();
-  const [customer, setCustomer] = useState<BillingCustomerOption | null>(null);
-  const [title, setTitle] = useState(isNew ? '' : target.title);
-  const [startDate, setStartDate] = useState(isNew ? todayYmd() : target.startDate);
-  const [endDate, setEndDate] = useState(isNew ? '' : (target.endDate ?? ''));
-  const [monthlyValue, setMonthlyValue] = useState(isNew ? '' : String(target.monthlyValue));
-  const [status, setStatus] = useState<ContractStatus>(isNew ? 'active' : target.status);
-  const [slaNotes, setSlaNotes] = useState(isNew ? '' : (target.slaNotes ?? ''));
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<ContractFormValues>({
+    resolver: zodResolver(contractFormSchema({ isNew })),
+    defaultValues: {
+      customer: null,
+      title: isNew ? '' : target.title,
+      startDate: isNew ? todayYmd() : target.startDate,
+      endDate: isNew ? '' : (target.endDate ?? ''),
+      monthlyValue: isNew ? '' : String(target.monthlyValue),
+      status: isNew ? 'active' : target.status,
+      slaNotes: isNew ? '' : (target.slaNotes ?? ''),
+    },
+  });
+  const errorOf = (key: keyof ContractFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const startDate = watch('startDate');
   const [file, setFile] = useState<File | null>(null);
   const pending = create.isPending || update.isPending;
   const statusItems = useMemo(() => Object.fromEntries(statuses.map((s) => [s, statusLabel(t, s)])), [statuses, t]);
@@ -458,14 +476,10 @@ function ContractForm({
     setFile(f);
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = ({ customer, title, startDate, endDate, monthlyValue, slaNotes, status }: ContractFormValues) => {
     const values = { title, startDate, endDate, monthlyValue: Number(monthlyValue || 0), slaNotes, status, file };
     if (isNew) {
-      if (!customer) {
-        toast.error(t('admin.ops.contracts.chooseCustomer', 'Choose a customer'));
-        return;
-      }
+      if (!customer) return;
       create.mutate(
         { ...values, customerId: customer.id },
         {
@@ -489,7 +503,7 @@ function ContractForm({
   };
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={handleSubmit(submit)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-primary" />
@@ -501,23 +515,27 @@ function ContractForm({
         {isNew && (
           <div className="space-y-2">
             <Label htmlFor="ct-customer" className="text-xs font-semibold">{t('admin.ops.contracts.colCustomer', 'Customer')} *</Label>
-            <BillingCustomerPicker id="ct-customer" value={customer} onChange={setCustomer} />
+            <Controller control={control} name="customer" render={({ field }) => <BillingCustomerPicker id="ct-customer" value={field.value} onChange={field.onChange} />} />
+            {errorOf('customer')}
           </div>
         )}
 
         <div className="space-y-2">
           <Label htmlFor="ct-title" className="text-xs font-semibold">{t('admin.ops.contracts.fieldTitle', 'Title')} *</Label>
-          <Input id="ct-title" required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} className="text-xs" placeholder={t('admin.ops.contracts.titlePlaceholder', 'e.g. Dedicated line SLA')} />
+          <Input id="ct-title" maxLength={150} {...register('title')} aria-invalid={Boolean(errors.title) || undefined} className="text-xs" placeholder={t('admin.ops.contracts.titlePlaceholder', 'e.g. Dedicated line SLA')} />
+          {errorOf('title')}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="ct-start" className="text-xs font-semibold">{t('admin.ops.contracts.startDate', 'Start Date')} *</Label>
-            <Input id="ct-start" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="text-xs font-mono" />
+            <Input id="ct-start" type="date" {...register('startDate')} aria-invalid={Boolean(errors.startDate) || undefined} className="text-xs font-mono" />
+            {errorOf('startDate')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ct-end" className="text-xs font-semibold">{t('admin.ops.contracts.endDate', 'End Date')}</Label>
-            <Input id="ct-end" type="date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="text-xs font-mono" />
+            <Input id="ct-end" type="date" min={startDate || undefined} {...register('endDate')} aria-invalid={Boolean(errors.endDate) || undefined} className="text-xs font-mono" />
+            {errorOf('endDate')}
           </div>
         </div>
 
@@ -529,31 +547,39 @@ function ContractForm({
               type="number"
               min={0}
               step="0.01"
-              value={monthlyValue}
-              onChange={(e) => setMonthlyValue(e.target.value)}
+              {...register('monthlyValue')}
+              aria-invalid={Boolean(errors.monthlyValue) || undefined}
               className="text-xs font-mono"
             />
+            {errorOf('monthlyValue')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ct-status" className="text-xs font-semibold">{t('admin.ops.contracts.colStatus', 'Status')}</Label>
-            <Select items={statusItems} value={status} onValueChange={(v) => v && setStatus(v as ContractStatus)}>
-              <SelectTrigger id="ct-status" className="text-xs w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statuses.map((st) => (
-                  <SelectItem key={st} value={st}>
-                    {statusLabel(t, st)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <Select items={statusItems} value={field.value} onValueChange={(v) => v && field.onChange(v as ContractStatus)}>
+                  <SelectTrigger id="ct-status" className="text-xs w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((st) => (
+                      <SelectItem key={st} value={st}>
+                        {statusLabel(t, st)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="ct-sla" className="text-xs font-semibold">{t('admin.ops.contracts.slaNotes', 'SLA Notes')}</Label>
-          <Textarea id="ct-sla" maxLength={2000} value={slaNotes} onChange={(e) => setSlaNotes(e.target.value)} className="text-xs min-h-16" placeholder={t('admin.ops.contracts.slaPlaceholder', 'Uptime, response time, penalties…')} />
+          <Textarea id="ct-sla" maxLength={2000} {...register('slaNotes')} aria-invalid={Boolean(errors.slaNotes) || undefined} className="text-xs min-h-16" placeholder={t('admin.ops.contracts.slaPlaceholder', 'Uptime, response time, penalties…')} />
+          {errorOf('slaNotes')}
         </div>
 
         <div className="space-y-1.5">

@@ -23,12 +23,12 @@ export interface ShowcaseCategory {
 export function useProductShowcase(params: { page: number; pageSize: number; target?: string }) {
   return useQuery({
     queryKey: ['admin', 'product-showcase', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Record<string, unknown>>('/v1/reseller/showcase', {
         page: params.page,
         per_page: params.pageSize,
         target: params.target || undefined,
-      });
+      }, { signal });
       return {
         meta: res.meta,
         items: res.items.map(

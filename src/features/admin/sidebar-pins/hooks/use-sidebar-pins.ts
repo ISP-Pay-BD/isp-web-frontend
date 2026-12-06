@@ -66,9 +66,9 @@ function toPins(raw: { items?: Record<string, unknown>[] }): SidebarPin[] {
 export function useSidebarPins(enabled = true) {
   return useQuery({
     queryKey: PINS_KEY,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const res = await http.get<{ items?: Record<string, unknown>[] }>('/v1/sidebar-pins');
+        const res = await http.get<{ items?: Record<string, unknown>[] }>('/v1/sidebar-pins', undefined, signal);
         const pins = toPins(res);
         if (pins.length > 0) {
           writeLocalPins(pins);

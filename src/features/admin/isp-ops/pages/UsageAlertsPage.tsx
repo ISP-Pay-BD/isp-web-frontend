@@ -57,8 +57,8 @@ const EMPTY_RULE: UsageAlertInput = {
 function usePackageOptions() {
   return useQuery({
     queryKey: ['admin', 'usage-alerts', 'package-options'],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/reseller/packages/${getResellerId()}`, { per_page: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/reseller/packages/${getResellerId()}`, { per_page: 100 }, { signal });
       return res.items.map((raw) => {
         const r = (raw ?? {}) as Record<string, unknown>;
         return { id: str(r.id), name: str(r.package_name ?? r.name) };

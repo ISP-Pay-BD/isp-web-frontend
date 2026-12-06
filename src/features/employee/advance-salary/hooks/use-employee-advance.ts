@@ -11,12 +11,12 @@ import type { AdvanceRequestFormValues } from '../schemas/advance-request.schema
 export function useEmployeeAdvanceRequests(page: number, perPage: number, status: string) {
   return useQuery({
     queryKey: [...employeeKeys.advances, { page, perPage, status }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await employeeService.advances({
         page,
         per_page: perPage,
         status: status !== 'all' ? status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapAdvance), meta: res.meta };
     },
     placeholderData: keepPreviousData,

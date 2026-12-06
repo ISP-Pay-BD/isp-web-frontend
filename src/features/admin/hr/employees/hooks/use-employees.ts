@@ -11,7 +11,7 @@ import { mapEmployee, mapEmployeeSummary } from './mappers';
 export function useEmployees(params: EmployeeListParams) {
   return useQuery({
     queryKey: [...hrKeys.employees, params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listEmployees({
         page: params.page,
         per_page: params.perPage,
@@ -20,7 +20,7 @@ export function useEmployees(params: EmployeeListParams) {
         status: params.status !== 'all' ? params.status : undefined,
         sort: params.sort,
         dir: params.dir,
-      });
+      }, signal);
       return { items: res.items.map(mapEmployee), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -30,7 +30,7 @@ export function useEmployees(params: EmployeeListParams) {
 export function useEmployeeSummary() {
   return useQuery({
     queryKey: hrKeys.employeeSummary,
-    queryFn: async () => mapEmployeeSummary(await hrService.employeeSummary()),
+    queryFn: async ({ signal }) => mapEmployeeSummary(await hrService.employeeSummary(signal)),
   });
 }
 

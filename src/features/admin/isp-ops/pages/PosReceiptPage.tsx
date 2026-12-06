@@ -20,6 +20,7 @@ import { formatDateTime, formatBdtWithSymbol } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { ledgerStatusLabel, paymentMethodLabel } from '@/features/admin/customer-payments/lib/labels';
+import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -67,6 +68,7 @@ function escPosText(t: Translate, r: PaymentReceipt, withSupport: boolean): stri
 }
 
 export function PosReceiptPage() {
+  const paymentsBase = usePaymentsBasePath();
   const t = useTranslations();
   const { locale } = useLocale();
   const router = useRouter();
@@ -86,7 +88,7 @@ export function PosReceiptPage() {
         title={t('admin.ops.posReceipt.unavailable', 'Receipt not available')}
         description={isError ? errorMessage(error) : t('admin.ops.posReceipt.notFound', 'No payment found for this receipt.')}
         actionLabel={isError ? t('admin.customers.list.retry', 'Retry') : t('admin.ops.posReceipt.backToPayments', 'Back to Customer Payments')}
-        onAction={() => (isError ? refetch() : router.push('/admin/customer-payments'))}
+        onAction={() => (isError ? refetch() : router.push(paymentsBase))}
       />
     );
   }
@@ -130,12 +132,12 @@ export function PosReceiptPage() {
         subtitle={t('admin.ops.posReceipt.subtitle', 'Receipt slip for invoice {invoice}', { invoice: receipt.invoiceNo })}
         breadcrumb={[
           { label: t('nav.dashboard', 'Dashboard'), url: '/admin/dashboard' },
-          { label: t('nav.customers-payments', 'Customer Payments'), url: '/admin/customer-payments' },
+          { label: t('nav.customers-payments', 'Customer Payments'), url: paymentsBase },
           { label: t('admin.ops.posReceipt.crumb', 'POS Receipt') },
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="text-xs border-border/70" render={<Link href="/admin/customer-payments" />}>
+            <Button variant="outline" size="sm" className="text-xs border-border/70" render={<Link href={paymentsBase} />}>
                 <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> {t('admin.ops.posReceipt.backToLedger', 'Back to Ledger')}
               </Button>
             <Button variant="outline" size="sm" onClick={handleCopyRaw} className="text-xs border-border/70 hover:border-primary/50 text-foreground">

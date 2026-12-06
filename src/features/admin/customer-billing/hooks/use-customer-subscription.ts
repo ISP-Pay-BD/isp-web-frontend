@@ -12,7 +12,7 @@ export const subscriptionKeys = {
 export function useCustomerSubscription(id: string) {
   return useQuery({
     queryKey: subscriptionKeys.detail(id),
-    queryFn: () => customerBillingApi.subscription(id),
+    queryFn: ({ signal }) => customerBillingApi.subscription(id, signal),
     enabled: Boolean(id),
   });
 }

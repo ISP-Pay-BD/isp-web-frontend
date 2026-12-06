@@ -55,7 +55,10 @@ import { useUrlParam } from '@/hooks/use-url-state';
 import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '../shared/table-utils';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { itemFormSchema, type ItemFormValues } from '../schemas/inventory.schema';
 const MENU = 'inventory_purchess';
 
 export function InventoryItemsPage() {
@@ -406,20 +409,32 @@ function ItemForm({
   defaultCategoryId: string;
   onDone: () => void;
 }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const statusOptions = [
     { value: 'active', label: t('status.active', 'Active') },
     { value: 'inactive', label: t('status.inactive', 'Inactive') },
   ];
   const isEdit = item !== null;
-  const [itemName, setItemName] = useState(item?.itemName ?? '');
-  const [categoryId, setCategoryId] = useState(item?.categoryId ?? defaultCategoryId);
-  const [subIndex, setSubIndex] = useState(item?.subcategoryIndex !== null && item ? String(item.subcategoryIndex) : '');
-  const [price, setPrice] = useState(item ? String(item.unitPrice) : '');
-  const [vat, setVat] = useState(item ? String(item.vat) : '');
-  const [status, setStatus] = useState(item?.status ?? 'active');
-  const [description, setDescription] = useState(item?.description ?? '');
-  const [localError, setLocalError] = useState<Record<string, string>>({});
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<ItemFormValues>({
+    resolver: zodResolver(itemFormSchema),
+    defaultValues: {
+      itemName: item?.itemName ?? '',
+      categoryId: item?.categoryId ?? defaultCategoryId,
+      subIndex: item?.subcategoryIndex !== null && item ? String(item.subcategoryIndex) : '',
+      price: item ? String(item.unitPrice) : '',
+      vat: item ? String(item.vat) : '',
+      status: item?.status ?? 'active',
+      description: item?.description ?? '',
+    },
+  });
+  const categoryId = watch('categoryId');
   const save = useSaveInventoryItem();
   const err = save.error;
 
@@ -428,17 +443,13 @@ function ItemForm({
     value: String(sc.index),
     label: sc.name,
   }));
-  const errorFor = (...keys: string[]) => keys.map((k) => localError[k]).find(Boolean) ?? fieldError(err, ...keys);
+  /** Client rule (translated) first, then the backend's validation message for the same field. */
+  const errorFor = (field: keyof ItemFormValues, ...apiKeys: string[]) => {
+    const message = errors[field]?.message;
+    return typeof message === 'string' ? te(message) : fieldError(err, ...apiKeys);
+  };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-    if (itemName.trim().length < 3) errors.item_name = t('admin.inventory.items.errName', 'Item name must be at least 3 characters');
-    if (!categoryId) errors.category_id = t('admin.inventory.items.errCategory', 'Select a category');
-    if (vat !== '' && (num(vat, -1) < 0 || num(vat) > 100)) errors.vat = t('admin.inventory.items.errVat', 'VAT must be between 0 and 100');
-    setLocalError(errors);
-    if (Object.keys(errors).length > 0) return;
-
+  const onSave = ({ itemName, categoryId, subIndex, price, vat, status, description }: ItemFormValues) => {
     const body: ItemPayload = {
       item_name: itemName.trim(),
       category_id: idParam(categoryId),
@@ -464,7 +475,7 @@ function ItemForm({
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Package className="h-5 w-5 text-primary" />
@@ -482,43 +493,54 @@ function ItemForm({
           <Label htmlFor="item-name">{t('admin.inventory.items.fieldName', 'Item Name')} *</Label>
           <Input
             id="item-name"
-            value={itemName}
-            onChange={(e) => setItemName(e.target.value)}
-            aria-invalid={Boolean(errorFor('item_name')) || undefined}
+            {...register('itemName')}
+            aria-invalid={Boolean(errorFor('itemName', 'item_name')) || undefined}
             required
           />
-          <FieldError message={errorFor('item_name')} />
+          <FieldError message={errorFor('itemName', 'item_name')} />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="item-cat">{t('admin.inventory.items.colCategory', 'Category')} *</Label>
-            <OptionSelect
-              id="item-cat"
-              value={categoryId}
-              onChange={(v) => {
-                setCategoryId(v);
-                setSubIndex('');
-              }}
-              options={categoryOptions}
-              placeholder={categoriesLoading ? t('admin.inventory.items.loading', 'Loading…') : t('admin.inventory.items.selectCategory', 'Select category')}
-              disabled={isEdit || categoriesLoading}
-              invalid={Boolean(errorFor('category_id'))}
+            <Controller
+              control={control}
+              name="categoryId"
+              render={({ field }) => (
+                <OptionSelect
+                  id="item-cat"
+                  value={field.value}
+                  onChange={(v) => {
+                    field.onChange(v);
+                    setValue('subIndex', '');
+                  }}
+                  options={categoryOptions}
+                  placeholder={categoriesLoading ? t('admin.inventory.items.loading', 'Loading…') : t('admin.inventory.items.selectCategory', 'Select category')}
+                  disabled={isEdit || categoriesLoading}
+                  invalid={Boolean(errorFor('categoryId', 'category_id'))}
+                />
+              )}
             />
-            <FieldError message={errorFor('category_id')} />
+            <FieldError message={errorFor('categoryId', 'category_id')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="item-sub">{t('admin.inventory.items.csvSub', 'Sub-category')}</Label>
-            <OptionSelect
-              id="item-sub"
-              value={subIndex}
-              onChange={setSubIndex}
-              options={subOptions}
-              noneLabel={t('admin.inventory.items.none', 'None')}
-              disabled={isEdit || subOptions.length === 0}
-              invalid={Boolean(errorFor('subcategory_index'))}
+            <Controller
+              control={control}
+              name="subIndex"
+              render={({ field }) => (
+                <OptionSelect
+                  id="item-sub"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={subOptions}
+                  noneLabel={t('admin.inventory.items.none', 'None')}
+                  disabled={isEdit || subOptions.length === 0}
+                  invalid={Boolean(errorFor('subIndex', 'subcategory_index'))}
+                />
+              )}
             />
-            <FieldError message={errorFor('subcategory_index')} />
+            <FieldError message={errorFor('subIndex', 'subcategory_index')} />
           </div>
         </div>
         {isEdit ? (
@@ -533,11 +555,10 @@ function ItemForm({
               type="number"
               min={0}
               step="any"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              aria-invalid={Boolean(errorFor('unit', 'price')) || undefined}
+              {...register('price')}
+              aria-invalid={Boolean(errorFor('price', 'unit', 'price')) || undefined}
             />
-            <FieldError message={errorFor('unit', 'price')} />
+            <FieldError message={errorFor('price', 'unit', 'price')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="item-vat">{t('admin.inventory.items.csvVat', 'VAT %')}</Label>
@@ -547,23 +568,33 @@ function ItemForm({
               min={0}
               max={100}
               step="any"
-              value={vat}
-              onChange={(e) => setVat(e.target.value)}
-              aria-invalid={Boolean(errorFor('vat')) || undefined}
+              {...register('vat')}
+              aria-invalid={Boolean(errorFor('vat', 'vat')) || undefined}
             />
-            <FieldError message={errorFor('vat')} />
+            <FieldError message={errorFor('vat', 'vat')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="item-status">{t('admin.inventory.items.colStatus', 'Status')}</Label>
-            <OptionSelect id="item-status" value={status} onChange={(v) => setStatus(v || 'active')} options={statusOptions} />
-            <FieldError message={errorFor('status')} />
+            <Controller
+              control={control}
+              name="status"
+              render={({ field }) => (
+                <OptionSelect id="item-status" value={field.value} onChange={(v) => field.onChange(v || 'active')} options={statusOptions} />
+              )}
+            />
+            <FieldError message={errorFor('status', 'status')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="item-desc">{t('admin.inventory.items.csvDesc', 'Description')}</Label>
-          <Textarea id="item-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
-          <FieldError message={errorFor('description')} />
+          <Textarea
+            id="item-desc"
+            rows={3}
+            {...register('description')}
+            aria-invalid={Boolean(errorFor('description', 'description')) || undefined}
+          />
+          <FieldError message={errorFor('description', 'description')} />
         </div>
       </div>
 

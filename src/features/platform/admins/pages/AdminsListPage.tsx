@@ -5,14 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { LogIn, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { CalendarClock, Download, Eye, LogIn, MoreVertical, Pencil, Plus, Power, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { platformService } from '@/lib/api/services/platform.service';
 import { transformBackendAuthUser } from '@/lib/api/adapters/auth.adapter';
-import { setAuthCookie } from '@/lib/auth/session-cookie';
-import { queryClient } from '@/lib/query-client';
-import { useAuthStore } from '@/stores/auth-store';
-import { parkImpersonatorSession } from '@/lib/auth/impersonation';
+import { startImpersonation } from '@/lib/auth/start-impersonation';
 import { PlatformPageHeader, platformDate, platformDateTime } from '@/features/platform/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -20,10 +17,20 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { DataTable } from '@/features/shared/data-table';
 import type { PlatformAdminUser } from '@/features/platform/types';
 import { useTranslations } from '@/i18n/locale-context';
 import { planTypeLabel, statusLabel } from '../lib/labels';
+import { AdminFormDialog } from '../components/AdminFormDialog';
+import { AdminSubscriptionDialog, type SubscriptionTarget } from '../components/AdminSubscriptionDialog';
+import { useDeleteAdmin, useExportActiveCustomers, useSetAdminStatus } from '../hooks/use-admin-management';
 
 const selectClass = 'h-9 rounded-md border border-input bg-background px-3 text-xs';
 
@@ -36,16 +43,23 @@ export function AdminsListPage() {
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [loginTarget, setLoginTarget] = useState<PlatformAdminUser | null>(null);
+  const [formTarget, setFormTarget] = useState<PlatformAdminUser | 'new' | null>(null);
+  const [subTarget, setSubTarget] = useState<SubscriptionTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PlatformAdminUser | null>(null);
+  const [statusTarget, setStatusTarget] = useState<PlatformAdminUser | null>(null);
+  const setAdminStatus = useSetAdminStatus();
+  const deleteAdmin = useDeleteAdmin();
+  const exportCsv = useExportActiveCustomers();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'admins', 'list', { page, pageSize, search, role, status }],
-    queryFn: () => platformService.getAdmins({ page, perPage: pageSize, search, role, status }),
+    queryFn: ({ signal }) => platformService.getAdmins({ page, perPage: pageSize, search, role, status }, signal),
     placeholderData: keepPreviousData,
   });
 
   const impersonate = useMutation({
-    mutationFn: (admin: PlatformAdminUser) => platformService.impersonateAdmin(admin.id),
-    onSuccess: (result) => {
+    mutationFn: async (admin: PlatformAdminUser) => {
+      const result = await platformService.impersonateAdmin(admin.id);
       const user = transformBackendAuthUser({
         user_id: result.user_id,
         name: result.name,
@@ -56,28 +70,9 @@ export function AdminsListPage() {
         tenant_id: result.tenant_id ?? undefined,
         permissions: result.permissions,
       });
-      // Park the super-admin session in this tab so the admin shell can offer
-      // "Return to super admin", then drop the refresh token: the impersonation
-      // token has none, so an expired session ends instead of silently
-      // refreshing back to super admin.
-      const current = useAuthStore.getState();
-      if (current.user && current.token) {
-        let refreshToken: string | null = null;
-        try {
-          refreshToken = localStorage.getItem('isp_refresh_token');
-        } catch {
-          /* storage unavailable */
-        }
-        parkImpersonatorSession({ user: current.user, token: current.token, refreshToken, impersonatedName: user.name, returnTo: '/platform/admins' });
-      }
-      try {
-        localStorage.removeItem('isp_refresh_token');
-      } catch {
-        /* storage unavailable — the session still switches */
-      }
-      queryClient.clear();
-      useAuthStore.setState({ user, token: result.access_token, isAuthenticated: true });
-      setAuthCookie({ userId: user.id, role: user.role, status: user.status });
+      return startImpersonation({ accessToken: result.access_token, displayName: user.name, returnTo: '/platform/admins', user });
+    },
+    onSuccess: (user) => {
       toast.success(t('platform.admins.list.signedInAs', 'Signed in as {name}', { name: user.name }));
       router.replace('/admin/dashboard');
     },
@@ -187,27 +182,70 @@ export function AdminsListPage() {
         header: '',
         size: 230,
         enableHiding: false,
-        cell: ({ row }) =>
-          row.original.role === 'admin' ? (
+        cell: ({ row }) => {
+          const a = row.original;
+          if (a.role !== 'admin') return null;
+          return (
             <div className="flex justify-end gap-1.5">
-              <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" render={<Link href={`/platform/admins/${row.original.id}/billing`} />}>
-                  <Wallet className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
-                </Button>
+              <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" render={<Link href={`/platform/admins/${a.id}/billing`} />}>
+                <Wallet className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
+              </Button>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-8 px-2 text-xs"
-                disabled={row.original.status !== 'active' || impersonate.isPending}
-                onClick={() => setLoginTarget(row.original)}
-                title={row.original.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : undefined}
+                disabled={a.status !== 'active' || impersonate.isPending}
+                onClick={() => setLoginTarget(a)}
+                title={a.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : undefined}
               >
                 <LogIn className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.loginAs', 'Login as')}
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label={t('platform.admins.list.moreActions', 'More actions')}>
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/platform/admins/${a.id}`} />}>
+                    <Eye className="h-3.5 w-3.5" /> {t('platform.admins.list.details', 'Details')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setFormTarget(a)}>
+                    <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    onClick={() =>
+                      setSubTarget({ id: a.id, name: a.name, packageId: a.packageId, willExpire: a.willExpire, trialEndsAt: a.trialEndsAt })
+                    }
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" /> {t('platform.admins.sub.title', 'Update subscription')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setStatusTarget(a)}>
+                    <Power className="h-3.5 w-3.5" />{' '}
+                    {a.status === 'active' ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    disabled={exportCsv.isPending}
+                    onClick={() => exportCsv.mutate(a.id, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
+                  >
+                    <Download className="h-3.5 w-3.5" /> {t('platform.admins.export.button', 'Export active customers')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs text-destructive" onClick={() => setDeleteTarget(a)}>
+                    <Trash2 className="h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-          ) : null,
+          );
+        },
       },
     ],
-    [impersonate.isPending, t],
+    [impersonate.isPending, exportCsv, t],
   );
 
   if (isLoading) return <PageSkeleton variant="table" rows={5} />;
@@ -234,9 +272,22 @@ export function AdminsListPage() {
           { label: t('common.crumb.admins', 'Admins') },
         ]}
         actions={
-          <Button variant="outline" size="sm" render={<Link href="/platform/admins/packages" />}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exportCsv.isPending}
+              onClick={() => exportCsv.mutate(undefined, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
+            >
+              <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.all', 'Export active customers')}
+            </Button>
+            <Button variant="outline" size="sm" render={<Link href="/platform/admins/packages" />}>
               {t('platform.admins.list.adminPackages', 'Admin Packages')}
             </Button>
+            <Button size="sm" onClick={() => setFormTarget('new')}>
+              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.admins.form.newTitle', 'Add admin')}
+            </Button>
+          </div>
         }
       />
 
@@ -340,6 +391,50 @@ export function AdminsListPage() {
         description={t('platform.admins.list.loginDesc', "You will act inside this tenant's admin portal with a short-lived session (no refresh). Password, profile and payment-gateway changes are blocked, and the action is audit-logged. Your super-admin session ends — sign in again afterwards to return.")}
         confirmLabel={impersonate.isPending ? t('platform.admins.list.signingIn', 'Signing in…') : t('platform.admins.list.loginAsAdmin', 'Login as admin')}
         onConfirm={() => loginTarget && impersonate.mutate(loginTarget)}
+      />
+
+      <AdminFormDialog
+        open={formTarget !== null}
+        onOpenChange={(open) => !open && setFormTarget(null)}
+        admin={formTarget === 'new' ? null : formTarget}
+      />
+      <AdminSubscriptionDialog target={subTarget} onClose={() => setSubTarget(null)} />
+      <ConfirmDialog
+        open={Boolean(statusTarget)}
+        onOpenChange={(open) => !open && setStatusTarget(null)}
+        title={
+          statusTarget?.status === 'active'
+            ? t('platform.admins.list.disableTitle', 'Disable {name}?', { name: statusTarget?.name ?? '' })
+            : t('platform.admins.list.enableTitle', 'Enable {name}?', { name: statusTarget?.name ?? '' })
+        }
+        description={
+          statusTarget?.status === 'active'
+            ? t('platform.admins.list.disableDesc', 'The admin can no longer sign in until the account is enabled again.')
+            : t('platform.admins.list.enableDesc', 'The admin can sign in again.')
+        }
+        confirmLabel={statusTarget?.status === 'active' ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
+        onConfirm={() => {
+          if (!statusTarget) return;
+          const next = statusTarget.status === 'active' ? 'inactive' : 'active';
+          setAdminStatus.mutate(
+            { id: statusTarget.id, status: next },
+            { onSuccess: () => toast.success(t('platform.admins.list.statusSaved', 'Account status updated')) },
+          );
+          setStatusTarget(null);
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('platform.admins.list.deleteTitle', 'Delete {name}?', { name: deleteTarget?.name ?? '' })}
+        description={t('platform.admins.list.deleteDesc', 'The admin login is removed and its sessions are revoked. Customers and portal data stay.')}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          deleteAdmin.mutate(deleteTarget.id, { onSuccess: () => toast.success(t('platform.admins.list.deleted', 'Admin deleted')) });
+          setDeleteTarget(null);
+        }}
       />
     </div>
   );

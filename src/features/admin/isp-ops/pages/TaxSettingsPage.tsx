@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Building2,
   Percent,
@@ -38,7 +40,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatBdtWithSymbol } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import {
   fmtStamp,
   useSaveTaxConfig,
@@ -46,16 +48,9 @@ import {
   type TaxConfig,
   type TaxMode,
 } from '../hooks/use-billing-config';
+import { taxSettingsSchema, type TaxSettingsValues } from '../schemas/crm-ops.schema';
 
-interface FormState {
-  enabled: boolean;
-  label: string;
-  ratePercent: string;
-  mode: TaxMode;
-  binNumber: string;
-  tinNumber: string;
-  registrationNumber: string;
-}
+type FormState = TaxSettingsValues;
 
 const toForm = (cfg: TaxConfig): FormState => ({
   enabled: cfg.enabled,
@@ -68,11 +63,30 @@ const toForm = (cfg: TaxConfig): FormState => ({
 });
 
 export function TaxSettingsPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { data: tax, isLoading, isError, error, refetch } = useTaxConfig();
   const save = useSaveTaxConfig();
-  const [form, setForm] = useState<FormState | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [calcBase, setCalcBase] = useState('');
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<TaxSettingsValues>({
+    resolver: zodResolver(taxSettingsSchema),
+    defaultValues: { enabled: false, label: '', ratePercent: '', mode: 'exclusive', binNumber: '', tinNumber: '', registrationNumber: '' },
+  });
+  const errorOf = (key: keyof TaxSettingsValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+
+  const openSheet = (cfg: TaxConfig) => {
+    reset(toForm(cfg));
+    setSheetOpen(true);
+  };
 
   const modeItems = useMemo<Record<TaxMode, string>>(
     () => ({
@@ -108,13 +122,11 @@ export function TaxSettingsPage() {
     );
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form) return;
+  const handleSave = (form: FormState) => {
     save.mutate(toTaxInput(form), {
       onSuccess: () => {
         toast.success(t('admin.ops.tax.saved', 'Tax settings saved'));
-        setForm(null);
+        setSheetOpen(false);
       },
     });
   };
@@ -131,7 +143,6 @@ export function TaxSettingsPage() {
     );
   }
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
   const registration = tax.binNumber ?? tax.tinNumber ?? tax.registrationNumber;
   const rows: { label: string; value: React.ReactNode }[] = [
     { label: t('admin.ops.tax.rowLabel', 'Tax label'), value: tax.label },
@@ -155,7 +166,7 @@ export function TaxSettingsPage() {
         actions={
           <Button
             size="sm"
-            onClick={() => setForm(toForm(tax))}
+            onClick={() => openSheet(tax)}
             className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
           >
             <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.tax.editSettings', 'Edit Settings')}
@@ -320,7 +331,7 @@ export function TaxSettingsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setForm(toForm(tax))}
+                      onClick={() => openSheet(tax)}
                       className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
                     >
                       <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
@@ -341,9 +352,9 @@ export function TaxSettingsPage() {
       </Card>
 
       {/* Edit drawer */}
-      <Sheet open={form !== null} onOpenChange={(open) => !open && setForm(null)}>
+      <Sheet open={sheetOpen} onOpenChange={(open) => !open && setSheetOpen(false)}>
         <SheetContent className="w-full sm:max-w-md overflow-y-auto p-6 space-y-6">
-          {form && (
+          {sheetOpen && (
             <>
               <SheetHeader>
                 <SheetTitle className="text-xl font-bold text-foreground">{t('admin.ops.tax.sheetTitle', 'Tax Settings')}</SheetTitle>
@@ -352,14 +363,20 @@ export function TaxSettingsPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <form onSubmit={handleSave} className="space-y-4 text-xs">
+              <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 text-xs">
                 <Card className="p-4 border-border/80 bg-muted/20">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-foreground">{t('admin.ops.tax.chargeTax', 'Charge tax')}</p>
                       <p className="text-xs text-muted-foreground">{t('admin.ops.tax.chargeTaxHint', 'Apply this tax to customer bills')}</p>
                     </div>
-                    <Switch aria-label={t('admin.ops.tax.chargeTax', 'Charge tax')} checked={form.enabled} onCheckedChange={(v) => set('enabled', Boolean(v))} />
+                    <Controller
+                      control={control}
+                      name="enabled"
+                      render={({ field }) => (
+                        <Switch aria-label={t('admin.ops.tax.chargeTax', 'Charge tax')} checked={field.value} onCheckedChange={(v) => field.onChange(Boolean(v))} />
+                      )}
+                    />
                   </div>
                 </Card>
 
@@ -368,12 +385,12 @@ export function TaxSettingsPage() {
                     <label htmlFor="tax-label" className="font-semibold text-foreground">{t('admin.ops.tax.fieldLabel', 'Label')}</label>
                     <Input
                       id="tax-label"
-                      required
                       maxLength={40}
-                      value={form.label}
-                      onChange={(e) => set('label', e.target.value)}
+                      {...register('label')}
+                      aria-invalid={Boolean(errors.label) || undefined}
                       className="h-9 text-xs"
                     />
+                    {errorOf('label')}
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="tax-rate" className="font-semibold text-foreground">{t('admin.ops.tax.fieldRate', 'Rate (%)')}</label>
@@ -383,28 +400,34 @@ export function TaxSettingsPage() {
                       min={0}
                       max={100}
                       step="0.01"
-                      required
-                      value={form.ratePercent}
-                      onChange={(e) => set('ratePercent', e.target.value)}
+                      {...register('ratePercent')}
+                      aria-invalid={Boolean(errors.ratePercent) || undefined}
                       className="h-9 text-xs font-mono font-bold"
                     />
+                    {errorOf('ratePercent')}
                   </div>
                 </div>
 
                 <div className="space-y-1">
                   <label htmlFor="tax-mode" className="font-semibold text-foreground">{t('admin.ops.tax.rowCalculation', 'Calculation')}</label>
-                  <Select items={modeItems} value={form.mode} onValueChange={(v) => v && set('mode', v as TaxMode)}>
-                    <SelectTrigger id="tax-mode" className="h-9 text-xs w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(modeItems) as TaxMode[]).map((m) => (
-                        <SelectItem key={m} value={m}>
-                          {modeItems[m]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Controller
+                    control={control}
+                    name="mode"
+                    render={({ field }) => (
+                      <Select items={modeItems} value={field.value} onValueChange={(v) => v && field.onChange(v as TaxMode)}>
+                        <SelectTrigger id="tax-mode" className="h-9 text-xs w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(Object.keys(modeItems) as TaxMode[]).map((m) => (
+                            <SelectItem key={m} value={m}>
+                              {modeItems[m]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 </div>
 
                 {(
@@ -419,10 +442,11 @@ export function TaxSettingsPage() {
                     <Input
                       id={`tax-${key}`}
                       maxLength={50}
-                      value={form[key]}
-                      onChange={(e) => set(key, e.target.value)}
+                      {...register(key)}
+                      aria-invalid={Boolean(errors[key]) || undefined}
                       className="h-9 text-xs font-mono"
                     />
+                    {errorOf(key)}
                   </div>
                 ))}
 
@@ -437,7 +461,7 @@ export function TaxSettingsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setForm(null)}
+                    onClick={() => setSheetOpen(false)}
                     className="w-full text-xs h-9 border-border/80 hover:bg-accent"
                   >
                     {t('common.cancel', 'Cancel')}

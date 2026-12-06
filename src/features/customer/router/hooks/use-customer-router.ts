@@ -10,7 +10,7 @@ import { mapRouterActionResult } from '@/lib/api/adapters/customer.adapter';
 export function useRouterTargets() {
   return useQuery({
     queryKey: customerKeys.routerTargets,
-    queryFn: () => customerService.getRouterTargets(),
+    queryFn: ({ signal }) => customerService.getRouterTargets(signal),
   });
 }
 
@@ -18,7 +18,7 @@ export function useRouterTargets() {
 export function useRouterDevices() {
   return useQuery({
     queryKey: customerKeys.routerDevices,
-    queryFn: () => customerService.getRouterDevices(),
+    queryFn: ({ signal }) => customerService.getRouterDevices(signal),
     retry: false,
   });
 }

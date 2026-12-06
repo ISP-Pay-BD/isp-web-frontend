@@ -27,13 +27,13 @@ const KEY = ['admin', 'recycle-bin'] as const;
 export function useRecycleBin(params: RecycleBinParams) {
   return useQuery({
     queryKey: [...KEY, params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Record<string, unknown>>('/v1/recycle-bin', {
         page: params.page,
         per_page: params.pageSize,
         search: params.search || undefined,
         entity: params.entity || undefined,
-      });
+      }, { signal });
       return {
         items: res.items.map(
           (r): RecycleBinItem => ({

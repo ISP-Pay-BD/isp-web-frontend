@@ -36,8 +36,8 @@ export function useVoiceTemplates({ page, pageSize, search }: { page: number; pa
   const params = { page, per_page: pageSize, search: search || undefined };
   return useQuery({
     queryKey: voiceKeys.templates(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${base()}/templates`, params, { listKey: 'templates' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${base()}/templates`, params, { listKey: 'templates', signal });
       return { items: res.items.map(mapVoiceTemplate), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -48,8 +48,8 @@ export function useVoiceTemplates({ page, pageSize, search }: { page: number; pa
 export function useVoiceSettings() {
   return useQuery({
     queryKey: voiceKeys.settings,
-    queryFn: async () => {
-      const res = await http.get<Record<string, unknown>>(`${base()}/settings`);
+    queryFn: async ({ signal }) => {
+      const res = await http.get<Record<string, unknown>>(`${base()}/settings`, undefined, signal);
       return { gateway: str(res?.default_voice_sms_gateway) };
     },
     staleTime: 5 * 60_000,
@@ -60,8 +60,8 @@ export function useVoiceSettings() {
 export function useGatewayVoices(enabled: boolean) {
   return useQuery({
     queryKey: voiceKeys.voices,
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${base()}/gateway-voices`, { per_page: 100 }, { listKey: 'voices' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${base()}/gateway-voices`, { per_page: 100 }, { listKey: 'voices', signal });
       return res.items.map((raw): GatewayVoice => {
         const r = (raw ?? {}) as Record<string, unknown>;
         const id = str(r.id ?? r.voice ?? r.voice_id ?? r.name);

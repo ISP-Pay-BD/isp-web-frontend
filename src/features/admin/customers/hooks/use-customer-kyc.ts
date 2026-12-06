@@ -11,7 +11,7 @@ const key = (customerId: string) => ['admin', 'customers', 'kyc', customerId] as
 export function useCustomerKyc(customerId: string, page: number, perPage: number, status: string) {
   return useQuery({
     queryKey: [...key(customerId), page, perPage, status],
-    queryFn: () => kycApi.list(customerId, page, perPage, status),
+    queryFn: ({ signal }) => kycApi.list(customerId, page, perPage, status, signal),
     enabled: Boolean(customerId),
     placeholderData: keepPreviousData,
   });

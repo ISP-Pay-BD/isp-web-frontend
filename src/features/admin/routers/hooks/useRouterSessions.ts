@@ -66,11 +66,11 @@ export const sessionKeys = {
 export function useRouterSessions(routerId: string, p: SessionParams) {
   return useQuery({
     queryKey: sessionKeys.list(routerId, p),
-    queryFn: async (): Promise<SessionsPage> => {
+    queryFn: async ({ signal }): Promise<SessionsPage> => {
       const res = await http.getPage<unknown>(
         `/v1/routers/${routerId}/sessions`,
         { router_id: routerId, mode: p.mode, page: p.page, limit: p.pageSize, search: p.search || undefined },
-        { listKey: 'rows' },
+        { listKey: 'rows', signal },
       );
       const raw = res.raw;
       return {
@@ -127,8 +127,8 @@ export function useDisconnectLogs(p: { page: number; pageSize: number; search: s
   const params = { page: p.page, limit: p.pageSize, search: p.search || undefined };
   return useQuery({
     queryKey: sessionKeys.logs(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/routers/disconnect-logs', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/routers/disconnect-logs', params, { signal });
       const summary = (res.raw.summary ?? {}) as Record<string, unknown>;
       return {
         items: res.items.map((raw): DisconnectLog => {

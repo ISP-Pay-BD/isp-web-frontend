@@ -11,7 +11,37 @@ export interface GeneralSettings {
   iconUrl: string | null;
 }
 
-export type SettingsGroupId = 'smtp' | 'sms' | 'payment';
+/**
+ * Groups of `GET/PUT /v1/reseller/settings/{rid}/groups/{group}`. `cron`, `radius`,
+ * `captive_portal` and `app_version` are tenant-admin only (PHP hides them from
+ * resellers) and may answer 404 until the backend ships them (needs file N1).
+ */
+export type SettingsGroupId = 'smtp' | 'sms' | 'payment' | 'cron' | 'radius' | 'captive_portal' | 'app_version';
+
+/** Tenant-only groups that the backend may not serve yet. */
+export const OPTIONAL_GROUPS: SettingsGroupId[] = ['cron', 'radius', 'captive_portal', 'app_version'];
+
+/** Codes of `GET/PUT /v1/email/templates` (PHP `settings/pages/email.php`). */
+export type EmailTemplateCode =
+  | 'subscription-will-expire'
+  | 'subscription-expired'
+  | 'reset-password-request'
+  | 'password-reset-success'
+  | 'ticket-answered'
+  | 'ticket-open-closed';
+
+export type EmailLocale = 'en' | 'bn';
+
+export interface EmailTemplate {
+  id: string;
+  /** null = the platform default the tenant has not overridden yet. */
+  tenantId: string | null;
+  code: string;
+  locale: string;
+  subject: string;
+  body: string;
+  status: string;
+}
 
 export type SettingsFieldType = 'text' | 'number' | 'secret' | 'textarea' | 'select' | 'toggle';
 

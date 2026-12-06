@@ -14,7 +14,7 @@ import type { ProfileUpdateFormValues } from '../schemas/profile.schema';
 export function useEmployeeProfile() {
   return useQuery({
     queryKey: employeeKeys.profile,
-    queryFn: async () => mapProfile(await employeeService.profile()),
+    queryFn: async ({ signal }) => mapProfile(await employeeService.profile(signal)),
   });
 }
 

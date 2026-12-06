@@ -1,17 +1,32 @@
-/**
- * Blog content is HTML written by the platform owner. Before it is rendered publicly, drop anything
- * that can run script: executable / embedding elements, `on*` handlers, and `javascript:` / `data:` URLs
- * (except `data:image/*` in `src`). Browser-only (DOMParser); on the server it returns plain text.
- */
-const BLOCKED =
-  'script,style,iframe,object,embed,link,meta,base,form,input,button,textarea,select,frame,frameset,noscript,template,svg,math';
-const URL_ATTRS = ['href', 'src', 'xlink:href', 'action', 'formaction', 'srcset', 'poster'];
+import DOMPurify from 'dompurify';
 
-function unsafeUrl(name: string, value: string): boolean {
-  const v = value.replace(/[\u0000- ]/g, '').toLowerCase();
-  if (v.startsWith('javascript:') || v.startsWith('vbscript:')) return true;
-  if (v.startsWith('data:')) return !(name === 'src' && v.startsWith('data:image/'));
-  return false;
+/**
+ * Blog content is HTML written by the platform owner. Before it is rendered publicly it goes through
+ * DOMPurify: scripts, embeds, forms, inline styles, `on*` handlers and `javascript:`/`data:` URLs
+ * (except `data:image/*` in `src`) are removed. DOMPurify needs a DOM, so on the server (SSR of
+ * the client page) the HTML is reduced to plain text; the browser re-renders the sanitized HTML.
+ */
+const FORBID_TAGS = [
+  'script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'form', 'input', 'button',
+  'textarea', 'select', 'frame', 'frameset', 'noscript', 'template', 'svg', 'math',
+];
+const FORBID_ATTR = ['style', 'srcset', 'action', 'formaction', 'xlink:href'];
+/** http(s), mailto, tel, relative URLs and anchors; `data:` only on media tags (DOMPurify's DATA_URI_TAGS). */
+const ALLOWED_URI_REGEXP = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
+
+let hooked = false;
+function purifier(): typeof DOMPurify {
+  if (!hooked) {
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A') {
+        node.setAttribute('rel', 'noopener noreferrer nofollow');
+        if (/^https?:/i.test(node.getAttribute('href') ?? '')) node.setAttribute('target', '_blank');
+        else if (node.getAttribute('target') === '_blank') node.removeAttribute('target');
+      }
+    });
+    hooked = true;
+  }
+  return DOMPurify;
 }
 
 function escapeHtml(text: string): string {
@@ -34,26 +49,14 @@ export function blogContentHtml(content: string): string {
 }
 
 export function sanitizeHtml(html: string): string {
-  if (typeof window === 'undefined' || typeof DOMParser === 'undefined') {
-    return html.replace(/<[^>]*>/g, '');
+  if (typeof window === 'undefined' || !DOMPurify.isSupported) {
+    return escapeHtml(html.replace(/<[^>]*>/g, ''));
   }
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-  doc.body.querySelectorAll(BLOCKED).forEach((el) => el.remove());
-  doc.body.querySelectorAll('*').forEach((el) => {
-    for (const attr of Array.from(el.attributes)) {
-      const name = attr.name.toLowerCase();
-      if (
-        name.startsWith('on') ||
-        name === 'style' ||
-        (URL_ATTRS.includes(name) && unsafeUrl(name, attr.value))
-      ) {
-        el.removeAttribute(attr.name);
-      }
-    }
-    if (el.tagName === 'A') {
-      el.setAttribute('rel', 'noopener noreferrer nofollow');
-      if (/^https?:/i.test(el.getAttribute('href') ?? '')) el.setAttribute('target', '_blank');
-    }
+  return purifier().sanitize(html, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS,
+    FORBID_ATTR,
+    ALLOWED_URI_REGEXP,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
   });
-  return doc.body.innerHTML;
 }

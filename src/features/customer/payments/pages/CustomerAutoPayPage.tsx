@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -15,13 +16,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CustomerPageShell, CustomerLoadingSkeleton, useCustomerSubscription } from '@/features/customer/shared';
 import { formatBdtWithSymbol, formatDate } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import {
   useCustomerAutoPay,
   useUpdateCustomerAutoPay,
-  type AutoPayInput,
   type AutoPayPreference,
 } from '../hooks/use-customer-autopay';
+import { autoPaySchema, type AutoPayFormValues } from '../schemas/autopay.schema';
 
 const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
@@ -162,41 +163,47 @@ function AutoPayPreferenceCard() {
   );
 }
 
+const toForm = (p: Pick<AutoPayPreference, 'enabled' | 'preferredGateway' | 'notifyDaysBefore'>): AutoPayFormValues => ({
+  enabled: p.enabled,
+  preferredGateway: p.preferredGateway,
+  notifyDaysBefore: String(p.notifyDaysBefore),
+});
+
 function AutoPayForm({ pref }: { pref: AutoPayPreference }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const save = useUpdateCustomerAutoPay();
-  // Unsaved edits; null = show the stored preference.
-  const [draft, setDraft] = useState<AutoPayInput | null>(null);
-  const value: AutoPayInput = draft ?? {
-    enabled: pref.enabled,
-    preferredGateway: pref.preferredGateway,
-    notifyDaysBefore: pref.notifyDaysBefore,
-  };
-  const edit = (patch: Partial<AutoPayInput>) => setDraft({ ...value, ...patch });
-
   const gatewayItems = Object.fromEntries(pref.gateways.map((g) => [g.slug, g.name]));
-  const staleGateway = Boolean(value.preferredGateway) && !gatewayItems[value.preferredGateway as string];
+  // Unsaved edits live in the form; `isDirty` is the old "draft" flag. `onChange` keeps the live feedback.
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isDirty },
+  } = useForm<AutoPayFormValues>({
+    resolver: zodResolver(autoPaySchema({ notifyDaysMax: pref.notifyDaysMax, gatewaySlugs: Object.keys(gatewayItems) })),
+    mode: 'onChange',
+    defaultValues: toForm(pref),
+  });
+  const enabled = watch('enabled');
+  const preferredGateway = watch('preferredGateway');
+  const staleGateway = Boolean(preferredGateway) && !gatewayItems[preferredGateway as string];
   const noGateways = pref.gateways.length === 0;
-  const daysValid =
-    Number.isInteger(value.notifyDaysBefore) && value.notifyDaysBefore >= 0 && value.notifyDaysBefore <= pref.notifyDaysMax;
-  const canSave = draft !== null && daysValid && (!value.enabled || (Boolean(value.preferredGateway) && !staleGateway));
 
-  const submit = () =>
-    save.mutate(value, {
-      onSuccess: () => {
-        setDraft(null);
-        toast.success(t('customer.autoPay.saved', 'Auto-pay preference saved'));
+  const submit = (v: AutoPayFormValues) =>
+    save.mutate(
+      { enabled: v.enabled, preferredGateway: v.preferredGateway, notifyDaysBefore: Number(v.notifyDaysBefore) },
+      {
+        onSuccess: (saved) => {
+          reset(toForm(saved));
+          toast.success(t('customer.autoPay.saved', 'Auto-pay preference saved'));
+        },
       },
-    });
+    );
 
   return (
-    <form
-      className="space-y-6 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSave) submit();
-      }}
-    >
+    <form className="space-y-6 text-sm" noValidate onSubmit={handleSubmit(submit)}>
       <div className="flex min-h-12 items-center justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="autopay-enabled" className="text-sm leading-normal font-semibold">
@@ -208,44 +215,62 @@ function AutoPayForm({ pref }: { pref: AutoPayPreference }) {
               : t('customer.autoPay.useGatewayHint', 'Use my preferred gateway for renewals.')}
           </p>
         </div>
-        <Switch
-          id="autopay-enabled"
-          checked={value.enabled}
-          disabled={noGateways && !value.enabled}
-          onCheckedChange={(checked) => edit({ enabled: checked })}
+        <Controller
+          control={control}
+          name="enabled"
+          render={({ field }) => (
+            <Switch
+              id="autopay-enabled"
+              checked={field.value}
+              disabled={noGateways && !enabled}
+              onCheckedChange={(checked) => field.onChange(checked)}
+            />
+          )}
         />
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="gateway" className="text-sm font-semibold">{t('customer.autoPay.gateway', 'Preferred gateway')}</Label>
-        <Select
-          value={value.preferredGateway}
-          items={gatewayItems}
-          disabled={noGateways}
-          onValueChange={(v) => edit({ preferredGateway: v ? String(v) : null })}
-        >
-          <SelectTrigger id="gateway" className="w-full data-[size=default]:h-11" aria-invalid={staleGateway || undefined}>
-            <SelectValue
-              placeholder={
-                noGateways
-                  ? t('customer.autoPay.noGateways', 'No gateways available')
-                  : t('customer.autoPay.chooseGateway', 'Choose a gateway')
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {pref.gateways.map((g) => (
-              <SelectItem key={g.slug} value={g.slug}>
-                {g.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {staleGateway && (
+        <Controller
+          control={control}
+          name="preferredGateway"
+          render={({ field }) => (
+            <Select
+              value={field.value}
+              items={gatewayItems}
+              disabled={noGateways}
+              onValueChange={(v) => field.onChange(v ? String(v) : null)}
+            >
+              <SelectTrigger
+                id="gateway"
+                className="w-full data-[size=default]:h-11"
+                aria-invalid={staleGateway || Boolean(errors.preferredGateway) || undefined}
+              >
+                <SelectValue
+                  placeholder={
+                    noGateways
+                      ? t('customer.autoPay.noGateways', 'No gateways available')
+                      : t('customer.autoPay.chooseGateway', 'Choose a gateway')
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {pref.gateways.map((g) => (
+                  <SelectItem key={g.slug} value={g.slug}>
+                    {g.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {staleGateway ? (
           <p className="text-sm text-destructive">
             {t('customer.autoPay.staleGateway', 'Your provider no longer offers this gateway. Choose another one.')}
           </p>
-        )}
+        ) : errors.preferredGateway?.message ? (
+          <p className="text-sm text-destructive">{te(errors.preferredGateway.message)}</p>
+        ) : null}
       </div>
 
       <div className="space-y-2">
@@ -259,11 +284,11 @@ function AutoPayForm({ pref }: { pref: AutoPayPreference }) {
           min={0}
           max={pref.notifyDaysMax}
           className="h-11 w-28 font-mono"
-          value={Number.isNaN(value.notifyDaysBefore) ? '' : value.notifyDaysBefore}
-          aria-invalid={!daysValid || undefined}
-          onChange={(e) => edit({ notifyDaysBefore: e.target.value === '' ? NaN : Number(e.target.value) })}
+          {...register('notifyDaysBefore')}
+          aria-invalid={Boolean(errors.notifyDaysBefore) || undefined}
         />
-        {!daysValid && (
+        {/* The range needs the provider's maximum, so this field keeps its interpolated message. */}
+        {errors.notifyDaysBefore && (
           <p className="text-sm text-destructive">
             {t('customer.autoPay.daysError', 'Enter 0 to {max} days.', { max: pref.notifyDaysMax })}
           </p>
@@ -277,18 +302,18 @@ function AutoPayForm({ pref }: { pref: AutoPayPreference }) {
             : t('customer.autoPay.notSaved', 'Not saved yet')}
         </span>
         <div className="flex gap-2">
-          {draft !== null && (
+          {isDirty && (
             <Button
               type="button"
               variant="ghost"
               className="h-11 flex-1 sm:h-9 sm:flex-none"
               disabled={save.isPending}
-              onClick={() => setDraft(null)}
+              onClick={() => reset(toForm(pref))}
             >
               {t('customer.autoPay.discard', 'Discard')}
             </Button>
           )}
-          <Button type="submit" className="h-11 flex-1 sm:h-9 sm:flex-none" disabled={!canSave || save.isPending}>
+          <Button type="submit" className="h-11 flex-1 sm:h-9 sm:flex-none" disabled={!isDirty || save.isPending}>
             {save.isPending ? t('customer.autoPay.saving', 'Saving…') : t('customer.autoPay.save', 'Save preference')}
           </Button>
         </div>

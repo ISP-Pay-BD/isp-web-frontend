@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Bell,
   Send,
@@ -37,17 +37,21 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { toast } from 'sonner';
+import { type CreateCampaignPayload } from '@/lib/api/services/push.service';
 import {
-  pushService,
-  type PushStatus,
-  type PushCampaign,
-  type CreateCampaignPayload,
-} from '@/lib/api/services/push.service';
+  usePushCampaigns,
+  usePushStatus,
+  useSendPushCampaign,
+  useSendTestPush,
+} from '../hooks/use-push-campaigns';
 
 export function PushCampaignPage() {
-  const [status, setStatus] = useState<PushStatus | null>(null);
-  const [campaigns, setCampaigns] = useState<PushCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
+  const statusQuery = usePushStatus();
+  const campaignsQuery = usePushCampaigns();
+  const status = statusQuery.data ?? null;
+  const campaigns = campaignsQuery.data ?? [];
+  const loading = statusQuery.isPending || campaignsQuery.isPending;
+  const loadFailed = statusQuery.isError || campaignsQuery.isError;
 
   // Campaign Form
   const [title, setTitle] = useState('');
@@ -55,29 +59,15 @@ export function PushCampaignPage() {
   const [audience, setAudience] = useState<'all' | 'customers' | 'resellers' | 'employees'>('all');
   const [actionUrl, setActionUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [sending, setSending] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const sendCampaign = useSendPushCampaign();
+  const sendTest = useSendTestPush();
+  const sending = sendCampaign.isPending;
+  const testing = sendTest.isPending;
   const [confirmBroadcast, setConfirmBroadcast] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [st, camps] = await Promise.all([
-        pushService.getStatus(),
-        pushService.getCampaigns(1, 20),
-      ]);
-      setStatus(st);
-      setCampaigns(camps || []);
-    } catch {
-      toast.error('Failed to load push notification metrics');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (loadFailed) toast.error('Failed to load push notification metrics');
+  }, [loadFailed]);
 
   const handleSendCampaign = () => {
     if (!title.trim()) {
@@ -91,52 +81,51 @@ export function PushCampaignPage() {
     setConfirmBroadcast(true);
   };
 
-  const executeSendCampaign = async () => {
+  const executeSendCampaign = () => {
     setConfirmBroadcast(false);
-    setSending(true);
-    try {
-      const payload: CreateCampaignPayload = {
-        title: title.trim(),
-        body: body.trim(),
-        audience_type: audience,
-        action_url: actionUrl.trim() || undefined,
-        image_url: imageUrl.trim() || undefined,
-      };
-      await pushService.sendCampaign(payload);
-      toast.success('Push campaign broadcasted successfully!');
-      setTitle('');
-      setBody('');
-      setActionUrl('');
-      setImageUrl('');
-      const camps = await pushService.getCampaigns(1, 20);
-      setCampaigns(camps || []);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to broadcast campaign';
-      toast.error(msg);
-    } finally {
-      setSending(false);
-    }
+    const payload: CreateCampaignPayload = {
+      title: title.trim(),
+      body: body.trim(),
+      audience_type: audience,
+      action_url: actionUrl.trim() || undefined,
+      image_url: imageUrl.trim() || undefined,
+    };
+    sendCampaign.mutate(payload, {
+      onSuccess: () => {
+        toast.success('Push campaign broadcasted successfully!');
+        setTitle('');
+        setBody('');
+        setActionUrl('');
+        setImageUrl('');
+      },
+      onError: (err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Failed to broadcast campaign';
+        toast.error(msg);
+      },
+    });
   };
 
-  const handleSendTest = async () => {
+  const handleSendTest = () => {
     if (!title.trim() && !body.trim()) {
       toast.error('Please enter a title and message body for test');
       return;
     }
 
-    setTesting(true);
-    try {
-      const res = await pushService.sendTestPush({
+    sendTest.mutate(
+      {
         title: title.trim() || 'Test Push Notification',
         body: body.trim() || 'This is a test notification from ISP Billing system.',
-      });
-      toast.success(res.message || 'Test push notification queued!');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to send test push';
-      toast.error(msg);
-    } finally {
-      setTesting(false);
-    }
+      },
+      {
+        onSuccess: (res) => {
+          toast.success(res.message || 'Test push notification queued!');
+        },
+        onError: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Failed to send test push';
+          toast.error(msg);
+        },
+      },
+    );
   };
 
   if (loading) return <PageSkeleton variant="table" rows={6} />;
@@ -327,6 +316,8 @@ export function PushCampaignPage() {
 
               {imageUrl && (
                 <div className="rounded-lg overflow-hidden border border-slate-700/60 aspect-video bg-slate-800">
+                  {/* User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={imageUrl} alt="preview" className="w-full h-full object-cover" />
                 </div>
               )}

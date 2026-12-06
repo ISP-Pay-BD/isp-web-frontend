@@ -253,6 +253,9 @@ export interface WaSettings {
   canMeta: boolean;
   canWaha: boolean;
   canUpdate: boolean;
+  /** Public Meta app id + login configuration id for Embedded Signup (blank = not offered). */
+  metaAppId: string;
+  metaConfigId: string;
 }
 
 export function mapSettings(raw: unknown): WaSettings {
@@ -292,6 +295,8 @@ export function mapSettings(raw: unknown): WaSettings {
     canMeta: bool(r.can_meta),
     canWaha: bool(r.can_waha),
     canUpdate: bool(r.can_update),
+    metaAppId: str(r.meta_app_id),
+    metaConfigId: str(r.meta_config_id),
   };
 }
 

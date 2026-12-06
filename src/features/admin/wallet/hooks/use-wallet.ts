@@ -57,8 +57,8 @@ export const walletKeys = {
 export function useWallet() {
   return useQuery({
     queryKey: walletKeys.summary,
-    queryFn: async (): Promise<TenantWalletData> => {
-      const r = await http.get<Raw>('/v1/wallet');
+    queryFn: async ({ signal }): Promise<TenantWalletData> => {
+      const r = await http.get<Raw>('/v1/wallet', undefined, signal);
       const e = (r.estimate ?? {}) as Raw;
       return {
         balanceBdt: num(r.balance),

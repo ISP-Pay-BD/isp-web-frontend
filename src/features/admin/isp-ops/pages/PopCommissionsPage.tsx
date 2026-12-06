@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Building2, Calendar, Download, Percent, Pencil, Trash2, Receipt } from 'lucide-react';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -21,7 +22,8 @@ import { handleApiError } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { downloadCsv } from '@/features/admin/accounting/shared/table-utils';
 import { useDeleteCommissionRule, usePopCommissionStatement, useSaveCommissionRule } from '../hooks/use-catalog';
-import type { CommissionRule, CommissionType, PopCommissionRow } from '../catalog.types';
+import type { CommissionRule, PopCommissionRow } from '../catalog.types';
+import { commissionRuleSchema, type CommissionRuleValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol } from '@/lib/format';
 const currentPeriod = () => {
@@ -38,16 +40,13 @@ const ruleLabel = (t: Translate, rule: CommissionRule | null) =>
       ? t('admin.ops.popCommissions.rulePercent', '{value}% of collections', { value: rule.value })
       : t('admin.ops.popCommissions.ruleFixed', '{amount} / paying customer', { amount: formatBdtWithSymbol(rule.value) });
 
-interface RuleForm {
-  commission_type: CommissionType;
-  commission_value: string;
-  notes: string;
-}
+type RuleForm = CommissionRuleValues;
 
 function RuleDialog({ row, onClose }: { row: PopCommissionRow | null; onClose: () => void }) {
   const { t, te } = useLocale();
   const save = useSaveCommissionRule();
-  const { register, handleSubmit, setValue, watch, reset, setError, formState: { errors } } = useForm<RuleForm>({
+  const { register, control, handleSubmit, watch, reset, setError, formState: { errors } } = useForm<RuleForm>({
+    resolver: zodResolver(commissionRuleSchema),
     defaultValues: { commission_type: 'percent', commission_value: '', notes: '' },
   });
   useEffect(() => {
@@ -84,19 +83,25 @@ function RuleDialog({ row, onClose }: { row: PopCommissionRow | null; onClose: (
             {t('admin.ops.popCommissions.ruleDialogDesc', "Applied to the POP's customers' successful payments in each statement period.")}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="rule-type" className="text-xs font-semibold">{t('admin.ops.popCommissions.fieldRuleType', 'Rule Type *')}</Label>
-              <Select value={type} onValueChange={(v) => setValue('commission_type', v === 'fixed' ? 'fixed' : 'percent')}>
-                <SelectTrigger id="rule-type" className="h-9 text-xs">
-                  <SelectValue>{(v: string | null) => (v === 'fixed' ? t('admin.ops.popCommissions.typeFixed', 'Fixed per paying customer') : t('admin.ops.popCommissions.typePercent', 'Percent of collections'))}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="percent" className="text-xs">{t('admin.ops.popCommissions.typePercent', 'Percent of collections')}</SelectItem>
-                  <SelectItem value="fixed" className="text-xs">{t('admin.ops.popCommissions.typeFixed', 'Fixed per paying customer')}</SelectItem>
-                </SelectContent>
-              </Select>
+              <Controller
+                control={control}
+                name="commission_type"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={(v) => field.onChange(v === 'fixed' ? 'fixed' : 'percent')}>
+                    <SelectTrigger id="rule-type" className="h-9 text-xs">
+                      <SelectValue>{(v: string | null) => (v === 'fixed' ? t('admin.ops.popCommissions.typeFixed', 'Fixed per paying customer') : t('admin.ops.popCommissions.typePercent', 'Percent of collections'))}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="percent" className="text-xs">{t('admin.ops.popCommissions.typePercent', 'Percent of collections')}</SelectItem>
+                      <SelectItem value="fixed" className="text-xs">{t('admin.ops.popCommissions.typeFixed', 'Fixed per paying customer')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rule-value" className="text-xs font-semibold">{type === 'fixed' ? t('admin.ops.popCommissions.fieldAmount', 'Amount (BDT) *') : t('admin.ops.popCommissions.fieldRate', 'Rate (%) *')}</Label>
@@ -107,14 +112,15 @@ function RuleDialog({ row, onClose }: { row: PopCommissionRow | null; onClose: (
                 max={type === 'percent' ? 100 : undefined}
                 step="0.01"
                 className="h-9 text-xs font-mono"
-                {...register('commission_value', { required: 'Value is required' })}
+                aria-invalid={Boolean(errors.commission_value) || undefined}
+                {...register('commission_value')}
               />
               {errors.commission_value && <p className="text-xs text-destructive">{te(errors.commission_value.message ?? '')}</p>}
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rule-notes" className="text-xs font-semibold">{t('admin.ops.popCommissions.fieldNotes', 'Notes')}</Label>
-            <Input id="rule-notes" className="h-9 text-xs" {...register('notes')} />
+            <Input id="rule-notes" className="h-9 text-xs" aria-invalid={Boolean(errors.notes) || undefined} {...register('notes')} />
             {errors.notes && <p className="text-xs text-destructive">{te(errors.notes.message ?? '')}</p>}
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t">

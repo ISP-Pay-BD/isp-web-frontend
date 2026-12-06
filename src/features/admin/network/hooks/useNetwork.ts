@@ -24,8 +24,8 @@ export function useNetworkTopology(oltId: string, ponPort: string, zone = 'all',
   };
   return useQuery({
     queryKey: oltKeys.topology({ oltId, ...params }),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/olts/${encodeURIComponent(oltId || 'all')}/topology`, params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/olts/${encodeURIComponent(oltId || 'all')}/topology`, params, { signal });
       return {
         items: res.items.map(mapTopologyOnu),
         total: res.meta.total,
@@ -42,8 +42,8 @@ export function useNetworkNodes(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: networkKeys.nodes,
     enabled: options.enabled,
-    queryFn: async () => {
-      const data = await http.get<{ items?: unknown; total?: unknown; truncated?: unknown }>('/v1/network/nodes');
+    queryFn: async ({ signal }) => {
+      const data = await http.get<{ items?: unknown; total?: unknown; truncated?: unknown }>('/v1/network/nodes', undefined, signal);
       const items = asList(data?.items);
       return {
         nodes: buildMapNodes(items),

@@ -22,8 +22,8 @@ export function useBandwidthBills({ page, pageSize, search, providerId, status, 
   const params = compact({ page, per_page: pageSize, search, provider_id: providerId, status, from, to, all: from || to ? undefined : 1 });
   return useQuery({
     queryKey: bandwidthKeys.billList(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/bandwidth/purchase-bills', params, { listKey: 'items' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/bandwidth/purchase-bills', params, { listKey: 'items', signal });
       return { items: res.items.map(mapPurchaseBill), meta: res.meta, totals: mapPurchaseBillTotals(res.raw.totals) };
     },
     placeholderData: keepPreviousData,

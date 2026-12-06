@@ -23,7 +23,7 @@ export function FileManagerPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'file-manager', currentPath],
-    queryFn: () => platformService.getFileManager(currentPath),
+    queryFn: ({ signal }) => platformService.getFileManager(currentPath, signal),
   });
 
   if (isLoading) return <PageSkeleton variant="cards" rows={4} />;

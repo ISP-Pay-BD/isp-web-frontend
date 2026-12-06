@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -11,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { FormPageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { formatBdtWithSymbol } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { useBandwidthItems } from '../hooks/useBandwidthCatalog';
 import {
   useBandwidthClientOptions,
@@ -21,7 +23,8 @@ import {
   type InvoiceInput,
 } from '../hooks/useBandwidthSell';
 import type { BandwidthInvoice } from '../types';
-import { fieldErrorsOf, isoDay } from '../utils';
+import { applyServerErrors, isoDay } from '../utils';
+import { invoiceHeaderSchema, type InvoiceHeaderValues } from '../schemas';
 import { LineItemsEditor, lineTotal, newLine, type LineDraft } from './LineItemsEditor';
 import { FieldError, OptionSelect } from './OptionSelect';
 
@@ -53,19 +56,33 @@ function EditInvoice({ rid, onDone }: { rid: string; onDone: () => void }) {
   return <InvoiceForm key={rid} invoice={data} onDone={onDone} />;
 }
 
-type HeaderState = Omit<InvoiceInput, 'lines'>;
+const API_FIELDS: Record<string, keyof InvoiceHeaderValues> = {
+  client_id: 'clientId',
+  requisition_date: 'requisitionDate',
+  deadline: 'deadline',
+  remarks: 'remarks',
+};
 
 function InvoiceForm({ invoice, onDone }: { invoice: BandwidthInvoice | null; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const clients = useBandwidthClientOptions();
   const catalog = useBandwidthItems();
   const create = useCreateBandwidthInvoice();
   const update = useUpdateBandwidthInvoice();
-  const [header, setHeader] = useState<HeaderState>({
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<InvoiceHeaderValues>({
+    resolver: zodResolver(invoiceHeaderSchema),
+    defaultValues: {
     clientId: invoice?.clientId ? String(invoice.clientId) : '',
     requisitionDate: invoice?.requisitionDate || isoDay(),
     deadline: invoice?.deadline ?? '',
     remarks: invoice?.remarks ?? '',
+    },
   });
   const [lines, setLines] = useState<LineDraft[]>(() =>
     invoice?.lines.length
@@ -83,8 +100,12 @@ function InvoiceForm({ invoice, onDone }: { invoice: BandwidthInvoice | null; on
         )
       : [newLine()],
   );
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<HeaderState>) => setHeader((h) => ({ ...h, ...patch }));
+  /** Server errors of the line items (`items.{i}.{field}`) — the header fields live in the form. */
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const errorOf = (key: keyof InvoiceHeaderValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? te(message) : undefined;
+  };
   const pending = create.isPending || update.isPending;
   const total = lines.reduce((s, l) => s + lineTotal(l, false), 0);
 
@@ -93,20 +114,15 @@ function InvoiceForm({ invoice, onDone }: { invoice: BandwidthInvoice | null; on
     clientOptions.unshift({ value: String(invoice.clientId), label: invoice.clientName || `#${invoice.clientId}` });
   }
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!header.clientId) {
-      setErrors({ client_id: t('admin.bandwidth.invoiceForm.selectClientError', 'Select a client') });
-      return;
-    }
-    setErrors({});
+  const submit = (header: InvoiceHeaderValues) => {
+    setLineErrors({});
     const input: InvoiceInput = { ...header, lines };
     const callbacks = {
       onSuccess: () => {
         toast.success(invoice ? t('admin.bandwidth.invoiceForm.updated', 'Invoice updated') : t('admin.bandwidth.invoiceForm.saved', 'Invoice saved'));
         onDone();
       },
-      onError: (err: unknown) => setErrors(fieldErrorsOf(err)),
+      onError: (err: unknown) => setLineErrors(applyServerErrors(err, API_FIELDS, setError)),
     };
     if (invoice) update.mutate({ ...input, rid: invoice.requisitionId }, callbacks);
     else create.mutate(input, callbacks);
@@ -125,37 +141,43 @@ function InvoiceForm({ invoice, onDone }: { invoice: BandwidthInvoice | null; on
         </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="space-y-4 pt-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4 pt-2">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="col-span-2 space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.invoiceForm.client', 'Client *')}</Label>
-            <OptionSelect
-              value={header.clientId}
-              onChange={(v) => set({ clientId: v })}
-              options={clientOptions}
-              placeholder={clients.isLoading ? t('admin.bandwidth.invoiceForm.loadingClients', 'Loading clients…') : t('admin.bandwidth.invoiceForm.selectClient', 'Select client')}
-              invalid={Boolean(errors.client_id)}
+            <Controller
+              control={control}
+              name="clientId"
+              render={({ field: f }) => (
+                <OptionSelect
+                  value={f.value}
+                  onChange={f.onChange}
+                  options={clientOptions}
+                  placeholder={clients.isLoading ? t('admin.bandwidth.invoiceForm.loadingClients', 'Loading clients…') : t('admin.bandwidth.invoiceForm.selectClient', 'Select client')}
+                  invalid={Boolean(errors.clientId)}
+                />
+              )}
             />
-            <FieldError message={errors.client_id} />
+            <FieldError message={errorOf('clientId')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-date" className="text-xs font-semibold">{t('admin.bandwidth.invoiceForm.invoiceDate', 'Invoice date')}</Label>
-            <Input id="inv-date" type="date" value={header.requisitionDate} onChange={(e) => set({ requisitionDate: e.target.value })} className="text-xs h-9" />
-            <FieldError message={errors.requisition_date} />
+            <Input id="inv-date" type="date" {...register('requisitionDate')} className="text-xs h-9" />
+            <FieldError message={errorOf('requisitionDate')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-deadline" className="text-xs font-semibold">{t('admin.bandwidth.shared.dueDate', 'Due date')}</Label>
-            <Input id="inv-deadline" type="date" value={header.deadline} onChange={(e) => set({ deadline: e.target.value })} className="text-xs h-9" />
-            <FieldError message={errors.deadline} />
+            <Input id="inv-deadline" type="date" {...register('deadline')} className="text-xs h-9" />
+            <FieldError message={errorOf('deadline')} />
           </div>
         </div>
 
-        <LineItemsEditor lines={lines} onChange={setLines} catalog={catalog.data ?? []} catalogLoading={catalog.isLoading} errors={errors} />
+        <LineItemsEditor lines={lines} onChange={setLines} catalog={catalog.data ?? []} catalogLoading={catalog.isLoading} errors={lineErrors} />
 
         <div className="space-y-1.5">
           <Label htmlFor="inv-remarks" className="text-xs font-semibold">{t('admin.bandwidth.shared.remarks', 'Remarks')}</Label>
-          <Textarea id="inv-remarks" rows={2} value={header.remarks} onChange={(e) => set({ remarks: e.target.value })} className="text-xs" maxLength={1000} />
-          <FieldError message={errors.remarks} />
+          <Textarea id="inv-remarks" rows={2} {...register('remarks')} className="text-xs" maxLength={1000} />
+          <FieldError message={errorOf('remarks')} />
         </div>
 
         <div className="flex justify-end p-3 rounded-xl bg-muted/20 border border-border/50 text-xs">

@@ -9,7 +9,7 @@ import { bandwidthKeys, compact } from './keys';
 export function useBandwidthCategories() {
   return useQuery({
     queryKey: bandwidthKeys.categories,
-    queryFn: async () => (await http.get<unknown[]>('/v1/bandwidth/categories')).map(mapCategory),
+    queryFn: async ({ signal }) => (await http.get<unknown[]>('/v1/bandwidth/categories', undefined, signal)).map(mapCategory),
   });
 }
 
@@ -17,7 +17,7 @@ export function useBandwidthCategories() {
 export function useBandwidthItems() {
   return useQuery({
     queryKey: bandwidthKeys.items,
-    queryFn: async () => (await http.get<unknown[]>('/v1/bandwidth/items')).map(mapCatalogItem),
+    queryFn: async ({ signal }) => (await http.get<unknown[]>('/v1/bandwidth/items', undefined, signal)).map(mapCatalogItem),
   });
 }
 
@@ -135,8 +135,8 @@ export function useBandwidthProviders({ page, pageSize, search }: ProviderListPa
   const params = compact({ page, per_page: pageSize, search });
   return useQuery({
     queryKey: bandwidthKeys.providerList(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/bandwidth/providers', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/bandwidth/providers', params, { signal });
       return { items: res.items.map(mapProvider), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -147,7 +147,7 @@ export function useBandwidthProviders({ page, pageSize, search }: ProviderListPa
 export function useBandwidthProviderOptions() {
   return useQuery({
     queryKey: bandwidthKeys.providerOptions,
-    queryFn: async () => (await http.getPage<unknown>('/v1/bandwidth/providers', { per_page: 100 })).items.map(mapProvider),
+    queryFn: async ({ signal }) => (await http.getPage<unknown>('/v1/bandwidth/providers', { per_page: 100 }, { signal })).items.map(mapProvider),
     staleTime: 5 * 60_000,
   });
 }

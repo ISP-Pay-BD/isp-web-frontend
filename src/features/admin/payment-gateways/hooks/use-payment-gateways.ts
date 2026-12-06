@@ -75,8 +75,8 @@ export const gatewayKeys = {
 export function usePaymentGateways() {
   return useQuery({
     queryKey: gatewayKeys.list,
-    queryFn: async () => {
-      const raw = await http.get<{ items?: Raw[]; editable?: boolean }>(`/v1/reseller/payment-gateways/${getResellerId()}`);
+    queryFn: async ({ signal }) => {
+      const raw = await http.get<{ items?: Raw[]; editable?: boolean }>(`/v1/reseller/payment-gateways/${getResellerId()}`, undefined, signal);
       const editable = Boolean(raw?.editable);
       return { items: (raw?.items ?? []).map((g) => mapGateway(g, editable)), editable };
     },
@@ -87,7 +87,7 @@ export function usePaymentGateways() {
 export function usePaymentGateway(id: string) {
   return useQuery({
     queryKey: gatewayKeys.detail(id),
-    queryFn: async () => mapGateway(await http.get<Raw>(`/v1/reseller/billing/gateways/${id}`)),
+    queryFn: async ({ signal }) => mapGateway(await http.get<Raw>(`/v1/reseller/billing/gateways/${id}`, undefined, signal)),
     enabled: Boolean(id),
   });
 }

@@ -43,11 +43,11 @@ const customers = () => `/v1/reseller/customers/${getResellerId()}`;
 const groups = () => `/v1/reseller/customer-groups/${getResellerId()}`;
 
 export const kycApi = {
-  list: async (customerId: string, page: number, perPage: number, status?: string) => {
+  list: async (customerId: string, page: number, perPage: number, status?: string, signal?: AbortSignal) => {
     const res = await http.getPage<Raw>(
       `${customers()}/${customerId}/kyc`,
       { page, per_page: perPage, status: status && status !== 'all' ? status : undefined },
-      { listKey: 'items' },
+      { listKey: 'items', signal },
     );
     const customer = (res.raw.customer ?? {}) as Raw;
     const counts = (res.raw.counts ?? {}) as Raw;
@@ -76,17 +76,17 @@ export const kycApi = {
 };
 
 export const groupsApi = {
-  list: async (params: { page: number; perPage: number; search?: string; billingMode?: string }) => {
+  list: async (params: { page: number; perPage: number; search?: string; billingMode?: string }, signal?: AbortSignal) => {
     const res = await http.getPage<Raw>(groups(), {
       page: params.page,
       per_page: params.perPage,
       search: params.search || undefined,
       billing_mode: params.billingMode && params.billingMode !== 'all' ? params.billingMode : undefined,
-    });
+    }, { signal });
     return { items: res.items.map(mapGroup), meta: res.meta };
   },
-  summary: async () => {
-    const r = await http.get<Raw>(`${groups()}/summary`);
+  summary: async (signal?: AbortSignal) => {
+    const r = await http.get<Raw>(`${groups()}/summary`, undefined, signal);
     return {
       totalGroups: num(r.total_groups),
       totalMembers: num(r.total_members),
@@ -97,8 +97,8 @@ export const groupsApi = {
   create: (body: Record<string, unknown>) => http.post<Raw>(groups(), body),
   update: (id: string, body: Record<string, unknown>) => http.put<Raw>(`${groups()}/${id}`, body),
   remove: (id: string) => http.delete(`${groups()}/${id}`),
-  members: async (groupId: string, page: number, perPage: number, search?: string) => {
-    const res = await http.getPage<Raw>(`${groups()}/${groupId}/members`, { page, per_page: perPage, search: search || undefined });
+  members: async (groupId: string, page: number, perPage: number, search?: string, signal?: AbortSignal) => {
+    const res = await http.getPage<Raw>(`${groups()}/${groupId}/members`, { page, per_page: perPage, search: search || undefined }, { signal });
     return { items: res.items.map(mapMember), meta: res.meta };
   },
   addMembers: (groupId: string, ids: string[]) => http.post<Raw>(`${groups()}/${groupId}/members`, { ids }),

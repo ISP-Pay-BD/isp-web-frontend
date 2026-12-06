@@ -25,7 +25,7 @@ export const rewardKeys = {
 export function useRewardsConfig() {
   return useQuery({
     queryKey: rewardKeys.config,
-    queryFn: async () => mapRewardConfig(await adminService.getRewardsConfig()),
+    queryFn: async ({ signal }) => mapRewardConfig(await adminService.getRewardsConfig(undefined, signal)),
   });
 }
 
@@ -33,7 +33,7 @@ export function useRewardsConfig() {
 export function useRewardsReport() {
   return useQuery({
     queryKey: rewardKeys.report,
-    queryFn: async () => mapRewardsReport(await adminService.getRewardsReport()),
+    queryFn: async ({ signal }) => mapRewardsReport(await adminService.getRewardsReport(undefined, signal)),
   });
 }
 
@@ -49,8 +49,8 @@ export function useReferrals({ page, pageSize, search, status }: ReferralListPar
   const params = { page, per_page: pageSize, search: search || undefined, status: status || undefined };
   return useQuery({
     queryKey: rewardKeys.referrals(params),
-    queryFn: async () => {
-      const res = await adminService.getReferrals(params);
+    queryFn: async ({ signal }) => {
+      const res = await adminService.getReferrals(params, undefined, signal);
       return { items: res.items.map(mapReferral), meta: res.meta };
     },
     placeholderData: keepPreviousData,

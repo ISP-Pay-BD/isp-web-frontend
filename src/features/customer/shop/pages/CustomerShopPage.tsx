@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ShoppingBag,
   Package,
@@ -29,13 +29,22 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { toast } from 'sonner';
-import { shopService, type ShopProduct, type ShopOrder } from '@/lib/api/services/shop.service';
+import { type ShopProduct } from '@/lib/api/services/shop.service';
+import {
+  useCancelShopOrder,
+  useCustomerShopOrders,
+  useCustomerShopProducts,
+  usePlaceShopOrder,
+} from '../hooks/use-customer-shop';
 
 export function CustomerShopPage() {
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
-  const [products, setProducts] = useState<ShopProduct[]>([]);
-  const [orders, setOrders] = useState<ShopOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const productsQuery = useCustomerShopProducts();
+  const ordersQuery = useCustomerShopOrders();
+  const products = productsQuery.data ?? [];
+  const orders = ordersQuery.data ?? [];
+  const loading = productsQuery.isPending || ordersQuery.isPending;
+  const loadFailed = productsQuery.isError || ordersQuery.isError;
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
@@ -44,27 +53,13 @@ export function CustomerShopPage() {
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
-  const [submittingOrder, setSubmittingOrder] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [prods, ords] = await Promise.all([
-        shopService.getCustomerProducts(),
-        shopService.getCustomerOrders(),
-      ]);
-      setProducts(prods || []);
-      setOrders(ords || []);
-    } catch {
-      toast.error('Failed to load shop items');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const placeOrder = usePlaceShopOrder();
+  const cancelOrder = useCancelShopOrder();
+  const submittingOrder = placeOrder.isPending;
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (loadFailed) toast.error('Failed to load shop items');
+  }, [loadFailed]);
 
   const categories = ['all', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
 
@@ -77,49 +72,49 @@ export function CustomerShopPage() {
     return matchesCategory && matchesSearch;
   });
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = () => {
     if (!selectedProduct) return;
     if (!deliveryAddress.trim()) {
       toast.error('Please enter your delivery address');
       return;
     }
 
-    setSubmittingOrder(true);
-    try {
-      await shopService.placeCustomerOrder({
+    // The mutation stays pending until the orders list has refetched, then we switch to the orders tab.
+    placeOrder.mutate(
+      {
         product_id: selectedProduct.id,
         quantity: orderQuantity,
         delivery_address: deliveryAddress.trim(),
         notes: orderNotes.trim() || undefined,
-      });
-      toast.success('Your order has been placed successfully!');
-      setSelectedProduct(null);
-      setOrderQuantity(1);
-      setDeliveryAddress('');
-      setOrderNotes('');
-      // Reload orders and switch to orders tab
-      const ords = await shopService.getCustomerOrders();
-      setOrders(ords || []);
-      setActiveTab('orders');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to place order';
-      toast.error(msg);
-    } finally {
-      setSubmittingOrder(false);
-    }
+      },
+      {
+        onSuccess: () => {
+          toast.success('Your order has been placed successfully!');
+          setSelectedProduct(null);
+          setOrderQuantity(1);
+          setDeliveryAddress('');
+          setOrderNotes('');
+          setActiveTab('orders');
+        },
+        onError: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Failed to place order';
+          toast.error(msg);
+        },
+      },
+    );
   };
 
-  const handleCancelOrder = async (orderId: number) => {
+  const handleCancelOrder = (orderId: number) => {
     if (!confirm('Are you sure you want to cancel this order?')) return;
-    try {
-      await shopService.cancelCustomerOrder(orderId);
-      toast.success('Order cancelled');
-      const ords = await shopService.getCustomerOrders();
-      setOrders(ords || []);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to cancel order';
-      toast.error(msg);
-    }
+    cancelOrder.mutate(orderId, {
+      onSuccess: () => {
+        toast.success('Order cancelled');
+      },
+      onError: (err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Failed to cancel order';
+        toast.error(msg);
+      },
+    });
   };
 
   const getStatusBadge = (status: string) => {
@@ -228,6 +223,8 @@ export function CustomerShopPage() {
                   <Card key={p.id} className="flex flex-col overflow-hidden transition-shadow duration-200 hover:shadow-lg border-border/80">
                     <div className="aspect-video w-full bg-muted/30 relative flex items-center justify-center border-b">
                       {p.image ? (
+                        // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img src={p.image} alt={p.title} className="w-full h-full object-cover" />
                       ) : (
                         <Package className="h-12 w-12 text-muted-foreground/40" />

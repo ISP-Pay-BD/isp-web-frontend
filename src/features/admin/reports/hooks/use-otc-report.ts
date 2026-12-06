@@ -83,11 +83,11 @@ function filterParams(f: OtcFilters): Record<string, unknown> {
 export function useOtcReport(filters: OtcFilters, page: number, pageSize: number) {
   return useQuery({
     queryKey: ['admin', 'reports', 'otc', { ...filters, page, pageSize }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Row>(
         '/v1/accounting/otc-report',
         { ...filterParams(filters), page, per_page: pageSize },
-        { listKey: 'items' },
+        { listKey: 'items', signal },
       );
       return { items: res.items.map(mapRow), meta: res.meta, summary: mapSummary(res.raw.summary) };
     },

@@ -269,6 +269,7 @@ export function MovieServersPage() {
                 <CardHeader className="p-5 border-b border-border/50 flex flex-row items-start justify-between space-y-0 gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {srv.imageUrl ? (
+                      // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={srv.imageUrl} alt="" className="h-10 w-10 rounded-xl object-cover border border-border/60" />
                     ) : (

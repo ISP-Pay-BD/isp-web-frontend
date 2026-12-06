@@ -9,7 +9,7 @@ const KEY = ['platform', 'cron', 'status'] as const;
 export function useCronStatus() {
   return useQuery({
     queryKey: KEY,
-    queryFn: cronApi.status,
+    queryFn: ({ signal }) => cronApi.status(signal),
     // A manual run continues in the background; poll faster while anything is running.
     refetchInterval: (q) => (q.state.data?.jobs.some((j) => j.running) ? 5_000 : 30_000),
   });

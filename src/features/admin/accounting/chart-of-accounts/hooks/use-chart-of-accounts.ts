@@ -43,8 +43,8 @@ function mapAccount(r: Row): ChartOfAccountItem {
 export function useChartOfAccounts() {
   const query = useQuery({
     queryKey: accountingKeys.chartOfAccounts,
-    queryFn: async () => {
-      const res = await http.getPage<Row>('/v1/accounting/chart-of-accounts');
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<Row>('/v1/accounting/chart-of-accounts', undefined, { signal });
       return res.items.map(mapAccount);
     },
   });

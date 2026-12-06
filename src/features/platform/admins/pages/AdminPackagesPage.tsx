@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { Package, Check, X, Plus, Pencil, Trash2 } from 'lucide-react';
@@ -24,44 +25,50 @@ import { formatBdt, formatCount } from '@/lib/format';
 import type { AdminPackageInput, AdminPackageTier } from '@/features/platform/types';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { intervalLabel, intervalUnit, planTypeLabel } from '../lib/labels';
+import {
+  adminPackageSchema,
+  pricingSettingsSchema,
+  type AdminPackageFormValues,
+  type PricingSettingsValues,
+} from '../schemas/package.schema';
 
 const selectClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
 
-const EMPTY: AdminPackageInput = {
+const EMPTY: AdminPackageFormValues = {
   name: '',
-  price: 0,
+  price: '0',
   pricing_type: 'monthly',
   plan_type: 'fixed',
-  max_customers: 0,
-  preview_days: 0,
-  base_fee: 0,
-  per_user_rate: 0,
-  min_topup: 0,
-  trial_days: 0,
+  max_customers: '0',
+  preview_days: '0',
+  base_fee: '0',
+  per_user_rate: '0',
+  min_topup: '0',
+  trial_days: '0',
   is_public: true,
   is_active: true,
-  sort_order: 0,
+  sort_order: '0',
   features_text: '',
-  assigned_user_id: null,
+  assigned_user_id: '',
 };
 
-function toInput(p: AdminPackageTier): AdminPackageInput {
+function toInput(p: AdminPackageTier): AdminPackageFormValues {
   return {
     name: p.name,
-    price: p.priceBdt,
+    price: String(p.priceBdt),
     pricing_type: p.pricingType,
     plan_type: p.planType,
-    max_customers: p.maxCustomers,
-    preview_days: p.previewDays,
-    base_fee: p.baseFee,
-    per_user_rate: p.perUserRate,
-    min_topup: p.minTopup,
-    trial_days: p.trialDays,
+    max_customers: String(p.maxCustomers),
+    preview_days: String(p.previewDays),
+    base_fee: String(p.baseFee),
+    per_user_rate: String(p.perUserRate),
+    min_topup: String(p.minTopup),
+    trial_days: String(p.trialDays),
     is_public: p.isPublic,
     is_active: p.isActive,
-    sort_order: p.sortOrder,
+    sort_order: String(p.sortOrder),
     features_text: p.featuresText,
-    assigned_user_id: p.assignedUserId,
+    assigned_user_id: p.assignedUserId == null ? '' : String(p.assignedUserId),
   };
 }
 
@@ -76,7 +83,7 @@ function PackageDialog({
 }) {
   const { t, te } = useLocale();
   const qc = useQueryClient();
-  const form = useForm<AdminPackageInput>({ defaultValues: EMPTY });
+  const form = useForm<AdminPackageFormValues>({ resolver: zodResolver(adminPackageSchema), defaultValues: EMPTY });
   const planType = form.watch('plan_type');
 
   useEffect(() => {
@@ -85,12 +92,12 @@ function PackageDialog({
 
   const tenantsQuery = useQuery({
     queryKey: ['platform', 'admins', 'list', { role: 'admin', perPage: 100 }],
-    queryFn: () => platformService.getAdmins({ role: 'admin', perPage: 100 }),
+    queryFn: ({ signal }) => platformService.getAdmins({ role: 'admin', perPage: 100 }, signal),
     enabled: open && planType === 'custom',
   });
 
   const save = useMutation({
-    mutationFn: (v: AdminPackageInput) => {
+    mutationFn: (v: AdminPackageFormValues) => {
       const payload: AdminPackageInput = {
         ...v,
         price: Number(v.price),
@@ -115,6 +122,11 @@ function PackageDialog({
   });
 
   const err = form.formState.errors;
+  const errorOf = (key: keyof AdminPackageFormValues) => {
+    const message = err[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const invalid = (key: keyof AdminPackageFormValues) => Boolean(err[key]) || undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -122,11 +134,11 @@ function PackageDialog({
         <DialogHeader>
           <DialogTitle>{editing ? t('platform.admins.packages.editTitle', 'Edit {name}', { name: editing.name }) : t('platform.admins.packages.newTitle', 'New admin package')}</DialogTitle>
         </DialogHeader>
-        <form id="package-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
+        <form id="package-form" noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="pkg-name">{t('platform.admins.packages.fieldName', 'Name')}</Label>
-            <Input id="pkg-name" {...form.register('name', { required: 'Name is required' })} />
-            {err.name ? <p className="text-xs text-destructive">{te(err.name.message ?? '')}</p> : null}
+            <Input id="pkg-name" {...form.register('name')} aria-invalid={invalid('name')} />
+            {errorOf('name')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pkg-plan-type">{t('platform.admins.packages.fieldPlanType', 'Plan type')}</Label>
@@ -148,40 +160,46 @@ function PackageDialog({
             <>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-base">{t('platform.admins.packages.fieldBaseFee', 'Base fee (৳ / cycle)')}</Label>
-                <Input id="pkg-base" type="number" step="0.01" min={0} {...form.register('base_fee')} />
+                <Input id="pkg-base" type="number" step="0.01" min={0} {...form.register('base_fee')} aria-invalid={invalid('base_fee')} />
+                {errorOf('base_fee')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-rate">{t('platform.admins.packages.fieldRate', 'Per-subscriber rate (৳)')}</Label>
-                <Input id="pkg-rate" type="number" step="0.01" min={0} {...form.register('per_user_rate')} />
+                <Input id="pkg-rate" type="number" step="0.01" min={0} {...form.register('per_user_rate')} aria-invalid={invalid('per_user_rate')} />
+                {errorOf('per_user_rate')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-topup">{t('platform.admins.packages.fieldTopup', 'Minimum wallet top-up (৳)')}</Label>
-                <Input id="pkg-topup" type="number" step="0.01" min={0} {...form.register('min_topup')} />
+                <Input id="pkg-topup" type="number" step="0.01" min={0} {...form.register('min_topup')} aria-invalid={invalid('min_topup')} />
+                {errorOf('min_topup')}
               </div>
             </>
           ) : (
             <div className="space-y-1.5">
               <Label htmlFor="pkg-price">{t('platform.admins.packages.fieldPrice', 'Price (৳)')}</Label>
-              <Input id="pkg-price" type="number" step="0.01" min={0} {...form.register('price')} />
-              {err.price ? <p className="text-xs text-destructive">{te(err.price.message ?? '')}</p> : null}
+              <Input id="pkg-price" type="number" step="0.01" min={0} {...form.register('price')} aria-invalid={invalid('price')} />
+              {errorOf('price')}
             </div>
           )}
           <div className="space-y-1.5">
             <Label htmlFor="pkg-days">{t('platform.admins.packages.fieldPreview', 'Free preview days (used when trial is 0)')}</Label>
-            <Input id="pkg-days" type="number" min={0} {...form.register('preview_days')} />
-            {err.preview_days ? <p className="text-xs text-destructive">{te(err.preview_days.message ?? '')}</p> : null}
+            <Input id="pkg-days" type="number" min={0} {...form.register('preview_days')} aria-invalid={invalid('preview_days')} />
+            {errorOf('preview_days')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pkg-cap">{t('platform.admins.packages.fieldCap', 'Subscriber cap (0 = no cap)')}</Label>
-            <Input id="pkg-cap" type="number" min={0} {...form.register('max_customers')} />
+            <Input id="pkg-cap" type="number" min={0} {...form.register('max_customers')} aria-invalid={invalid('max_customers')} />
+            {errorOf('max_customers')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pkg-trial">{t('platform.admins.packages.fieldTrial', 'Trial days')}</Label>
-            <Input id="pkg-trial" type="number" min={0} {...form.register('trial_days')} />
+            <Input id="pkg-trial" type="number" min={0} {...form.register('trial_days')} aria-invalid={invalid('trial_days')} />
+            {errorOf('trial_days')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pkg-sort">{t('platform.admins.packages.fieldSort', 'Sort order')}</Label>
-            <Input id="pkg-sort" type="number" min={0} {...form.register('sort_order')} />
+            <Input id="pkg-sort" type="number" min={0} {...form.register('sort_order')} aria-invalid={invalid('sort_order')} />
+            {errorOf('sort_order')}
           </div>
           {planType === 'custom' ? (
             <div className="space-y-1.5 sm:col-span-2">
@@ -194,7 +212,7 @@ function PackageDialog({
                   </option>
                 ))}
               </select>
-              {err.assigned_user_id ? <p className="text-xs text-destructive">{te(err.assigned_user_id.message ?? '')}</p> : null}
+              {errorOf('assigned_user_id')}
             </div>
           ) : null}
           <div className="space-y-1.5 sm:col-span-2">
@@ -203,14 +221,25 @@ function PackageDialog({
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/40 p-3">
             <span className="text-sm">{t('status.active', 'Active')}</span>
-            <Switch aria-label={t('status.active', 'Active')} checked={form.watch('is_active')} onCheckedChange={(v) => form.setValue('is_active', v)} />
+            <Controller
+              control={form.control}
+              name="is_active"
+              render={({ field }) => <Switch aria-label={t('status.active', 'Active')} checked={field.value} onCheckedChange={(v) => field.onChange(v)} />}
+            />
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/40 p-3">
             <span className="text-sm">{t('platform.admins.packages.showPublic', 'Shown on public pricing')}</span>
-            <Switch aria-label={t('platform.admins.packages.showPublic', 'Shown on public pricing')}
-              checked={form.watch('is_public')}
-              disabled={planType === 'custom'}
-              onCheckedChange={(v) => form.setValue('is_public', v)}
+            <Controller
+              control={form.control}
+              name="is_public"
+              render={({ field }) => (
+                <Switch
+                  aria-label={t('platform.admins.packages.showPublic', 'Shown on public pricing')}
+                  checked={field.value}
+                  disabled={planType === 'custom'}
+                  onCheckedChange={(v) => field.onChange(v)}
+                />
+              )}
             />
           </div>
         </form>
@@ -228,18 +257,28 @@ function PackageDialog({
 }
 
 function PricingSettings({ months, percent }: { months: number; percent: number }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const qc = useQueryClient();
-  const [m, setM] = useState(String(months));
-  const [p, setP] = useState(String(percent));
-  useEffect(() => {
-    setM(String(months));
-    setP(String(percent));
-  }, [months, percent]);
+  // `values` re-syncs the inputs whenever the saved settings change (as the old effect did).
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<PricingSettingsValues>({
+    resolver: zodResolver(pricingSettingsSchema),
+    values: { months: String(months), percent: String(percent) },
+  });
+  const m = watch('months');
+  const p = watch('percent');
+  const errorOf = (key: keyof PricingSettingsValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const save = useMutation({
-    mutationFn: () =>
-      platformService.savePricingSettings({ yearly_discount_months: Number(m), yearly_discount_percent: Number(p) }),
+    mutationFn: (v: PricingSettingsValues) =>
+      platformService.savePricingSettings({ yearly_discount_months: Number(v.months), yearly_discount_percent: Number(v.percent) }),
     onSuccess: () => {
       toast.success(t('platform.admins.packages.discountSaved', 'Yearly discount saved'));
       void qc.invalidateQueries({ queryKey: ['platform', 'admins', 'packages'] });
@@ -249,6 +288,7 @@ function PricingSettings({ months, percent }: { months: number; percent: number 
 
   return (
     <Card className="border-border/60 bg-primary/5">
+      <form noValidate onSubmit={handleSubmit((v) => save.mutate(v))}>
       <CardContent className="flex flex-wrap items-end gap-4 p-4 text-sm">
         <div className="min-w-[220px] flex-1">
           <span className="font-semibold">{t('platform.admins.packages.yearlyDiscount', 'Yearly discount:')}</span>{' '}
@@ -260,16 +300,19 @@ function PricingSettings({ months, percent }: { months: number; percent: number 
         </div>
         <div className="space-y-1">
           <Label htmlFor="ym" className="text-xs">{t('platform.admins.packages.freeMonths', 'Free months (0–11)')}</Label>
-          <Input id="ym" type="number" min={0} max={11} value={m} onChange={(e) => setM(e.target.value)} className="h-8 w-24" />
+          <Input id="ym" type="number" min={0} max={11} {...register('months')} aria-invalid={Boolean(errors.months) || undefined} className="h-8 w-24" />
+          {errorOf('months')}
         </div>
         <div className="space-y-1">
           <Label htmlFor="yp" className="text-xs">{t('platform.admins.packages.badgePercent', 'Badge % (0–99)')}</Label>
-          <Input id="yp" type="number" min={0} max={99} value={p} onChange={(e) => setP(e.target.value)} className="h-8 w-24" />
+          <Input id="yp" type="number" min={0} max={99} {...register('percent')} aria-invalid={Boolean(errors.percent) || undefined} className="h-8 w-24" />
+          {errorOf('percent')}
         </div>
-        <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+        <Button type="submit" size="sm" disabled={save.isPending}>
           {save.isPending ? t('platform.admins.billing.saving', 'Saving…') : t('platform.admins.packages.saveDiscount', 'Save discount')}
         </Button>
       </CardContent>
+      </form>
     </Card>
   );
 }
@@ -283,7 +326,7 @@ export function AdminPackagesPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'admins', 'packages'],
-    queryFn: () => platformService.getAdminPackages(),
+    queryFn: ({ signal }) => platformService.getAdminPackages(signal),
   });
 
   const remove = useMutation({

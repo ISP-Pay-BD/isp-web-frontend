@@ -35,7 +35,10 @@ import { FieldError, fieldError, fmtDateTime } from '../shared/form-utils';
 import { useServerTable } from '../shared/table-utils';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { unitFormSchema, type UnitFormValues } from '../schemas/inventory.schema';
 const MENU = 'inventory_purchess';
 
 export function InventoryUnitsPage() {
@@ -210,13 +213,16 @@ export function InventoryUnitsPage() {
 }
 
 function UnitForm({ unit, onDone }: { unit: InventoryUnit | null; onDone: () => void }) {
-  const t = useTranslations();
-  const [name, setName] = useState(unit?.name ?? '');
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<UnitFormValues>({ resolver: zodResolver(unitFormSchema), defaultValues: { name: unit?.name ?? '' } });
   const save = useSaveUnit();
+  const nameError = errors.name?.message ? te(errors.name.message) : fieldError(save.error, 'name');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
+  const onSave = ({ name }: UnitFormValues) => {
     save.mutate(
       { id: unit?.id, name: name.trim() },
       {
@@ -233,7 +239,7 @@ function UnitForm({ unit, onDone }: { unit: InventoryUnit | null; onDone: () => 
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Scale className="h-5 w-5 text-primary" />
@@ -247,12 +253,11 @@ function UnitForm({ unit, onDone }: { unit: InventoryUnit | null; onDone: () => 
           <Label htmlFor="unit-name">{t('admin.inventory.units.fieldName', 'Unit Name')} *</Label>
           <Input
             id="unit-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={Boolean(fieldError(save.error, 'name')) || undefined}
+            {...register('name')}
+            aria-invalid={Boolean(nameError) || undefined}
             required
           />
-          <FieldError message={fieldError(save.error, 'name')} />
+          <FieldError message={nameError} />
         </div>
       </div>
 

@@ -8,7 +8,7 @@ import { customerKeys } from '@/features/customer/shared/hooks/use-customer-acco
 export function useCustomerPayments(params: PageParams) {
   return useQuery({
     queryKey: customerKeys.paymentsPage(params),
-    queryFn: () => customerService.getPayments(params),
+    queryFn: ({ signal }) => customerService.getPayments(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -30,7 +30,7 @@ export function useSubmitManualPayment() {
 export function useCustomerInvoice(id: string) {
   return useQuery({
     queryKey: customerKeys.invoice(id),
-    queryFn: () => customerService.getInvoice(id),
+    queryFn: ({ signal }) => customerService.getInvoice(id, signal),
     enabled: Boolean(id),
   });
 }

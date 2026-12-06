@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -17,7 +19,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Cable, Plus, Radio, ShieldCheck, Cpu, RotateCw, ListChecks, Pencil, Trash2, Clock, X } from 'lucide-react';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
+import { acsDeviceSchema, type AcsDeviceValues } from '../schemas/net-ops.schema';
 import {
   ACS_JOB_ACTIONS,
   useAcsDevices,
@@ -29,7 +32,6 @@ import {
   type AcsDevice,
   type AcsJobAction,
 } from '../hooks/use-acs';
-import type { CustomerOption } from '../hooks/use-network-ops';
 import { useServerTable } from '../hooks/use-server-table';
 import { CustomerPicker, OptionSelect, fmtDateTime } from '../components/NetOpsControls';
 
@@ -40,20 +42,10 @@ const ACTION_FALLBACK: Record<AcsJobAction, string> = {
   firmware_upgrade: 'Firmware upgrade',
 };
 
-interface DeviceForm {
-  serial: string;
-  manufacturer: string;
-  model: string;
-  firmware: string;
-  macAddress: string;
-  customer: CustomerOption | null;
-  notes: string;
-}
-
-const emptyForm: DeviceForm = { serial: '', manufacturer: '', model: '', firmware: '', macAddress: '', customer: null, notes: '' };
+const emptyForm: AcsDeviceValues = { serial: '', manufacturer: '', model: '', firmware: '', macAddress: '', customer: null, notes: '' };
 
 export function AcsPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const actionLabel = (action: string) =>
     action in ACTION_FALLBACK ? t(`admin.ops.acs.action.${action}`, ACTION_FALLBACK[action as AcsJobAction]) : action;
   const table = useServerTable();
@@ -65,24 +57,33 @@ export function AcsPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AcsDevice | null>(null);
-  const [form, setForm] = useState<DeviceForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<AcsDevice | null>(null);
   const [jobsDevice, setJobsDevice] = useState<AcsDevice | null>(null);
   const [jobAction, setJobAction] = useState<AcsJobAction>('push_config');
   const [params, setParams] = useState<{ key: string; value: string }[]>([{ key: '', value: '' }]);
   const jobs = useAcsJobs(jobsDevice?.id ?? null);
 
-  const set = (patch: Partial<DeviceForm>) => setForm((f) => ({ ...f, ...patch }));
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<AcsDeviceValues>({ resolver: zodResolver(acsDeviceSchema), defaultValues: emptyForm });
+  const errorOf = (key: keyof AcsDeviceValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm);
+    reset(emptyForm);
     setModalOpen(true);
   };
 
   const openEdit = (d: AcsDevice) => {
     setEditing(d);
-    setForm({
+    reset({
       serial: d.serial,
       manufacturer: d.manufacturer ?? '',
       model: d.model ?? '',
@@ -94,8 +95,7 @@ export function AcsPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = (form: AcsDeviceValues) => {
     saveDevice.mutate(
       {
         id: editing?.id,
@@ -273,36 +273,42 @@ export function AcsPage() {
             <DialogTitle>{editing ? t('admin.ops.acs.editTitle', 'Edit CPE') : t('admin.ops.acs.registerTitle', 'Register Customer CPE Router')}</DialogTitle>
             <DialogDescription>{t('admin.ops.acs.registerDesc', 'Record a customer router so TR-069 jobs can be queued for it.')}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 py-2">
             <div className="space-y-1.5">
               <Label htmlFor="serial">{t('admin.ops.acs.fieldSerial', 'Serial Number *')}</Label>
-              <Input id="serial" value={form.serial} onChange={(e) => set({ serial: e.target.value })} required />
+              <Input id="serial" {...register('serial')} aria-invalid={Boolean(errors.serial) || undefined} />
+              {errorOf('serial')}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="manufacturer">{t('admin.ops.acs.colManufacturer', 'Manufacturer')}</Label>
-                <Input id="manufacturer" value={form.manufacturer} onChange={(e) => set({ manufacturer: e.target.value })} />
+                <Input id="manufacturer" {...register('manufacturer')} />
+                {errorOf('manufacturer')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="model">{t('admin.ops.acs.fieldModel', 'Model')}</Label>
-                <Input id="model" value={form.model} onChange={(e) => set({ model: e.target.value })} />
+                <Input id="model" {...register('model')} />
+                {errorOf('model')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="firmware">{t('admin.ops.acs.fieldFirmware', 'Firmware')}</Label>
-                <Input id="firmware" value={form.firmware} onChange={(e) => set({ firmware: e.target.value })} />
+                <Input id="firmware" {...register('firmware')} />
+                {errorOf('firmware')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mac">{t('admin.ops.acs.fieldMac', 'MAC Address')}</Label>
-                <Input id="mac" value={form.macAddress} onChange={(e) => set({ macAddress: e.target.value })} className="font-mono" />
+                <Input id="mac" {...register('macAddress')} className="font-mono" />
+                {errorOf('macAddress')}
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="acs-customer">{t('admin.ops.acs.colCustomer', 'Customer')}</Label>
-              <CustomerPicker id="acs-customer" value={form.customer} onChange={(c) => set({ customer: c })} />
+              <Controller control={control} name="customer" render={({ field }) => <CustomerPicker id="acs-customer" value={field.value} onChange={field.onChange} />} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="acs-notes">{t('admin.ops.acs.fieldNotes', 'Notes')}</Label>
-              <Textarea id="acs-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} />
+              <Textarea id="acs-notes" {...register('notes')} rows={2} />
+              {errorOf('notes')}
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>

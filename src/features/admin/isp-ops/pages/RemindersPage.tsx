@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import {
   Bell,
@@ -29,19 +31,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatDateTime, formatBdtWithSymbol, formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useReminders, useResendReminder, useSendReminderNow } from '@/features/admin/sms/hooks/use-dunning';
 import { useSmsRecipients, useSmsTemplateOptions } from '@/features/admin/sms/hooks/use-sms';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import type { MessageChannel, ReminderRow, SmsRecipient } from '@/features/admin/sms/types';
+import type { MessageChannel, ReminderRow } from '@/features/admin/sms/types';
+import { sendReminderSchema, type SendReminderValues } from '../schemas/crm-ops.schema';
 
 type ChannelFilter = 'all' | MessageChannel;
 type StatusFilter = 'all' | 'queued' | 'sent' | 'failed';
 
 const money = (n: number) => `${formatBdtWithSymbol(n)}`;
 
+const emptySendForm: SendReminderValues = { customer: null, channel: 'sms', templateId: '', message: '' };
+
 export function RemindersPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const channelLabel = (c: MessageChannel) => (c === 'whatsapp' ? 'WhatsApp' : 'SMS');
   const statusFilterItems = {
     all: t('admin.ops.reminders.allStatus', 'All Status'),
@@ -59,10 +64,21 @@ export function RemindersPage() {
 
   // Send-now form
   const [customerQuery, setCustomerQuery] = useState('');
-  const [customer, setCustomer] = useState<SmsRecipient | null>(null);
-  const [newChannel, setNewChannel] = useState<MessageChannel>('sms');
-  const [newTemplateId, setNewTemplateId] = useState('');
-  const [newMessage, setNewMessage] = useState('');
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<SendReminderValues>({ resolver: zodResolver(sendReminderSchema), defaultValues: emptySendForm });
+  const errorOf = (key: keyof SendReminderValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const customer = watch('customer');
+  const newTemplateId = watch('templateId');
 
   const debouncedCustomerQuery = useDebouncedValue(customerQuery);
   const reminders = useReminders({ page, pageSize, search, status: statusFilter, channel: channelFilter });
@@ -86,11 +102,8 @@ export function RemindersPage() {
   const stats = reminders.data?.stats;
 
   const resetForm = () => {
-    setCustomer(null);
+    reset(emptySendForm);
     setCustomerQuery('');
-    setNewTemplateId('');
-    setNewMessage('');
-    setNewChannel('sms');
   };
 
   const handleExportCsv = () => {
@@ -120,24 +133,17 @@ export function RemindersPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleSendNow = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customer) {
-      toast.error(t('admin.ops.reminders.toast.selectCustomer', 'Select a customer'));
-      return;
-    }
-    if (!newTemplateId && !newMessage.trim()) {
-      toast.error(t('admin.ops.reminders.toast.chooseTemplate', 'Choose a template or write a message'));
-      return;
-    }
+  const handleSendNow = (form: SendReminderValues) => {
+    const target = form.customer;
+    if (!target) return; // the schema already flagged the customer
     sendNow.mutate(
-      { customerId: customer.id, channel: newChannel, templateId: newTemplateId, message: newTemplateId ? '' : newMessage },
+      { customerId: target.id, channel: form.channel, templateId: form.templateId, message: form.templateId ? '' : form.message },
       {
         onSuccess: () => {
           toast.success(
             t('admin.ops.reminders.toast.sent', 'Reminder sent to {name} via {channel}', {
-              name: customer.name,
-              channel: channelLabel(newChannel),
+              name: target.name,
+              channel: channelLabel(form.channel),
             }),
           );
           setIsNewBroadcastOpen(false);
@@ -576,7 +582,7 @@ export function RemindersPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSendNow} className="space-y-4 pt-2">
+          <form onSubmit={handleSubmit(handleSendNow)} noValidate className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold">{t('admin.ops.reminders.fieldSubscriber', 'Subscriber')}</label>
               {customer ? (
@@ -585,7 +591,7 @@ export function RemindersPage() {
                     <span className="font-semibold">{customer.name}</span>{' '}
                     <span className="font-mono text-muted-foreground">({customer.mobile || t('admin.ops.reminders.noMobile', 'no mobile')})</span>
                   </span>
-                  <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setCustomer(null)}>
+                  <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setValue('customer', null)}>
                     {t('admin.ops.reminders.change', 'Change')}
                   </Button>
                 </div>
@@ -596,6 +602,7 @@ export function RemindersPage() {
                     aria-label={t('admin.ops.reminders.customerSearch', 'Search by name or phone (min 2 characters)')}
                     value={customerQuery}
                     onChange={(e) => setCustomerQuery(e.target.value)}
+                    aria-invalid={Boolean(errors.customer) || undefined}
                     className="text-xs h-9"
                   />
                   {debouncedCustomerQuery.trim().length > 1 && (
@@ -609,7 +616,7 @@ export function RemindersPage() {
                           <button
                             key={c.id}
                             type="button"
-                            onClick={() => setCustomer(c)}
+                            onClick={() => setValue('customer', c, { shouldValidate: Boolean(errors.customer) })}
                             className="w-full text-left px-3 py-2 text-xs hover:bg-muted/50"
                           >
                             <span className="font-semibold">{c.name}</span>{' '}
@@ -622,36 +629,49 @@ export function RemindersPage() {
                   )}
                 </>
               )}
+              {errorOf('customer')}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold">{t('admin.ops.reminders.colChannel', 'Channel')}</label>
-                <Select value={newChannel} items={channelItems} onValueChange={(v) => v && setNewChannel(v as MessageChannel)}>
-                  <SelectTrigger aria-label={t('admin.ops.reminders.colChannel', 'Channel')} className="text-xs h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="sms">{channelItems.sms}</SelectItem>
-                    <SelectItem value="whatsapp">{channelItems.whatsapp}</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="channel"
+                  render={({ field }) => (
+                    <Select value={field.value} items={channelItems} onValueChange={(v) => v && field.onChange(v as MessageChannel)}>
+                      <SelectTrigger aria-label={t('admin.ops.reminders.colChannel', 'Channel')} className="text-xs h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sms">{channelItems.sms}</SelectItem>
+                        <SelectItem value="whatsapp">{channelItems.whatsapp}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold">{t('admin.ops.reminders.fieldTemplate', 'Template')}</label>
-                <Select value={newTemplateId || 'custom'} items={templateItems} onValueChange={(v) => setNewTemplateId(v && v !== 'custom' ? v : '')}>
-                  <SelectTrigger aria-label={t('admin.ops.reminders.fieldTemplate', 'Template')} className="text-xs h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="custom">{templateItems.custom}</SelectItem>
-                    {(templates.data ?? []).map((tpl) => (
-                      <SelectItem key={tpl.id} value={tpl.id}>
-                        {tpl.templateName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="templateId"
+                  render={({ field }) => (
+                    <Select value={field.value || 'custom'} items={templateItems} onValueChange={(v) => field.onChange(v && v !== 'custom' ? v : '')}>
+                      <SelectTrigger aria-label={t('admin.ops.reminders.fieldTemplate', 'Template')} className="text-xs h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="custom">{templateItems.custom}</SelectItem>
+                        {(templates.data ?? []).map((tpl) => (
+                          <SelectItem key={tpl.id} value={tpl.id}>
+                            {tpl.templateName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
             </div>
 
@@ -659,12 +679,13 @@ export function RemindersPage() {
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold">{t('admin.ops.reminders.fieldMessage', 'Message')}</label>
                 <Textarea
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
+                  {...register('message')}
                   placeholder={t('admin.ops.reminders.messagePlaceholder', 'Dear {name}, your bill of {amount} is due on {expire_date}.')}
                   aria-label={t('admin.ops.reminders.fieldMessage', 'Message')}
+                  aria-invalid={Boolean(errors.message) || undefined}
                   className="text-xs h-20 font-mono"
                 />
+                {errorOf('message')}
               </div>
             )}
 

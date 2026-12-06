@@ -92,6 +92,7 @@ export function AdminProductShowcasePage() {
                   className="relative aspect-video bg-muted/60 flex items-center justify-center overflow-hidden border-b border-border/40"
                 >
                   {cover ? (
+                    // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={cover.url} alt={cover.caption || cat.name} loading="lazy" className="h-full w-full object-cover group-hover:scale-[1.02] transition-transform" />
                   ) : (
@@ -145,6 +146,7 @@ export function AdminProductShowcasePage() {
           {open && current && (
             <div className="space-y-3">
               <div className="relative rounded-xl bg-muted/40 border border-border/60 overflow-hidden flex items-center justify-center max-h-[70vh]">
+                {/* User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={current.url} alt={current.caption || open.category.name} className="max-h-[70vh] w-auto object-contain" />
               </div>

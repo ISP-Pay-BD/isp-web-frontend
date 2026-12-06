@@ -3,22 +3,26 @@ import { PageHero, PageContent } from '@/components/motion/PageHero';
 
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { useSalaries, useSalarySummary } from '../hooks/use-salaries';
+import { useDeleteSalaryPayments, useSalaries, useSalarySummary } from '../hooks/use-salaries';
 import type { SalaryPaymentItem } from '../types';
 import { useHrMeta } from '../../shared/use-hr-meta';
 import { datePart, initials } from '../../shared/format';
 import { hrStatusLabel, monthLabel } from '../../shared/labels';
 import { useTranslations } from '@/i18n/locale-context';
-import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge } from '@/components/shared';
+import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge, ConfirmDialog } from '@/components/shared';
+import { Can } from '@/components/shared/Can';
 import type { Tone } from '@/components/shared/status-tones';
 import { DataTable } from '@/features/shared/data-table';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/status';
 import { SalaryPaymentModal } from '../components/SalaryPaymentModal';
+import { SalaryEditModal } from '../components/SalaryEditModal';
+import type { RowSelectionState } from '@tanstack/react-table';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Banknote, PlusCircle } from 'lucide-react';
+import { Banknote, Edit2, PlusCircle, Trash2 } from 'lucide-react';
 
 const paymentTone: Record<string, Tone> = { successful: 'success', pending: 'warning', failed: 'danger' };
 
@@ -28,6 +32,12 @@ export function SalariesPage() {
   const [monthFilter, setMonthFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<SalaryPaymentItem | null>(null);
+  /** Ids awaiting delete confirmation (one row or the bulk selection). */
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const [selection, setSelection] = useState<RowSelectionState>({});
+  const selectedIds = useMemo(() => Object.keys(selection).filter((id) => selection[id]), [selection]);
+  const remove = useDeleteSalaryPayments();
 
   const list = useSalaries({ page: table.page, perPage: table.pageSize, search: table.search, month: monthFilter, status: statusFilter });
   const summary = useSalarySummary({ search: table.search, month: monthFilter });
@@ -121,9 +131,49 @@ export function SalariesPage() {
           return <StatusBadge status={status} tone={paymentTone[status] ?? 'warning'} label={label} />;
         },
       },
+      {
+        id: 'actions',
+        header: () => <span className="sr-only">{t('common.actions', 'Actions')}</span>,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <div className="flex items-center justify-end gap-0.5">
+            <Can menu="employee_payment" action="update">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hover:bg-primary/10 hover:text-primary"
+                onClick={() => setEditing(row.original)}
+                aria-label={t('admin.hr.salaries.editNamed', 'Edit voucher {voucher}', { voucher: row.original.invoice || `#${row.original.id}` })}
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can menu="employee_payment" action="delete">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:bg-destructive/10"
+                onClick={() => setDeleteIds([row.original.id])}
+                aria-label={t('admin.hr.salaries.deleteNamed', 'Delete voucher {voucher}', { voucher: row.original.invoice || `#${row.original.id}` })}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+          </div>
+        ),
+      },
     ],
     [t],
   );
+
+  const confirmDelete = () =>
+    remove.mutate(deleteIds, {
+      onSuccess: () => {
+        toast.success(t('admin.hr.salaries.deleted', 'Deleted {n} salary payment(s)', { n: deleteIds.length }));
+        setSelection((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !deleteIds.includes(id))));
+        setDeleteIds([]);
+      },
+    });
 
   if (list.isLoading) return <PageSkeleton variant="table" rows={8} />;
   if (list.isError) {
@@ -198,8 +248,18 @@ export function SalariesPage() {
             : t('admin.hr.salaries.emptyNone', 'Recorded salary payments will appear here.')
         }
         server={table.server(total)}
+        enableRowSelection
+        rowSelection={selection}
+        onRowSelectionChange={setSelection}
         toolbarActions={
           <>
+            {selectedIds.length > 0 ? (
+              <Can menu="employee_payment" action="delete">
+                <Button variant="destructive" size="sm" className="h-9 gap-1 text-xs" onClick={() => setDeleteIds(selectedIds)}>
+                  <Trash2 className="h-3.5 w-3.5" /> {t('admin.hr.salaries.deleteSelected', 'Delete selected ({n})', { n: selectedIds.length })}
+                </Button>
+              </Can>
+            ) : null}
             <Select items={Object.fromEntries([['all', t('admin.hr.salaries.allMonths', 'All Months')], ...months.map((m) => [m, monthLabel(t, m)])])} value={monthFilter} onValueChange={(v) => { setMonthFilter(v ?? 'all'); table.resetPage(); }}>
               <SelectTrigger className="w-[170px] h-9 text-xs border-border/60" aria-label={t('admin.hr.salaries.filterMonth', 'Filter by salary month')}>
                 <SelectValue placeholder={t('admin.hr.salaries.salaryMonth', 'Salary Month')} />
@@ -224,6 +284,16 @@ export function SalariesPage() {
 
       </PageContent>
       {modalOpen && meta.data && <SalaryPaymentModal open={modalOpen} onOpenChange={setModalOpen} meta={meta.data} />}
+      {editing && meta.data && <SalaryEditModal payment={editing} meta={meta.data} onClose={() => setEditing(null)} />}
+      <ConfirmDialog
+        open={deleteIds.length > 0}
+        onOpenChange={(o) => !o && setDeleteIds([])}
+        title={t('admin.hr.salaries.deleteTitle', 'Delete {n} salary payment(s)?', { n: deleteIds.length })}
+        description={t('admin.hr.salaries.deleteDesc', 'The selected salary vouchers are removed permanently.')}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

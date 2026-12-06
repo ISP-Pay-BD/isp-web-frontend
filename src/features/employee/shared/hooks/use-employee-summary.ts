@@ -9,6 +9,6 @@ import { mapSummary } from '../lib/mappers';
 export function useEmployeeSummary() {
   return useQuery({
     queryKey: employeeKeys.summary,
-    queryFn: async () => mapSummary(await employeeService.summary()),
+    queryFn: async ({ signal }) => mapSummary(await employeeService.summary(signal)),
   });
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { http } from '@/lib/api/client';
+import { ApiError, http } from '@/lib/api/client';
 import { camelizeKeys, str } from '@/lib/api/case';
 import { getResellerId } from '@/lib/api/auth-utils';
 import type { GeneralSettings, SettingsGroup, SettingsGroupId, SmsBalance } from '../types';
@@ -26,7 +26,8 @@ function toGeneral(raw: Record<string, unknown>): GeneralSettings {
 export function useSoftwareSettings() {
   return useQuery({
     queryKey: settingsKey('general'),
-    queryFn: async () => toGeneral(await http.get<Record<string, unknown>>(`/v1/reseller/settings/${getResellerId()}`)),
+    queryFn: async ({ signal }) =>
+      toGeneral(await http.get<Record<string, unknown>>(`/v1/reseller/settings/${getResellerId()}`, undefined, signal)),
     staleTime: 5 * 60_000,
   });
 }
@@ -84,6 +85,11 @@ export function useUploadBrandingImage() {
   });
 }
 
+/** True for a 404 (unknown group / route not shipped yet). */
+export function isNotFound(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404;
+}
+
 /** A group without sections/fields renders as empty instead of crashing the page. */
 function toSettingsGroup(raw: unknown): SettingsGroup {
   const g = camelizeKeys<SettingsGroup>(raw);
@@ -94,7 +100,8 @@ function toSettingsGroup(raw: unknown): SettingsGroup {
 export function useSettingsGroup(group: SettingsGroupId, enabled = true) {
   return useQuery({
     queryKey: settingsKey('group', group),
-    queryFn: async () => toSettingsGroup(await http.get<unknown>(`/v1/reseller/settings/${getResellerId()}/groups/${group}`)),
+    queryFn: async ({ signal }) =>
+      toSettingsGroup(await http.get<unknown>(`/v1/reseller/settings/${getResellerId()}/groups/${group}`, undefined, signal)),
     enabled,
   });
 }

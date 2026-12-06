@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Quote, ShieldAlert, Star } from 'lucide-react';
 import { PageHeader } from '@/features/admin/shared';
@@ -17,7 +18,8 @@ import { ApiError } from '@/lib/api/client';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
+import { myReviewSchema } from '../schemas/my-review.schema';
 import {
   useMyReview,
   useSaveMyReview,
@@ -42,11 +44,11 @@ function toForm(review: MyReview | null | undefined, fallbackName: string): MyRe
 }
 
 export function MyReviewPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const userName = useAuthStore((s) => s.user?.name ?? '');
   const { data, isLoading, error, refetch } = useMyReview();
   const save = useSaveMyReview();
-  const form = useForm<MyReviewInput>({ defaultValues: toForm(null, userName) });
+  const form = useForm<MyReviewInput>({ resolver: zodResolver(myReviewSchema), defaultValues: toForm(null, userName) });
 
   useEffect(() => {
     if (!isLoading && !error) form.reset(toForm(data, userName));
@@ -96,6 +98,11 @@ export function MyReviewPage() {
 
   const v = form.watch();
   const err = form.formState.errors;
+  /** Client rule (translated) or the server message `handleApiError` put on the field. */
+  const errorOf = (field: keyof MyReviewInput) => {
+    const message = err[field]?.message;
+    return typeof message === 'string' && message ? te(message) : undefined;
+  };
 
   const submit = form.handleSubmit((values) =>
     save.mutate(
@@ -143,7 +150,7 @@ export function MyReviewPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2 sm:col-span-2">
                 <span className="text-sm font-medium">
                   {t('admin.myReview.rating', 'Your rating')}
@@ -175,27 +182,27 @@ export function MyReviewPage() {
                     </button>
                   ))}
                 </div>
+                {errorOf('rating') ? <p className="text-xs text-destructive">{errorOf('rating')}</p> : null}
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="mr-name">{t('admin.myReview.name', 'Your full name')}</Label>
                 <Input
                   id="mr-name"
-                  aria-invalid={Boolean(err.name)}
+                  aria-invalid={Boolean(err.name) || undefined}
                   placeholder={t('admin.myReview.namePlaceholder', 'e.g. Engr. Tanvir Ahmed')}
-                  {...form.register('name', {
-                    validate: (x) =>
-                      x.trim() !== '' || t('admin.myReview.nameRequired', 'Name is required'),
-                  })}
+                  {...form.register('name')}
                 />
-                {err.name ? <p className="text-destructive text-xs">{err.name.message}</p> : null}
+                {errorOf('name') ? <p className="text-xs text-destructive">{errorOf('name')}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mr-role">{t('admin.myReview.role', 'Designation / role')}</Label>
                 <Input
                   id="mr-role"
                   placeholder={t('admin.myReview.rolePlaceholder', 'e.g. Managing Director, CEO')}
+                  aria-invalid={Boolean(err.role) || undefined}
                   {...form.register('role')}
                 />
+                {errorOf('role') ? <p className="text-xs text-destructive">{errorOf('role')}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mr-company">
@@ -207,26 +214,24 @@ export function MyReviewPage() {
                     'admin.myReview.companyPlaceholder',
                     'e.g. CyberNet Online, Chattogram',
                   )}
+                  aria-invalid={Boolean(err.company) || undefined}
                   {...form.register('company')}
                 />
+                {errorOf('company') ? <p className="text-xs text-destructive">{errorOf('company')}</p> : null}
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="mr-quote">{t('admin.myReview.quote', 'Your review')}</Label>
                 <Textarea
                   id="mr-quote"
                   rows={5}
-                  aria-invalid={Boolean(err.quote)}
+                  aria-invalid={Boolean(err.quote) || undefined}
                   placeholder={t(
                     'admin.myReview.quotePlaceholder',
                     'What changed for your ISP after switching to ISP Pay BD?',
                   )}
-                  {...form.register('quote', {
-                    validate: (x) =>
-                      x.trim() !== '' ||
-                      t('admin.myReview.quoteRequired', 'Review text is required'),
-                  })}
+                  {...form.register('quote')}
                 />
-                {err.quote ? <p className="text-destructive text-xs">{err.quote.message}</p> : null}
+                {errorOf('quote') ? <p className="text-xs text-destructive">{errorOf('quote')}</p> : null}
               </div>
               <div className="sm:col-span-2">
                 <Button type="submit" disabled={save.isPending} className="w-full sm:w-auto">

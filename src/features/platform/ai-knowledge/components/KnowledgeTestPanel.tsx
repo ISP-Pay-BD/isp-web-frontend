@@ -1,19 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { FlaskConical, Layers, SearchX, Timer, Zap } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useTestKnowledgeQuery } from '../hooks/useAiKnowledge';
 import { categoryLabel, matchTypeLabel } from './labels';
+import { knowledgeTestSchema, type KnowledgeTestValues } from '../schemas/knowledge.schema';
 
 /** Sandbox: which knowledge entry would answer a customer's question instantly. */
 export function KnowledgeTestPanel() {
-  const t = useTranslations();
-  const [query, setQuery] = useState('');
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<KnowledgeTestValues>({ resolver: zodResolver(knowledgeTestSchema), defaultValues: { query: '' } });
+  const query = watch('query');
   const test = useTestKnowledgeQuery();
   const result = test.data;
 
@@ -28,14 +36,12 @@ export function KnowledgeTestPanel() {
       <CardContent className="space-y-3">
         <form
           className="flex flex-col gap-2 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (query.trim()) test.mutate(query.trim());
-          }}
+          noValidate
+          onSubmit={handleSubmit((v) => test.mutate(v.query.trim()))}
         >
           <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            {...register('query')}
+            aria-invalid={Boolean(errors.query) || undefined}
             placeholder={t(
               'platform.aiKnowledge.test.placeholder',
               'Type what a customer would ask...',
@@ -48,6 +54,7 @@ export function KnowledgeTestPanel() {
               : t('platform.aiKnowledge.test.run', 'Run test')}
           </Button>
         </form>
+        {errors.query?.message ? <p className="text-xs text-destructive">{te(errors.query.message)}</p> : null}
 
         {result && (result.latencyMs !== null || result.explanation) ? (
           <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">

@@ -75,3 +75,22 @@ export function paidDueLabel(t: Translate, paid: boolean): string {
 export function activeLabel(t: Translate, active: boolean): string {
   return active ? t('status.active', 'Active') : t('admin.bandwidth.shared.inactive', 'Inactive');
 }
+
+/**
+ * Backend validation `details` split for a react-hook-form dialog: keys found in `fieldMap`
+ * (API name → form field) go to `setError`; the rest (e.g. `items.0.qty`) are returned for
+ * sub-editors such as the line items table.
+ */
+export function applyServerErrors<F extends string>(
+  error: unknown,
+  fieldMap: Record<string, F>,
+  setError: (field: F, error: { type: string; message: string }) => void,
+): Record<string, string> {
+  const rest: Record<string, string> = {};
+  for (const [api, message] of Object.entries(fieldErrorsOf(error))) {
+    const field = fieldMap[api];
+    if (field) setError(field, { type: 'server', message });
+    else rest[api] = message;
+  }
+  return rest;
+}

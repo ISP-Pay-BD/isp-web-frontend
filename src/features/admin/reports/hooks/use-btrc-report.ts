@@ -87,8 +87,8 @@ export function useBtrcReport(filters: BtrcFilters) {
 export function useAreaOptions() {
   return useQuery({
     queryKey: ['admin', 'reports', 'area-options'],
-    queryFn: async () => {
-      const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}`, { per_page: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}`, { per_page: 100 }, { signal });
       return res.items
         .map((a) => ({ id: str(a.id), name: str(a.area_name ?? a.name) }))
         .filter((a) => a.id && a.name);

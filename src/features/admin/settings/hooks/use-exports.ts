@@ -11,8 +11,8 @@ const EXPORTS = ['admin', 'exports'] as const;
 export function useTenantExports(page: number, pageSize = 10) {
   return useQuery({
     queryKey: [...EXPORTS, page, pageSize],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/exports', { page, per_page: pageSize });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/exports', { page, per_page: pageSize }, { signal });
       return { items: camelizeKeys<TenantExport[]>(res.items), meta: res.meta };
     },
     placeholderData: keepPreviousData,

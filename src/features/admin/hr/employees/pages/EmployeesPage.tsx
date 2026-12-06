@@ -14,11 +14,13 @@ import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/status';
 import { OpsSummaryStrip } from '@/components/shared/OpsSummaryStrip';
 import { EmployeeModal } from '../components/EmployeeModal';
+import { LoginAsEmployeeDialog } from '../components/LoginAsEmployeeDialog';
+import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslations } from '@/i18n/locale-context';
-import { UserPlus, Edit2, Trash2, Phone, MapPin, Eye } from 'lucide-react';
+import { UserPlus, Edit2, Trash2, Phone, MapPin, Eye, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 
@@ -51,6 +53,9 @@ export function EmployeesPage() {
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeItem | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [employeeToDelete, setEmployeeToDelete] = useState<EmployeeItem | null>(null);
+  const [loginTarget, setLoginTarget] = useState<EmployeeItem | null>(null);
+  // Backend allows only the tenant admin to impersonate (PHP employee_login).
+  const isTenantAdmin = useAuthStore((st) => st.user?.role === 'admin');
 
   const list = useEmployees({
     page: table.page,
@@ -157,6 +162,19 @@ export function EmployeesPage() {
               <Button variant="ghost" size="icon" title={t('admin.hr.employees.viewActivity', 'View activity & profile')} aria-label={t('admin.hr.employees.viewEmployee', 'View {name}', { name: emp.name })} className="hover:bg-primary/10 hover:text-primary" render={<Link href={`/admin/hr/employees/${emp.id}`} />}>
                 <Eye className="h-3.5 w-3.5" />
               </Button>
+              {isTenantAdmin ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hover:bg-primary/10 hover:text-primary"
+                  disabled={emp.status !== 'active'}
+                  onClick={() => setLoginTarget(emp)}
+                  title={t('admin.hr.loginAs.action', 'Login as employee')}
+                  aria-label={t('admin.hr.loginAs.actionNamed', 'Login as {name}', { name: emp.name })}
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
               <Button
                 variant="ghost"
                 size="icon"
@@ -182,7 +200,7 @@ export function EmployeesPage() {
         },
       },
     ],
-    [handleOpenEdit, handleOpenDelete, t],
+    [handleOpenEdit, handleOpenDelete, isTenantAdmin, t],
   );
 
   const handleConfirmDelete = () => {
@@ -314,6 +332,8 @@ export function EmployeesPage() {
           onSave={handleSaveEmployee}
         />
       )}
+
+      <LoginAsEmployeeDialog employee={loginTarget} onClose={() => setLoginTarget(null)} />
 
       {/* Delete Confirmation */}
       <ConfirmDialog

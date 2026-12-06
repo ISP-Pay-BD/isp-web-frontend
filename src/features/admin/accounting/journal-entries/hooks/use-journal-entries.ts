@@ -99,12 +99,12 @@ function filterParams(f: JournalFilters): Record<string, unknown> {
 export function useJournalEntries(filters: JournalFilters, page: number, pageSize: number) {
   const query = useQuery({
     queryKey: [...accountingKeys.journalEntries, 'list', { ...filters, page, pageSize }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Row>('/v1/accounting/journal-entries', {
         ...filterParams(filters),
         page,
         per_page: pageSize,
-      });
+      }, { signal });
       return { items: res.items.map(mapEntry), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -115,10 +115,10 @@ export function useJournalEntries(filters: JournalFilters, page: number, pageSiz
 export function useJournalSummary(filters: JournalFilters) {
   return useQuery({
     queryKey: [...accountingKeys.journalEntries, 'summary', filters],
-    queryFn: async (): Promise<JournalSummary> => {
+    queryFn: async ({ signal }): Promise<JournalSummary> => {
       const r = await http.get<Row>(
         '/v1/accounting/journal-entries/summary',
-        filterParams(filters),
+        filterParams(filters), signal,
       );
       return {
         count: num(r?.count),

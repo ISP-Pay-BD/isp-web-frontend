@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import {
@@ -57,7 +59,8 @@ import { FieldError, fieldError } from '../shared/form-utils';
 import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '../shared/table-utils';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { categoryFormSchema, type CategoryFormValues } from '../schemas/inventory.schema';
 const MENU = 'inventory_purchess';
 
 type FormState =
@@ -463,18 +466,29 @@ export function InventoryCategoriesPage() {
 }
 
 function CategoryForm({ state, onDone }: { state: FormState; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const statusOptions = [
     { value: 'active', label: t('status.active', 'Active') },
     { value: 'inactive', label: t('status.inactive', 'Inactive') },
   ];
   const initial =
     state.mode === 'edit' ? state.category : state.mode === 'edit-sub' ? state.sub : null;
-  const [name, setName] = useState(initial?.name ?? '');
-  const [status, setStatus] = useState(initial?.status ?? 'active');
-  const [shortDescription, setShortDescription] = useState(initial?.shortDescription ?? '');
-  const [parentId, setParentId] = useState(state.mode === 'create' ? (state.parentId ?? '') : '');
-  const [localError, setLocalError] = useState<string | undefined>();
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<CategoryFormValues>({
+    resolver: zodResolver(categoryFormSchema),
+    defaultValues: {
+      name: initial?.name ?? '',
+      status: initial?.status ?? 'active',
+      shortDescription: initial?.shortDescription ?? '',
+      parentId: state.mode === 'create' ? (state.parentId ?? '') : '',
+    },
+  });
+  const parentId = watch('parentId');
 
   const allCategories = useAllInventoryCategories(state.mode === 'create');
   const create = useCreateCategory();
@@ -494,13 +508,13 @@ function CategoryForm({ state, onDone }: { state: FormState; onDone: () => void 
           ? t('admin.inventory.categories.createSub', 'Create Sub-category')
           : t('admin.inventory.categories.createTitle', 'Create Inventory Category');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (name.trim().length < 3) {
-      setLocalError(t('admin.inventory.categories.nameMin', 'Name must be at least 3 characters'));
-      return;
-    }
-    setLocalError(undefined);
+  /** Client rule (translated) first, then the backend's validation message for the same field. */
+  const errorFor = (field: keyof CategoryFormValues, apiKey: string) => {
+    const message = errors[field]?.message;
+    return typeof message === 'string' ? te(message) : fieldError(err, apiKey);
+  };
+
+  const onSave = ({ name, status, shortDescription, parentId }: CategoryFormValues) => {
     const body: CategoryPayload = {
       name: name.trim(),
       status,
@@ -532,7 +546,7 @@ function CategoryForm({ state, onDone }: { state: FormState; onDone: () => void 
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <FolderTree className="h-5 w-5 text-primary" />
@@ -549,15 +563,21 @@ function CategoryForm({ state, onDone }: { state: FormState; onDone: () => void 
         {state.mode === 'create' ? (
           <div className="space-y-1.5">
             <Label htmlFor="cat-parent">{t('admin.inventory.categories.parent', 'Parent Category')}</Label>
-            <OptionSelect
-              id="cat-parent"
-              value={parentId}
-              onChange={setParentId}
-              options={parentOptions}
-              noneLabel={t('admin.inventory.categories.parentNone', 'None — top-level category')}
-              disabled={allCategories.isLoading}
+            <Controller
+              control={control}
+              name="parentId"
+              render={({ field }) => (
+                <OptionSelect
+                  id="cat-parent"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={parentOptions}
+                  noneLabel={t('admin.inventory.categories.parentNone', 'None — top-level category')}
+                  disabled={allCategories.isLoading}
+                />
+              )}
             />
-            <FieldError message={fieldError(err, 'parent_id')} />
+            <FieldError message={errorFor('parentId', 'parent_id')} />
           </div>
         ) : null}
 
@@ -565,24 +585,29 @@ function CategoryForm({ state, onDone }: { state: FormState; onDone: () => void 
           <Label htmlFor="cat-name">{isSub ? t('admin.inventory.categories.subName', 'Sub-category Name *') : t('admin.inventory.categories.name', 'Category Name *')}</Label>
           <Input
             id="cat-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={Boolean(localError ?? fieldError(err, 'name')) || undefined}
+            {...register('name')}
+            aria-invalid={Boolean(errorFor('name', 'name')) || undefined}
             required
           />
-          <FieldError message={localError ?? fieldError(err, 'name')} />
+          <FieldError message={errorFor('name', 'name')} />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cat-status">{t('admin.inventory.categories.statusRequired', 'Status *')}</Label>
-          <OptionSelect id="cat-status" value={status} onChange={(v) => setStatus(v || 'active')} options={statusOptions} />
-          <FieldError message={fieldError(err, 'status')} />
+          <Controller
+            control={control}
+            name="status"
+            render={({ field }) => (
+              <OptionSelect id="cat-status" value={field.value} onChange={(v) => field.onChange(v || 'active')} options={statusOptions} />
+            )}
+          />
+          <FieldError message={errorFor('status', 'status')} />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cat-desc">{t('admin.inventory.categories.colDesc', 'Short Description')}</Label>
-          <Input id="cat-desc" value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} />
-          <FieldError message={fieldError(err, 'short_description')} />
+          <Input id="cat-desc" {...register('shortDescription')} aria-invalid={Boolean(errorFor('shortDescription', 'short_description')) || undefined} />
+          <FieldError message={errorFor('shortDescription', 'short_description')} />
         </div>
       </div>
 

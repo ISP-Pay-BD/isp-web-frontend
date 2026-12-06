@@ -8,7 +8,7 @@ import { customerKeys } from '@/features/customer/shared/hooks/use-customer-acco
 export function useRewardWallet() {
   return useQuery({
     queryKey: customerKeys.rewardWallet,
-    queryFn: () => customerService.getRewardWallet(),
+    queryFn: ({ signal }) => customerService.getRewardWallet(signal),
   });
 }
 
@@ -16,7 +16,7 @@ export function useRewardWallet() {
 export function useReferralOverview() {
   return useQuery({
     queryKey: customerKeys.referral,
-    queryFn: () => customerService.getReferralOverview(),
+    queryFn: ({ signal }) => customerService.getReferralOverview(signal),
   });
 }
 
@@ -24,7 +24,7 @@ export function useReferralOverview() {
 export function useRewardTransactions(params: PageParams) {
   return useQuery({
     queryKey: customerKeys.rewardTransactions(params),
-    queryFn: () => customerService.getRewardTransactions(params),
+    queryFn: ({ signal }) => customerService.getRewardTransactions(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -36,7 +36,7 @@ export function useRewardTransactions(params: PageParams) {
 export function useRedeemPreview(packageId: string, enabled: boolean) {
   return useQuery({
     queryKey: customerKeys.redeemPreview(packageId),
-    queryFn: () => customerService.getRedeemPreview(packageId),
+    queryFn: ({ signal }) => customerService.getRedeemPreview(packageId, signal),
     enabled: enabled && Boolean(packageId),
     staleTime: 0,
   });

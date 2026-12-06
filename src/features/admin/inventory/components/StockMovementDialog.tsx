@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ArrowRightLeft, PackageMinus, PackagePlus, SlidersHorizontal } from 'lucide-react';
 import {
@@ -16,13 +18,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { num } from '@/lib/api/case';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { idParam, type StockMovementType, type StockTransactionPayload } from '../api';
 import { useInventoryItemOptions } from '../hooks/use-inventory-items';
 import { useStoreLocationOptions } from '../hooks/use-store-locations';
 import { useRecordStockTransaction, useStockLevel } from '../hooks/use-stock';
 import { OptionSelect } from '../shared/OptionSelect';
 import { FieldError, fieldError } from '../shared/form-utils';
+import { stockMovementSchema, type StockMovementValues } from '../schemas/inventory.schema';
 
 export interface StockMovementPrefill {
   itemId?: string;
@@ -106,17 +109,32 @@ function MovementForm({
   prefill?: StockMovementPrefill;
   onDone: () => void;
 }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const metaByType = useMemo(() => typeMeta(t), [t]);
-  const [type, setType] = useState<StockMovementType>(initialType);
-  const [itemId, setItemId] = useState(prefill?.itemId ?? '');
-  const [locationId, setLocationId] = useState(prefill?.locationId ?? '');
-  const [toLocationId, setToLocationId] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState('');
-  const [reference, setReference] = useState('');
-  const [note, setNote] = useState('');
-  const [localError, setLocalError] = useState<Record<string, string>>({});
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    clearErrors,
+    watch,
+    formState: { errors },
+  } = useForm<StockMovementValues>({
+    resolver: zodResolver(stockMovementSchema),
+    defaultValues: {
+      type: initialType,
+      itemId: prefill?.itemId ?? '',
+      locationId: prefill?.locationId ?? '',
+      toLocationId: '',
+      quantity: '',
+      unitCost: '',
+      reference: '',
+      note: '',
+    },
+  });
+  const type = watch('type');
+  const itemId = watch('itemId');
+  const locationId = watch('locationId');
 
   const itemsQuery = useInventoryItemOptions();
   const locationsQuery = useStoreLocationOptions();
@@ -146,25 +164,9 @@ function MovementForm({
   const Icon = TYPE_ICON[type];
   const err = mutation.error;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-    const qty = num(quantity, NaN);
-    if (!itemId) errors.item_id = t('admin.inventory.movement.errItem', 'Select an item');
-    if (!locationId) errors.location_id = t('admin.inventory.movement.errLocation', 'Select a store location');
-    if (type === 'transfer') {
-      if (!toLocationId) errors.to_location_id = t('admin.inventory.movement.errDest', 'Select the destination location');
-      else if (toLocationId === locationId) errors.to_location_id = t('admin.inventory.movement.errSame', 'Destination must differ from the source');
-    }
-    if (!Number.isFinite(qty) || (type === 'adjust' ? qty < 0 : qty <= 0)) {
-      errors.quantity =
-        type === 'adjust'
-          ? t('admin.inventory.movement.errCounted', 'Enter the counted quantity (0 or more)')
-          : t('admin.inventory.movement.errQty', 'Quantity must be greater than 0');
-    }
-    setLocalError(errors);
-    if (Object.keys(errors).length > 0) return;
-
+  const onSave = (values: StockMovementValues) => {
+    const { type, itemId, locationId, toLocationId, unitCost, reference, note } = values;
+    const qty = num(values.quantity, NaN);
     const body: StockTransactionPayload = {
       type,
       item_id: idParam(itemId),
@@ -190,10 +192,14 @@ function MovementForm({
     });
   };
 
-  const errorFor = (key: string) => localError[key] ?? fieldError(err, key);
+  /** Client rule (translated) first, then the backend's validation message for the same field. */
+  const errorFor = (field: keyof StockMovementValues, apiKey: string) => {
+    const message = errors[field]?.message;
+    return typeof message === 'string' ? te(message) : fieldError(err, apiKey);
+  };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Icon className="h-5 w-5 text-primary" />
@@ -210,8 +216,8 @@ function MovementForm({
                 key={kind}
                 type="button"
                 onClick={() => {
-                  setType(kind);
-                  setLocalError({});
+                  setValue('type', kind);
+                  clearErrors();
                 }}
                 className={cn(
                   'rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
@@ -226,45 +232,63 @@ function MovementForm({
 
         <div className="space-y-1.5">
           <Label htmlFor="mv-item">{t('admin.inventory.movement.item', 'Item')} *</Label>
-          <OptionSelect
-            id="mv-item"
-            value={itemId}
-            onChange={setItemId}
-            options={itemOptions}
-            placeholder={itemsQuery.isLoading ? t('admin.inventory.movement.loadingItems', 'Loading items…') : t('admin.inventory.movement.selectItem', 'Select item')}
-            disabled={itemsQuery.isLoading}
-            invalid={Boolean(errorFor('item_id'))}
+          <Controller
+            control={control}
+            name="itemId"
+            render={({ field }) => (
+              <OptionSelect
+                id="mv-item"
+                value={field.value}
+                onChange={field.onChange}
+                options={itemOptions}
+                placeholder={itemsQuery.isLoading ? t('admin.inventory.movement.loadingItems', 'Loading items…') : t('admin.inventory.movement.selectItem', 'Select item')}
+                disabled={itemsQuery.isLoading}
+                invalid={Boolean(errorFor('itemId', 'item_id'))}
+              />
+            )}
           />
-          <FieldError message={errorFor('item_id') ?? (itemsQuery.isError ? t('admin.inventory.movement.itemsFailed', 'Could not load items') : undefined)} />
+          <FieldError message={errorFor('itemId', 'item_id') ?? (itemsQuery.isError ? t('admin.inventory.movement.itemsFailed', 'Could not load items') : undefined)} />
         </div>
 
         <div className={cn('grid gap-3', type === 'transfer' && 'grid-cols-2')}>
           <div className="space-y-1.5">
             <Label htmlFor="mv-loc">{type === 'transfer' ? t('admin.inventory.movement.fromLocation', 'From location *') : t('admin.inventory.movement.storeLocation', 'Store location *')}</Label>
-            <OptionSelect
-              id="mv-loc"
-              value={locationId}
-              onChange={setLocationId}
-              options={locationOptions}
-              placeholder={locationsQuery.isLoading ? t('admin.inventory.items.loading', 'Loading…') : t('admin.inventory.movement.selectLocation', 'Select location')}
-              disabled={locationsQuery.isLoading}
-              invalid={Boolean(errorFor('location_id'))}
+            <Controller
+              control={control}
+              name="locationId"
+              render={({ field }) => (
+                <OptionSelect
+                  id="mv-loc"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={locationOptions}
+                  placeholder={locationsQuery.isLoading ? t('admin.inventory.items.loading', 'Loading…') : t('admin.inventory.movement.selectLocation', 'Select location')}
+                  disabled={locationsQuery.isLoading}
+                  invalid={Boolean(errorFor('locationId', 'location_id'))}
+                />
+              )}
             />
-            <FieldError message={errorFor('location_id')} />
+            <FieldError message={errorFor('locationId', 'location_id')} />
           </div>
           {type === 'transfer' ? (
             <div className="space-y-1.5">
               <Label htmlFor="mv-to">{t('admin.inventory.movement.toLocation', 'To location *')}</Label>
-              <OptionSelect
-                id="mv-to"
-                value={toLocationId}
-                onChange={setToLocationId}
-                options={toLocationOptions}
-                placeholder={t('admin.inventory.movement.destination', 'Destination')}
-                disabled={locationsQuery.isLoading}
-                invalid={Boolean(errorFor('to_location_id'))}
+              <Controller
+                control={control}
+                name="toLocationId"
+                render={({ field }) => (
+                  <OptionSelect
+                    id="mv-to"
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={toLocationOptions}
+                    placeholder={t('admin.inventory.movement.destination', 'Destination')}
+                    disabled={locationsQuery.isLoading}
+                    invalid={Boolean(errorFor('toLocationId', 'to_location_id'))}
+                  />
+                )}
               />
-              <FieldError message={errorFor('to_location_id')} />
+              <FieldError message={errorFor('toLocationId', 'to_location_id')} />
             </div>
           ) : null}
         </div>
@@ -286,12 +310,11 @@ function MovementForm({
               type="number"
               min={0}
               step="any"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              aria-invalid={Boolean(errorFor('quantity')) || undefined}
+              {...register('quantity')}
+              aria-invalid={Boolean(errorFor('quantity', 'quantity')) || undefined}
               required
             />
-            <FieldError message={errorFor('quantity')} />
+            <FieldError message={errorFor('quantity', 'quantity')} />
           </div>
           {type === 'in' ? (
             <div className="space-y-1.5">
@@ -301,11 +324,11 @@ function MovementForm({
                 type="number"
                 min={0}
                 step="any"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
+                {...register('unitCost')}
                 placeholder={selectedItem ? String(selectedItem.unitPrice) : undefined}
+                aria-invalid={Boolean(errorFor('unitCost', 'unit_cost')) || undefined}
               />
-              <FieldError message={fieldError(err, 'unit_cost')} />
+              <FieldError message={errorFor('unitCost', 'unit_cost')} />
             </div>
           ) : null}
         </div>
@@ -313,12 +336,12 @@ function MovementForm({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="mv-ref">{t('admin.inventory.movement.reference', 'Reference')}</Label>
-            <Input id="mv-ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('admin.inventory.movement.refPlaceholder', 'Chalan / bill no.')} />
-            <FieldError message={fieldError(err, 'reference')} />
+            <Input id="mv-ref" {...register('reference')} placeholder={t('admin.inventory.movement.refPlaceholder', 'Chalan / bill no.')} />
+            <FieldError message={errorFor('reference', 'reference')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mv-note">{t('admin.inventory.movement.note', 'Note')}</Label>
-            <Input id="mv-note" value={note} onChange={(e) => setNote(e.target.value)} />
+            <Input id="mv-note" {...register('note')} />
             <FieldError message={fieldError(err, 'note')} />
           </div>
         </div>

@@ -8,7 +8,7 @@ import { customerKeys } from '@/features/customer/shared/hooks/use-customer-acco
 export function useCustomerSupportTickets(params: PageParams) {
   return useQuery({
     queryKey: customerKeys.ticketsPage(params),
-    queryFn: () => customerService.getTickets(params),
+    queryFn: ({ signal }) => customerService.getTickets(params, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -19,7 +19,7 @@ export function useCustomerTicketDetail(id: string) {
 
   const ticketQuery = useQuery({
     queryKey: customerKeys.ticket(id),
-    queryFn: () => customerService.getTicket(id),
+    queryFn: ({ signal }) => customerService.getTicket(id, signal),
     enabled: Boolean(id),
   });
 

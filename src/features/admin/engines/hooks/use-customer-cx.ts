@@ -80,7 +80,7 @@ function mapFeedbackItem(raw: unknown): CustomerFeedbackItem {
 export function useNotificationPrefs() {
   return useQuery({
     queryKey: prefsKey,
-    queryFn: async () => mapPrefs(await http.get<unknown>('/v1/customer/notification-prefs')),
+    queryFn: async ({ signal }) => mapPrefs(await http.get<unknown>('/v1/customer/notification-prefs', undefined, signal)),
   });
 }
 
@@ -103,8 +103,8 @@ export function useUpdateNotificationPrefs() {
 export function useCustomerFeedback() {
   return useQuery({
     queryKey: feedbackKey,
-    queryFn: async () => {
-      const raw = (await http.get<Record<string, unknown>>('/v1/customer/feedback')) ?? {};
+    queryFn: async ({ signal }) => {
+      const raw = (await http.get<Record<string, unknown>>('/v1/customer/feedback', undefined, signal)) ?? {};
       const categories = Array.isArray(raw.categories) ? (raw.categories as Record<string, unknown>[]) : [];
       return {
         categories: categories.map((c) => ({ value: str(c.value), label: str(c.label) })) as FeedbackCategory[],

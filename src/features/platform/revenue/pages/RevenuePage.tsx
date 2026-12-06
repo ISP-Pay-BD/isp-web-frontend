@@ -34,7 +34,7 @@ export function RevenuePage() {
   const t = useTranslations();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'revenue'],
-    queryFn: () => platformService.getPlatformRevenue(),
+    queryFn: ({ signal }) => platformService.getPlatformRevenue(signal),
   });
 
   const tierColumns = useMemo<LegacyColumnDef<TierRow, unknown>[]>(

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -18,9 +19,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { LoadErrorState } from '@/features/platform/shared/components/LoadErrorState';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import type { SettingValues } from '../api/system-settings.api';
 import { useSaveSettingsSection, useSettingsSection } from '../hooks/use-system-settings';
+import { loginPortalSchema, type LoginPortalFormValues } from '../schemas/system-settings.schema';
 
 /** Mirrors PHP `sanitizePortalConfigInput` (limits included). */
 interface PortalConfig {
@@ -33,6 +35,8 @@ interface PortalConfig {
   login_heading: string;
   login_subheading: string;
 }
+
+type TextField = 'headline' | 'highlight_word' | 'subtitle' | 'login_heading' | 'login_subheading';
 
 const MAX_FEATURES = 5;
 const MAX_TRUST = 4;
@@ -73,10 +77,10 @@ function parse(values: SettingValues): PortalConfig {
 }
 
 export function LoginPortalSection() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { data, isLoading, error, refetch } = useSettingsSection('login_portal');
   const save = useSaveSettingsSection('login_portal');
-  const form = useForm<PortalConfig>();
+  const form = useForm<LoginPortalFormValues>({ resolver: zodResolver(loginPortalSchema) });
   const features = useFieldArray({ control: form.control, name: 'features' });
   const trust = useFieldArray({ control: form.control, name: 'trust_items' });
 
@@ -106,19 +110,35 @@ export function LoginPortalSection() {
     save.mutate({ config }, { onError: (err) => handleApiError(err) });
   });
 
-  const text = (name: keyof PortalConfig, label: string, max: number, area = false) => (
+  const errors = form.formState.errors;
+  const errorText = (message: unknown) =>
+    typeof message === 'string' ? <p className="text-destructive text-xs">{te(message)}</p> : null;
+
+  const text = (name: TextField, label: string, max: number, area = false) => (
     <div className={area ? 'space-y-2 sm:col-span-2' : 'space-y-2'}>
       <Label htmlFor={`lp-${name}`}>{label}</Label>
       {area ? (
-        <Textarea id={`lp-${name}`} rows={3} maxLength={max} {...form.register(name)} />
+        <Textarea
+          id={`lp-${name}`}
+          rows={3}
+          maxLength={max}
+          aria-invalid={Boolean(errors[name]) || undefined}
+          {...form.register(name)}
+        />
       ) : (
-        <Input id={`lp-${name}`} maxLength={max} {...form.register(name)} />
+        <Input
+          id={`lp-${name}`}
+          maxLength={max}
+          aria-invalid={Boolean(errors[name]) || undefined}
+          {...form.register(name)}
+        />
       )}
+      {errorText(errors[name]?.message)}
     </div>
   );
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
       <Card className="border-border/60">
         <CardHeader>
           <CardTitle className="text-base">
@@ -200,23 +220,27 @@ export function LoginPortalSection() {
             </p>
           ) : null}
           {features.fields.map((f, i) => (
-            <div key={f.id} className="flex gap-2">
-              <Input
-                aria-label={t('platform.systemSettings.login.featureText', 'Feature {n}', {
-                  n: i + 1,
-                })}
-                maxLength={140}
-                {...form.register(`features.${i}.text`)}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => features.remove(i)}
-                aria-label={t('platform.systemSettings.login.remove', 'Remove')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+            <div key={f.id} className="space-y-1">
+              <div className="flex gap-2">
+                <Input
+                  aria-label={t('platform.systemSettings.login.featureText', 'Feature {n}', {
+                    n: i + 1,
+                  })}
+                  maxLength={140}
+                  aria-invalid={Boolean(errors.features?.[i]?.text) || undefined}
+                  {...form.register(`features.${i}.text`)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => features.remove(i)}
+                  aria-label={t('platform.systemSettings.login.remove', 'Remove')}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              {errorText(errors.features?.[i]?.text?.message)}
             </div>
           ))}
           <Button
@@ -240,28 +264,35 @@ export function LoginPortalSection() {
         </CardHeader>
         <CardContent className="space-y-3">
           {trust.fields.map((f, i) => (
-            <div key={f.id} className="grid grid-cols-[1fr_2fr_auto] gap-2">
-              <Input
-                aria-label={t('platform.systemSettings.login.trustValue', 'Value')}
-                placeholder="500+"
-                maxLength={40}
-                {...form.register(`trust_items.${i}.value`)}
-              />
-              <Input
-                aria-label={t('platform.systemSettings.login.trustLabel', 'Label')}
-                placeholder={t('platform.systemSettings.login.trustLabel', 'Label')}
-                maxLength={40}
-                {...form.register(`trust_items.${i}.label`)}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => trust.remove(i)}
-                aria-label={t('platform.systemSettings.login.remove', 'Remove')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+            <div key={f.id} className="space-y-1">
+              <div className="grid grid-cols-[1fr_2fr_auto] gap-2">
+                <Input
+                  aria-label={t('platform.systemSettings.login.trustValue', 'Value')}
+                  placeholder="500+"
+                  maxLength={40}
+                  aria-invalid={Boolean(errors.trust_items?.[i]?.value) || undefined}
+                  {...form.register(`trust_items.${i}.value`)}
+                />
+                <Input
+                  aria-label={t('platform.systemSettings.login.trustLabel', 'Label')}
+                  placeholder={t('platform.systemSettings.login.trustLabel', 'Label')}
+                  maxLength={40}
+                  aria-invalid={Boolean(errors.trust_items?.[i]?.label) || undefined}
+                  {...form.register(`trust_items.${i}.label`)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => trust.remove(i)}
+                  aria-label={t('platform.systemSettings.login.remove', 'Remove')}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              {errorText(
+                errors.trust_items?.[i]?.value?.message ?? errors.trust_items?.[i]?.label?.message,
+              )}
             </div>
           ))}
           <Button

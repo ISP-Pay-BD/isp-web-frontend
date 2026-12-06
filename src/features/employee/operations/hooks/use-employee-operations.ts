@@ -10,8 +10,8 @@ export const operationsKey = ['employee', 'operations'] as const;
 export function useEmployeeOperations() {
   return useQuery({
     queryKey: operationsKey,
-    queryFn: async () =>
-      mapOperations(await http.get<Record<string, unknown>>('/v1/employee-portal/operations')),
+    queryFn: async ({ signal }) =>
+      mapOperations(await http.get<Record<string, unknown>>('/v1/employee-portal/operations', undefined, signal)),
     refetchInterval: 120_000,
     refetchIntervalInBackground: false,
   });

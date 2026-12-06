@@ -21,7 +21,7 @@ const THEME_KEY = ['admin', 'theme'] as const;
 export function useTenantTheme(enabled = true) {
   return useQuery({
     queryKey: THEME_KEY,
-    queryFn: async () => camelizeKeys<{ theme: TenantTheme | null }>(await http.get<unknown>('/v1/reseller/theme')).theme,
+    queryFn: async ({ signal }) => camelizeKeys<{ theme: TenantTheme | null }>(await http.get<unknown>('/v1/reseller/theme', undefined, signal)).theme,
     enabled,
     staleTime: 5 * 60_000,
   });

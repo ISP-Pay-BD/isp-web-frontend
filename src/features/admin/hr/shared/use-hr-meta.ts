@@ -36,7 +36,7 @@ export function mapHrMeta(raw: RawRow): HrMeta {
 export function useHrMeta() {
   return useQuery({
     queryKey: hrKeys.meta,
-    queryFn: async () => mapHrMeta(await hrService.meta()),
+    queryFn: async ({ signal }) => mapHrMeta(await hrService.meta(signal)),
     staleTime: 5 * 60_000,
   });
 }

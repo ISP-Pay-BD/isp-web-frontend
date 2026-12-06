@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Star } from 'lucide-react';
@@ -17,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { customerService } from '@/lib/api/services/customer.service';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatCount, formatDate } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { cn } from '@/lib/utils';
 import {
   useCustomerFeedback,
@@ -29,9 +31,9 @@ import {
   type NotificationPrefKey,
   type NotificationPrefs,
 } from '../hooks/use-customer-cx';
+import { FEEDBACK_COMMENT_MAX, feedbackFormSchema, type FeedbackFormValues } from '../schemas/feedback.schema';
 
 const NOTIFICATIONS_KEY = ['customer', 'notifications'] as const;
-const COMMENT_MAX = 2000;
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -144,7 +146,7 @@ function NotificationInbox() {
   const queryClient = useQueryClient();
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: NOTIFICATIONS_KEY,
-    queryFn: () => customerService.getNotifications(),
+    queryFn: ({ signal }) => customerService.getNotifications(signal),
   });
 
   const markRead = useMutation({
@@ -401,69 +403,86 @@ function Stars({ value }: { value: number }) {
   );
 }
 
-function FeedbackForm({ categories }: { categories: FeedbackCategory[] }) {
-  const t = useTranslations();
-  const submit = useSubmitFeedback();
-  const [rating, setRating] = useState(0);
-  const [category, setCategory] = useState('');
-  const [comment, setComment] = useState('');
-  const categoryItems = Object.fromEntries(categories.map((c) => [c.value, feedbackCategoryLabel(t, c)]));
-  const canSubmit = rating >= 1 && rating <= 5 && Boolean(category) && comment.length <= COMMENT_MAX;
+const EMPTY_FEEDBACK: FeedbackFormValues = { rating: 0, category: '', comment: '' };
 
-  const send = () =>
-    submit.mutate(
-      { rating, category, comment },
-      {
-        onSuccess: () => {
-          setRating(0);
-          setCategory('');
-          setComment('');
-          toast.success(t('customer.experience.thanks', 'Thank you for your feedback'));
-        },
+function FeedbackForm({ categories }: { categories: FeedbackCategory[] }) {
+  const { t, te } = useLocale();
+  const submit = useSubmitFeedback();
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FeedbackFormValues>({ resolver: zodResolver(feedbackFormSchema), defaultValues: EMPTY_FEEDBACK });
+  const errorOf = (key: keyof FeedbackFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const categoryItems = Object.fromEntries(categories.map((c) => [c.value, feedbackCategoryLabel(t, c)]));
+
+  const send = (values: FeedbackFormValues) =>
+    submit.mutate(values, {
+      onSuccess: () => {
+        reset(EMPTY_FEEDBACK);
+        toast.success(t('customer.experience.thanks', 'Thank you for your feedback'));
       },
-    );
+    });
 
   return (
-    <form
-      className="space-y-4 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSubmit) send();
-      }}
-    >
+    <form className="space-y-4 text-sm" noValidate onSubmit={handleSubmit(send)}>
       <div className="space-y-1.5">
         <Label className="text-sm font-semibold">{t('customer.experience.rating', 'Rating')}</Label>
-        <div className="flex items-center gap-1" role="radiogroup" aria-label={t('customer.experience.rating', 'Rating')}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={rating === n}
-              aria-label={n === 1 ? t('customer.experience.starOne', '1 star') : t('customer.experience.starMany', '{n} stars', { n: formatCount(n) })}
-              onClick={() => setRating(n)}
-              className="focus-visible:ring-ring/50 flex h-11 w-11 items-center justify-center rounded-md transition-transform duration-150 ease-out hover:scale-110 focus-visible:ring-2 focus-visible:outline-none"
+        <Controller
+          control={control}
+          name="rating"
+          render={({ field }) => (
+            <div
+              className="flex items-center gap-1"
+              role="radiogroup"
+              aria-label={t('customer.experience.rating', 'Rating')}
+              aria-invalid={Boolean(errors.rating) || undefined}
             >
-              <Star className={cn('h-7 w-7', n <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/50')} />
-            </button>
-          ))}
-        </div>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={field.value === n}
+                  aria-label={n === 1 ? t('customer.experience.starOne', '1 star') : t('customer.experience.starMany', '{n} stars', { n: formatCount(n) })}
+                  onClick={() => field.onChange(n)}
+                  className="focus-visible:ring-ring/50 flex h-11 w-11 items-center justify-center rounded-md transition-transform duration-150 ease-out hover:scale-110 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Star className={cn('h-7 w-7', n <= field.value ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground/50')} />
+                </button>
+              ))}
+            </div>
+          )}
+        />
+        {errorOf('rating')}
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="category" className="text-sm font-semibold">{t('customer.experience.category', 'Category')}</Label>
-        <Select value={category || null} items={categoryItems} onValueChange={(v) => setCategory(v ? String(v) : '')}>
-          <SelectTrigger id="category" className="w-full data-[size=default]:h-11">
-            <SelectValue placeholder={t('customer.experience.categoryPlaceholder', 'What is your feedback about?')} />
-          </SelectTrigger>
-          <SelectContent>
-            {categories.map((c) => (
-              <SelectItem key={c.value} value={c.value} className="min-h-11">
-                {feedbackCategoryLabel(t, c)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <Select value={field.value || null} items={categoryItems} onValueChange={(v) => field.onChange(v ? String(v) : '')}>
+              <SelectTrigger id="category" className="w-full data-[size=default]:h-11" aria-invalid={Boolean(errors.category) || undefined}>
+                <SelectValue placeholder={t('customer.experience.categoryPlaceholder', 'What is your feedback about?')} />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c.value} value={c.value} className="min-h-11">
+                    {feedbackCategoryLabel(t, c)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {errorOf('category')}
       </div>
 
       <div className="space-y-1.5">
@@ -472,16 +491,17 @@ function FeedbackForm({ categories }: { categories: FeedbackCategory[] }) {
         </Label>
         <Textarea
           id="feedback-comment"
-          value={comment}
-          maxLength={COMMENT_MAX}
-          onChange={(e) => setComment(e.target.value)}
+          {...register('comment')}
+          maxLength={FEEDBACK_COMMENT_MAX}
+          aria-invalid={Boolean(errors.comment) || undefined}
           placeholder={t('customer.experience.commentPlaceholder', 'Tell us what went well or what we can improve')}
           className="min-h-24 resize-y text-sm"
         />
+        {errorOf('comment')}
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" className="h-11 w-full sm:w-auto" disabled={!canSubmit || submit.isPending}>
+        <Button type="submit" className="h-11 w-full sm:w-auto" disabled={submit.isPending}>
           {submit.isPending ? t('customer.experience.sending', 'Sending…') : t('customer.experience.send', 'Send feedback')}
         </Button>
       </div>

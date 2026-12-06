@@ -1,6 +1,7 @@
 'use client';
 
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -12,25 +13,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { useLocale } from '@/i18n/locale-context';
 import { useCreatePop } from '../hooks/use-pop';
+import { registerPopSchema, type RegisterPopValues } from '../schemas/register-pop.schema';
 
 /** Same option sets as the web reseller/add form (PopController::create validates them). */
 const DIVISIONS = ['Barishal', 'Chattogram', 'Dhaka', 'Khulna', 'Mymensingh', 'Rajshahi', 'Rangpur', 'Sylhet'];
 const CUSTOMER_TYPES = ['PPPOE', 'Static', 'Hotspot'];
 
-interface RegisterPopForm {
-  admin_name: string;
-  mobile: string;
-  email: string;
-  password: string;
-  confirm_password: string;
-  division: string;
-  district: string;
-  upazilla: string;
-  address: string;
-  nationalid: string;
-  customer_type: string[];
-  billing_type: 'prepaid' | 'postpaid';
-}
+type RegisterPopForm = RegisterPopValues;
 
 const EMPTY: RegisterPopForm = {
   admin_name: '',
@@ -48,7 +37,7 @@ const EMPTY: RegisterPopForm = {
 };
 
 export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const createPop = useCreatePop();
   const {
     register,
@@ -58,7 +47,12 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
     reset,
     setError,
     formState: { errors },
-  } = useForm<RegisterPopForm>({ defaultValues: EMPTY });
+  } = useForm<RegisterPopForm>({ resolver: zodResolver(registerPopSchema), defaultValues: EMPTY });
+  /** Client rule (translated) or the server message `handleApiError` put on the field. */
+  const errorOf = (name: keyof RegisterPopForm) => {
+    const message = errors[name]?.message;
+    return typeof message === 'string' && message ? te(message) : undefined;
+  };
 
   const customerTypes = watch('customer_type');
   const division = watch('division');
@@ -86,10 +80,6 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
   };
 
   const onSubmit = (values: RegisterPopForm) => {
-    if (values.customer_type.length === 0) {
-      setError('customer_type', { type: 'required', message: t('admin.pop.register.typeRequired', 'Select at least one customer type') });
-      return;
-    }
     createPop.mutate(values as unknown as Record<string, unknown>, {
       onSuccess: () => {
         toast.success(t('admin.pop.register.registered', 'POP "{name}" registered', { name: values.admin_name }));
@@ -107,11 +97,11 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
       <Input
         id={`pop-${name}`}
         className="text-xs h-9"
-        aria-invalid={Boolean(errors[name])}
+        aria-invalid={Boolean(errors[name]) || undefined}
         {...props}
-        {...register(name, { required: t('admin.pop.register.fieldRequired', '{label} is required', { label }) })}
+        {...register(name)}
       />
-      {errors[name] && <p className="text-xs text-destructive">{String(errors[name]?.message)}</p>}
+      {errorOf(name) && <p className="text-xs text-destructive">{errorOf(name)}</p>}
     </div>
   );
 
@@ -127,7 +117,7 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5 pt-2">
           {field('admin_name', t('admin.pop.register.ownerName', 'POP / Owner Name'))}
           <div className="grid grid-cols-2 gap-3">
             {field('mobile', t('admin.pop.register.mobile', 'Mobile'), { inputMode: 'tel', className: 'text-xs h-9 font-mono' })}
@@ -145,7 +135,7 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
                 value={division || null}
                 onValueChange={(v) => v && setValue('division', String(v), { shouldValidate: true })}
               >
-                <SelectTrigger id="division" className="text-xs h-9">
+                <SelectTrigger id="division" className="text-xs h-9" aria-invalid={Boolean(errors.division) || undefined}>
                   <SelectValue>{(v: string | null) => (v ? (divisionLabels[v] ?? v) : t('admin.pop.register.selectDivision', 'Select division'))}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -156,8 +146,8 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
                   ))}
                 </SelectContent>
               </Select>
-              <input type="hidden" {...register('division', { required: t('admin.pop.register.divisionRequired', 'Division is required') })} />
-              {errors.division && <p className="text-xs text-destructive">{errors.division.message}</p>}
+              <input type="hidden" {...register('division')} />
+              {errorOf('division') && <p className="text-xs text-destructive">{errorOf('division')}</p>}
             </div>
             {field('district', t('admin.pop.register.district', 'District'))}
           </div>
@@ -187,9 +177,7 @@ export function RegisterPopDialog({ open, onOpenChange }: { open: boolean; onOpe
                   </label>
                 ))}
               </div>
-              {errors.customer_type && (
-                <p className="text-xs text-destructive">{String(errors.customer_type.message)}</p>
-              )}
+              {errorOf('customer_type') && <p className="text-xs text-destructive">{errorOf('customer_type')}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="billing-type" className="text-xs font-semibold">{t('admin.pop.register.billingType', 'Billing Type')}</Label>

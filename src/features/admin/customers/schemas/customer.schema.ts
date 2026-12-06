@@ -6,7 +6,10 @@ import { z } from 'zod';
  */
 const base = {
   name: z.string().trim().min(2, 'Name must be at least 2 characters'),
-  mobile: z.string().trim().regex(/^\+?\d{11,15}$/, 'Enter a valid mobile number (11–15 digits)'),
+  mobile: z
+    .string()
+    .trim()
+    .regex(/^\+?\d{11,15}$/, 'Enter a valid mobile number (11–15 digits)'),
   email: z.union([z.literal(''), z.string().trim().email('Enter a valid email')]),
   address: z.string().trim().min(2, 'Address is required'),
   nid_number: z.string().trim().regex(/^\d*$/, 'Digits only').optional(),
@@ -37,6 +40,29 @@ export const customerCreateSchema = z.object({
 
 export type CustomerEditValues = z.infer<typeof customerEditSchema>;
 export type CustomerCreateValues = z.infer<typeof customerCreateSchema>;
+
+/**
+ * Edit payload: only the fields the user changed, so unchanged PPPoE/status values never trigger
+ * router writes. A cleared expiry date or PPPoE profile is not sent; expiry gets the end-of-day time.
+ */
+export function toCustomerEditPayload(
+  values: CustomerEditValues,
+  dirty: Partial<Record<keyof CustomerEditValues, boolean>>,
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  for (const key of Object.keys(dirty) as (keyof CustomerEditValues)[]) {
+    if (!dirty[key]) continue;
+    const v = values[key];
+    if (key === 'will_expire') {
+      if (v) payload.will_expire = `${v} 23:59:59`;
+    } else if (key === 'pppoe_profile') {
+      if (v) payload.pppoe_profile = v;
+    } else {
+      payload[key] = v ?? '';
+    }
+  }
+  return payload;
+}
 
 /** Drop empty optional values so the backend keeps what it has. */
 export function compactPayload(values: Record<string, unknown>): Record<string, unknown> {

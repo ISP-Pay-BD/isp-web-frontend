@@ -58,7 +58,7 @@ const pageQuery = (routerId: string | null, { page, pageSize, search }: PagePara
 export function useHotspotDashboard(routerId: string | null, options: { live?: boolean } = {}) {
   return useQuery({
     queryKey: hotspotKeys.dashboard(routerId ?? ''),
-    queryFn: async () => mapDashboard(await http.get<unknown>('/v1/hotspot/dashboard', { router_id: routerId })),
+    queryFn: async ({ signal }) => mapDashboard(await http.get<unknown>('/v1/hotspot/dashboard', { router_id: routerId }, signal)),
     enabled: Boolean(routerId),
     retry: deviceRetry,
     ...(options.live ? LIVE : {}),
@@ -68,8 +68,8 @@ export function useHotspotDashboard(routerId: string | null, options: { live?: b
 export function useHotspotSessions(routerId: string | null, params: PageParams) {
   return useQuery({
     queryKey: [...hotspotKeys.sessions(routerId ?? ''), params],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/hotspot/sessions', pageQuery(routerId, params));
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/hotspot/sessions', pageQuery(routerId, params), { signal });
       return { items: res.items.map(mapSession), meta: res.meta, summary: mapSessionSummary(res.raw.summary) };
     },
     enabled: Boolean(routerId),
@@ -82,11 +82,11 @@ export function useHotspotSessions(routerId: string | null, params: PageParams) 
 export function useHotspotUsers(routerId: string | null, params: PageParams & { profile?: string }) {
   return useQuery({
     queryKey: [...hotspotKeys.users(routerId ?? ''), params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>(
         '/v1/hotspot/users',
         { ...pageQuery(routerId, params), profile: params.profile || undefined },
-        { listKey: 'users' },
+        { listKey: 'users', signal },
       );
       const servers = Array.isArray(res.raw.servers)
         ? (res.raw.servers as Record<string, unknown>[]).map((s) => String(s.name ?? '')).filter(Boolean)
@@ -108,7 +108,7 @@ export function useHotspotUsers(routerId: string | null, params: PageParams & { 
 export function useHotspotProfiles(routerId: string | null) {
   return useQuery({
     queryKey: hotspotKeys.profiles(routerId ?? ''),
-    queryFn: async () => mapProfilesData(await http.get<unknown>('/v1/hotspot/profiles', { router_id: routerId })),
+    queryFn: async ({ signal }) => mapProfilesData(await http.get<unknown>('/v1/hotspot/profiles', { router_id: routerId }, signal)),
     enabled: Boolean(routerId),
     retry: deviceRetry,
   });
@@ -122,11 +122,11 @@ export interface ReportParams extends PageParams {
 export function useHotspotReport(routerId: string | null, params: ReportParams) {
   return useQuery({
     queryKey: [...hotspotKeys.report(routerId ?? ''), params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>(
         '/v1/hotspot/report',
         { router_id: routerId, page: params.page, limit: params.pageSize, from: params.from || undefined, to: params.to || undefined },
-        { listKey: 'rows' },
+        { listKey: 'rows', signal },
       );
       return {
         items: res.items.map(mapSale),
@@ -154,11 +154,11 @@ export async function fetchHotspotReportRows(routerId: string, range: { from?: s
 export function useHotspotVouchers(routerId: string | null, params: PageParams & { status?: string }) {
   return useQuery({
     queryKey: [...hotspotKeys.vouchers(routerId ?? ''), params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>('/v1/hotspot/vouchers', {
         ...pageQuery(routerId, params),
         status: params.status || undefined,
-      });
+      }, { signal });
       return { items: res.items.map(mapVoucher), meta: res.meta, summary: mapVoucherSummary(res.raw.summary) };
     },
     enabled: Boolean(routerId),

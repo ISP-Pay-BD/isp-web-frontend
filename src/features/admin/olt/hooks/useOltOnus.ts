@@ -20,8 +20,8 @@ export function useOltOnus(oltId: string, { page, pageSize, search, status }: Ol
   };
   return useQuery({
     queryKey: oltKeys.onus(oltId, params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/olts/${encodeURIComponent(oltId)}/onus`, params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/olts/${encodeURIComponent(oltId)}/onus`, params, { signal });
       return {
         items: res.items.map(mapOnu),
         meta: res.meta,

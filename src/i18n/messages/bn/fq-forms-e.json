@@ -1,0 +1,23 @@
+{
+  "validation": {
+    "title_must_be_at_least_5_characters": "শিরোনাম কমপক্ষে ৫ অক্ষরের হতে হবে",
+    "category_is_required": "ক্যাটাগরি দিতে হবে",
+    "content_is_required": "কনটেন্ট দিতে হবে",
+    "review_text_is_required": "রিভিউয়ের লেখা দিতে হবে",
+    "enter_a_whole_number": "একটি পূর্ণ সংখ্যা দিন",
+    "template_name_is_required": "টেমপ্লেটের নাম দিতে হবে",
+    "name_must_be_at_least_3_characters": "নাম কমপক্ষে ৩ অক্ষরের হতে হবে",
+    "enter_a_valid_url": "সঠিক URL দিন",
+    "enter_a_whole_number_of_0_or_more": "০ বা তার বেশি একটি পূর্ণ সংখ্যা দিন",
+    "keep_this_under_120_characters": "১২০ অক্ষরের মধ্যে রাখুন",
+    "enter_a_whole_number_from_0_to_11": "০ থেকে ১১-এর মধ্যে একটি পূর্ণ সংখ্যা দিন",
+    "enter_a_whole_number_from_0_to_99": "০ থেকে ৯৯-এর মধ্যে একটি পূর্ণ সংখ্যা দিন",
+    "keep_this_under_512_characters": "৫১২ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_20000_characters": "২০০০০ অক্ষরের মধ্যে রাখুন",
+    "this_field_is_required": "এই ঘরটি পূরণ করতে হবে",
+    "keep_this_under_60_characters": "৬০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_320_characters": "৩২০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_140_characters": "১৪০ অক্ষরের মধ্যে রাখুন",
+    "keep_this_under_80_characters": "৮০ অক্ষরের মধ্যে রাখুন"
+  }
+}

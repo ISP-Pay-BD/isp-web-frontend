@@ -112,8 +112,8 @@ export interface RenewBody {
 }
 
 export const customerBillingApi = {
-  subscription: async (id: string) =>
-    mapSubscription(await http.get<Raw>(`/v1/customers/${id}/subscription`)),
+  subscription: async (id: string, signal?: AbortSignal) =>
+    mapSubscription(await http.get<Raw>(`/v1/customers/${id}/subscription`, undefined, signal)),
   /** Full recharge (`PUT /v1/customers/{id}/subscription`, not status-only) — carries `daily_bill`. */
   renew: (id: string, body: RenewBody) => http.put<Raw>(`/v1/customers/${id}/subscription`, body),
   /** `POST /v1/customers/{id}/batch-billing` — inserts or updates one payment per month. */

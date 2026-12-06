@@ -33,7 +33,7 @@ export const smsKeys = {
 export function useSmsOverview() {
   return useQuery({
     queryKey: smsKeys.overview,
-    queryFn: async () => mapOverview(await http.get<unknown>('/v1/reseller/sms-center/overview')),
+    queryFn: async ({ signal }) => mapOverview(await http.get<unknown>('/v1/reseller/sms-center/overview', undefined, signal)),
     staleTime: 60_000,
   });
 }
@@ -64,8 +64,8 @@ export function useSmsRecipients({ page, pageSize, search, areaId }: RecipientPa
   };
   return useQuery({
     queryKey: smsKeys.recipients(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/reseller/sms/${getResellerId()}/recipients`, params, { listKey: 'customers' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/reseller/sms/${getResellerId()}/recipients`, params, { listKey: 'customers', signal });
       const areas = Array.isArray(res.raw.areas) ? res.raw.areas.map(mapArea) : [];
       const templates: SmsTemplateOption[] = Array.isArray(res.raw.templates)
         ? res.raw.templates.map((t) => {
@@ -97,8 +97,8 @@ export function useSmsLogs({ page, pageSize, search, status }: SmsLogParams) {
   const params = { page, per_page: pageSize, search: search || undefined, status: status && status !== 'all' ? status : undefined };
   return useQuery({
     queryKey: smsKeys.logs(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/reseller/sms/${getResellerId()}`, params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/reseller/sms/${getResellerId()}`, params, { signal });
       return { items: res.items.map(mapSmsLog), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -113,8 +113,8 @@ export function useMessageBatches(channel: 'sms' | 'voice' | 'whatsapp', page = 
   const params = { channel, page, per_page: pageSize };
   return useQuery({
     queryKey: smsKeys.batches(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/sms-center/batches', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/sms-center/batches', params, { signal });
       return { items: res.items.map(mapBatch), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -195,8 +195,8 @@ export function useSmsTemplates({ page, pageSize, search }: { page: number; page
   const params = { page, per_page: pageSize, search: search || undefined };
   return useQuery({
     queryKey: smsKeys.templates(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/sms/templates', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/sms/templates', params, { signal });
       return { items: res.items.map(mapTemplate), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -207,8 +207,8 @@ export function useSmsTemplates({ page, pageSize, search }: { page: number; page
 export function useSmsTemplateOptions() {
   return useQuery({
     queryKey: smsKeys.templateOptions,
-    queryFn: async () => {
-      const res = await http.get<unknown>('/v1/sms/templates');
+    queryFn: async ({ signal }) => {
+      const res = await http.get<unknown>('/v1/sms/templates', undefined, signal);
       const list = Array.isArray(res) ? res : (res as { items?: unknown[] })?.items ?? [];
       return list.map(mapTemplate);
     },
@@ -243,8 +243,8 @@ export function useDeleteSmsTemplate() {
 export function useSmsEvents() {
   return useQuery({
     queryKey: smsKeys.events,
-    queryFn: async () => {
-      const res = await http.get<{ items?: unknown[]; can_edit?: boolean }>('/v1/reseller/sms-center/events');
+    queryFn: async ({ signal }) => {
+      const res = await http.get<{ items?: unknown[]; can_edit?: boolean }>('/v1/reseller/sms-center/events', undefined, signal);
       return { items: (res?.items ?? []).map(mapEvent), canEdit: Boolean(res?.can_edit) };
     },
   });

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { Button } from '@/components/ui/button';
@@ -16,15 +17,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useSaveTemplate } from '../hooks/use-content-cms';
 import { CmsImage } from './CmsImage';
 import { MediaUploadButton } from './MediaUploadButton';
-import type { LandingTemplate, TemplateInput, TemplatePriceType } from '../types';
+import { templateFormSchema, type TemplateFormValues } from '../schemas/content-cms.schema';
+import type { LandingTemplate, TemplatePriceType } from '../types';
 
 export const PRICE_TYPES: TemplatePriceType[] = ['Free', 'Paid', 'Premium'];
 
-function toForm(tpl: LandingTemplate | null): TemplateInput {
+function toForm(tpl: LandingTemplate | null): TemplateFormValues {
   const priceType = PRICE_TYPES.find((p) => p === tpl?.priceType) ?? 'Free';
   return {
     title: tpl?.title ?? '',
@@ -53,8 +55,11 @@ export function TemplateDialog({
   editing: LandingTemplate | null;
   categories: string[];
 }) {
-  const t = useTranslations();
-  const form = useForm<TemplateInput>({ defaultValues: toForm(null) });
+  const { t, te } = useLocale();
+  const form = useForm<TemplateFormValues>({
+    resolver: zodResolver(templateFormSchema),
+    defaultValues: toForm(null),
+  });
   const save = useSaveTemplate(editing?.id ?? null);
 
   useEffect(() => {
@@ -64,6 +69,10 @@ export function TemplateDialog({
   const priceType = form.watch('price_type');
   const image = form.watch('image');
   const err = form.formState.errors;
+  const errorOf = (key: keyof TemplateFormValues, className = 'text-xs text-destructive') => {
+    const message = err[key]?.message;
+    return typeof message === 'string' ? <p className={className}>{te(message)}</p> : null;
+  };
 
   const submit = form.handleSubmit((v) =>
     save.mutate(
@@ -97,59 +106,40 @@ export function TemplateDialog({
               : t('platform.cms.templates.newTitle', 'New template')}
           </DialogTitle>
         </DialogHeader>
-        <form id="template-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form id="template-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="tpl-title">
               {t('platform.cms.templates.fieldTitle', 'Template name')}
             </Label>
             <Input
               id="tpl-title"
-              aria-invalid={Boolean(err.title)}
+              aria-invalid={Boolean(err.title) || undefined}
               placeholder={t(
                 'platform.cms.templates.titlePlaceholder',
                 'e.g. TrendyNet ISP Premium',
               )}
-              {...form.register('title', {
-                validate: (v) => {
-                  const n = v.trim().length;
-                  if (n === 0)
-                    return t('platform.cms.templates.titleRequired', 'Template name is required');
-                  if (n < 3)
-                    return t(
-                      'platform.cms.templates.titleMin',
-                      'Name must be at least 3 characters',
-                    );
-                  if (n > 255)
-                    return t('platform.cms.blogs.titleMax', 'Title cannot exceed 255 characters');
-                  return true;
-                },
-              })}
+              {...form.register('title')}
             />
-            {err.title ? <p className="text-destructive text-xs">{err.title.message}</p> : null}
+            {errorOf('title')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tpl-category">{t('platform.cms.fieldCategory', 'Category')}</Label>
             <Input
               id="tpl-category"
               list="tpl-categories"
-              aria-invalid={Boolean(err.category)}
+              aria-invalid={Boolean(err.category) || undefined}
               placeholder={t(
                 'platform.cms.templates.categoryPlaceholder',
                 'e.g. Broadband, ERP & Billing',
               )}
-              {...form.register('category', {
-                validate: (v) =>
-                  v.trim() !== '' || t('platform.cms.categoryRequired', 'Category is required'),
-              })}
+              {...form.register('category')}
             />
             <datalist id="tpl-categories">
               {categories.map((c) => (
                 <option key={c} value={c} />
               ))}
             </datalist>
-            {err.category ? (
-              <p className="text-destructive text-xs">{err.category.message}</p>
-            ) : null}
+            {errorOf('category')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tpl-tech">
@@ -165,8 +155,10 @@ export function TemplateDialog({
               id="tpl-demo"
               type="url"
               placeholder="https://demo.example.com"
+              aria-invalid={Boolean(err.demo_url) || undefined}
               {...form.register('demo_url')}
             />
+            {errorOf('demo_url')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tpl-price-type">
@@ -195,24 +187,22 @@ export function TemplateDialog({
                 step="0.01"
                 min={0}
                 disabled={priceType === 'Free'}
-                aria-invalid={Boolean(err.price)}
+                aria-invalid={Boolean(err.price) || undefined}
                 placeholder="0.00"
-                {...form.register('price', {
-                  validate: (v) =>
-                    priceType === 'Free' ||
-                    v.trim() === '' ||
-                    Number(v) >= 0 ||
-                    t('platform.cms.templates.priceInvalid', 'Enter a valid price'),
-                })}
+                {...form.register('price')}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="tpl-sort">{t('platform.cms.fieldSortOrder', 'Sort order')}</Label>
-              <Input id="tpl-sort" type="number" {...form.register('sort_order')} />
+              <Input
+                id="tpl-sort"
+                type="number"
+                aria-invalid={Boolean(err.sort_order) || undefined}
+                {...form.register('sort_order')}
+              />
             </div>
-            {err.price ? (
-              <p className="text-destructive col-span-2 text-xs">{err.price.message}</p>
-            ) : null}
+            {errorOf('price', 'text-destructive col-span-2 text-xs')}
+            {errorOf('sort_order', 'text-destructive col-span-2 text-xs')}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="tpl-image">

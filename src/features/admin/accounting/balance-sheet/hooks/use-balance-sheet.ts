@@ -53,9 +53,9 @@ function mapBalanceSheet(d: Row): BalanceSheetData {
 export function useBalanceSheet(asOf: string) {
   const query = useQuery({
     queryKey: [...accountingKeys.balanceSheet, { asOf }],
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       mapBalanceSheet(
-        (await http.get<Row>('/v1/accounting/balance-sheet', { as_of: asOf || undefined })) ?? {},
+        (await http.get<Row>('/v1/accounting/balance-sheet', { as_of: asOf || undefined }, signal)) ?? {},
       ),
     placeholderData: keepPreviousData,
   });

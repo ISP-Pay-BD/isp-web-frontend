@@ -34,6 +34,12 @@ import {
   Wallet,
   BellRing,
   Quote,
+  FileText,
+  ShoppingBag,
+  Clock,
+  ShieldCheck,
+  Wifi,
+  Smartphone,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { errorMessage } from '@/lib/api/utils/error-handler';
@@ -48,8 +54,11 @@ import {
   useSoftwareSettings,
   useUpdateGeneralSettings,
   useUploadBrandingImage,
+  isNotFound,
 } from '../hooks/use-settings';
 import { SettingsGroupForm } from '../components/SettingsGroupForm';
+import { EmailTemplatesTab } from '../components/EmailTemplatesTab';
+import { ShopSettingsTab } from '../components/ShopSettingsTab';
 import type { GeneralSettings, SettingsGroup, SettingsGroupId } from '../types';
 import { useMovieServers, useTestMovieServer, type ProbeResult } from '@/features/admin/movie-servers/hooks/use-movie-servers';
 
@@ -166,6 +175,24 @@ export function SettingsPage() {
               <TabsTrigger value="servers" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                 <Server className="h-3.5 w-3.5" /> {t('admin.settings.page.tabMedia', 'Media Servers')}
               </TabsTrigger>
+              <TabsTrigger value="email" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <FileText className="h-3.5 w-3.5" /> {t('admin.settings.page.tabEmail', 'Email Templates')}
+              </TabsTrigger>
+              <TabsTrigger value="shop" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <ShoppingBag className="h-3.5 w-3.5" /> {t('admin.settings.page.tabShop', 'Shop')}
+              </TabsTrigger>
+              <TabsTrigger value="cron" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Clock className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCron', 'Cron Jobs')}
+              </TabsTrigger>
+              <TabsTrigger value="radius" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <ShieldCheck className="h-3.5 w-3.5" /> {t('admin.settings.page.tabRadius', 'RADIUS')}
+              </TabsTrigger>
+              <TabsTrigger value="captive_portal" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Wifi className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCaptive', 'Captive Portal')}
+              </TabsTrigger>
+              <TabsTrigger value="app_version" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <Smartphone className="h-3.5 w-3.5" /> {t('admin.settings.page.tabAppVersion', 'App Version')}
+              </TabsTrigger>
             </>
           )}
         </TabsList>
@@ -190,6 +217,17 @@ export function SettingsPage() {
             <TabsContent value="servers" className="space-y-4">
               <MediaServersPanel />
             </TabsContent>
+            <TabsContent value="email" className="space-y-4">
+              <EmailTemplatesTab />
+            </TabsContent>
+            <TabsContent value="shop" className="space-y-4">
+              <ShopSettingsTab />
+            </TabsContent>
+            {OPTIONAL_TABS.map((group) => (
+              <TabsContent key={group} value={group} className="space-y-4">
+                <OptionalGroupTab group={group} />
+              </TabsContent>
+            ))}
           </>
         )}
       </Tabs>
@@ -227,6 +265,14 @@ function RibbonCard({
   );
 }
 
+/** Tenant-admin only groups (PHP hides them from resellers); mounted only while their tab is open. */
+const OPTIONAL_TABS = ['cron', 'radius', 'captive_portal', 'app_version'] as const satisfies readonly SettingsGroupId[];
+
+function OptionalGroupTab({ group }: { group: SettingsGroupId }) {
+  const query = useSettingsGroup(group);
+  return <GroupTab group={group} query={query} />;
+}
+
 function GroupTab({
   group,
   query,
@@ -236,6 +282,14 @@ function GroupTab({
 }) {
   const t = useTranslations();
   if (query.isLoading) return <PageSkeleton variant="form" />;
+  if (query.isError && isNotFound(query.error)) {
+    return (
+      <EmptyState
+        title={t('admin.settings.page.groupUnavailable', 'Not available on the server yet')}
+        description={t('admin.settings.page.groupUnavailableHint', 'This settings group has not been enabled on the backend yet. It will appear here once it is.')}
+      />
+    );
+  }
   if (query.isError || !query.data) {
     return (
       <EmptyState variant="error"
@@ -339,6 +393,7 @@ function GeneralTab({ initial }: { initial: GeneralSettings }) {
           <div className="p-4 rounded-xl border border-border/80 bg-background/90 shadow-inner space-y-3 font-sans">
             <div className="flex items-start gap-3 border-b border-border/60 pb-3">
               {g.logoUrl ? (
+                // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={g.logoUrl} alt={t('admin.settings.general.logoAlt', 'Logo')} className="h-10 w-10 rounded object-contain border border-border/60 bg-white" />
               ) : null}

@@ -11,20 +11,20 @@ const AREAS = ['admin', 'areas'] as const;
 export function useAreas(params: { page: number; perPage: number; search?: string; status?: string }) {
   return useQuery({
     queryKey: [...AREAS, 'list', params],
-    queryFn: () => areasApi.list(params),
+    queryFn: ({ signal }) => areasApi.list(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });
 }
 
 export function useAreaSummary() {
-  return useQuery({ queryKey: [...AREAS, 'summary'], queryFn: areasApi.summary });
+  return useQuery({ queryKey: [...AREAS, 'summary'], queryFn: ({ signal }) => areasApi.summary(signal) });
 }
 
 export function useSubAreas(areaId: string | null, page: number, perPage: number) {
   return useQuery({
     queryKey: [...AREAS, 'sub', areaId, page, perPage],
-    queryFn: () => areasApi.subAreas(areaId as string, page, perPage),
+    queryFn: ({ signal }) => areasApi.subAreas(areaId as string, page, perPage, signal),
     enabled: Boolean(areaId),
     placeholderData: keepPreviousData,
   });

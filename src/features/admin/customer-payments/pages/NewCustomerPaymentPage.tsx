@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { formatBdtWithSymbol, formatRelativeDays } from '@/lib/format';
+import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
 
 /** Billing month names in the backend's `month` format (PHP date('F')). */
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en', { month: 'long' }));
@@ -44,6 +45,7 @@ const FIELD_MAP: Record<string, keyof PaymentFormValues> = {
 };
 
 export function NewCustomerPaymentPage() {
+  const paymentsBase = usePaymentsBasePath();
   const router = useRouter();
   const { t, te, locale } = useLocale();
   const createMutation = useCreateCustomerPayment();
@@ -131,7 +133,7 @@ export function NewCustomerPaymentPage() {
         trxId: values.trxId,
         note: values.note,
       });
-      router.push(res?.id ? `/admin/customer-payments/${res.id}/pos` : '/admin/customer-payments');
+      router.push(res?.id ? `${paymentsBase}/${res.id}/pos` : paymentsBase);
     } catch (err) {
       // The global mutation handler already toasts the message; map the
       // backend's field errors (snake_case contract names) onto the form.
@@ -151,7 +153,7 @@ export function NewCustomerPaymentPage() {
   return (
     <div className="w-full space-y-6 pb-16">
       <PageHero className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" aria-label={presetId ? t('admin.customerPayments.form.backToCustomer', 'Back to customer') : t('admin.customerPayments.form.backToPayments', 'Back to payments')} render={<Link href={presetId ? `/admin/customers/${presetId}` : '/admin/customer-payments'} />}><ArrowLeft className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label={presetId ? t('admin.customerPayments.form.backToCustomer', 'Back to customer') : t('admin.customerPayments.form.backToPayments', 'Back to payments')} render={<Link href={presetId ? `/admin/customers/${presetId}` : paymentsBase} />}><ArrowLeft className="h-4 w-4" /></Button>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t('admin.customerPayments.form.title', 'Record Payment')}</h1>
           <p className="text-muted-foreground text-sm">{t('admin.customerPayments.form.subtitle', 'Log a customer collection — cash, mobile wallet or bank.')}</p>
@@ -248,7 +250,7 @@ export function NewCustomerPaymentPage() {
                 {createMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
                 {t('admin.customerPayments.form.save', 'Save Payment')}
               </Button>
-              <Button type="button" variant="outline" render={<Link href="/admin/customer-payments" />}>{t('admin.customerPayments.form.cancel', 'Cancel')}</Button>
+              <Button type="button" variant="outline" render={<Link href={paymentsBase} />}>{t('admin.customerPayments.form.cancel', 'Cancel')}</Button>
             </div>
           </CardContent>
         </Card>

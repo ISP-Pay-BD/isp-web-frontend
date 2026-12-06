@@ -4,7 +4,12 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User, UserRole } from '@/types/auth';
 import { clearAuthCookie, setAuthCookie } from '@/lib/auth/session-cookie';
-import { ensureAccessToken, getMemoryAccessToken, registerAuthHandlers, setMemoryAccessToken } from '@/lib/api/client';
+import {
+  ensureAccessToken,
+  getMemoryAccessToken,
+  registerAuthHandlers,
+  setMemoryAccessToken,
+} from '@/lib/api/client';
 import { queryClient } from '@/lib/query-client';
 
 import { authService } from '@/lib/api/services/auth.service';
@@ -23,6 +28,15 @@ interface AuthState {
   logout: () => void;
   syncSessionCookie: () => void;
   role: () => UserRole | null;
+}
+
+/**
+ * Full page load of the login page (not a client-side route change), so every in-memory
+ * session cache is dropped. Same navigation as `location.assign('/login?expired=1')`; the URL is
+ * made absolute against the current origin because this runs outside React (no router here).
+ */
+function hardRedirectToExpiredLogin(): void {
+  window.location.assign(new URL('/login?expired=1', window.location.origin).href);
 }
 
 /**
@@ -53,7 +67,7 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           get().logout();
           if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-            window.location.assign('/login?expired=1');
+            hardRedirectToExpiredLogin();
           }
           return false;
         }
@@ -132,7 +146,7 @@ registerAuthHandlers({
   onSessionExpired: () => {
     useAuthStore.getState().logout();
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-      window.location.assign('/login?expired=1');
+      hardRedirectToExpiredLogin();
     }
   },
 });

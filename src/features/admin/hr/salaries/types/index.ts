@@ -11,6 +11,10 @@ export interface SalaryPaymentItem {
   month: string;
   status: PaymentStatus;
   paidVia: string;
+  /** Transaction reference (empty when the list does not return it). */
+  methodTrx: string;
+  /** Pay-period year (falls back to the paid/created year). */
+  year: number;
   paidAt: string;
   createdAt: string;
 }

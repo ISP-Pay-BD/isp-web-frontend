@@ -24,8 +24,8 @@ export function usePops({ page, pageSize, search, status }: PopListParams) {
   const params = { page, per_page: pageSize, search: search || undefined, status: status || undefined };
   return useQuery({
     queryKey: popKeys.list(params),
-    queryFn: async () => {
-      const res = await adminService.getPops(params);
+    queryFn: async ({ signal }) => {
+      const res = await adminService.getPops(params, signal);
       return { items: res.items.map(mapPop), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -43,8 +43,8 @@ export function usePopFunding(popId: string | null, { page, pageSize, type }: Po
   const params = { page, per_page: pageSize, type: type || undefined };
   return useQuery({
     queryKey: popKeys.funding(popId ?? '', params),
-    queryFn: async () => {
-      const res = await adminService.getPopFunding(popId as string, params);
+    queryFn: async ({ signal }) => {
+      const res = await adminService.getPopFunding(popId as string, params, signal);
       return { items: res.items.map(mapFundingEntry), meta: res.meta, summary: mapFundingSummary(res.raw.summary) };
     },
     enabled: Boolean(popId),

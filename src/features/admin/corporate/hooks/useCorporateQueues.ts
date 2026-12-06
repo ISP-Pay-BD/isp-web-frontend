@@ -60,8 +60,8 @@ export function useCorporateQueues(
   };
   return useQuery({
     queryKey: corporateKeys.list(routerId, params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/routers/${routerId}/corporate-queues`, params, { listKey: 'queues' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/routers/${routerId}/corporate-queues`, params, { listKey: 'queues', signal });
       const s = (res.raw.summary ?? {}) as Record<string, unknown>;
       const summary: QueueSummary = { total: num(s.total), linked: num(s.linked), unlinked: num(s.unlinked), disabled: num(s.disabled) };
       return { items: res.items.map(mapQueue), meta: res.meta, summary };
@@ -105,8 +105,8 @@ export interface Option {
 export function usePackageOptions(enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'corporate-queues', 'package-options'],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/packages', { limit: 100, status: 'active' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/packages', { limit: 100, status: 'active' }, { signal });
       return res.items.map((raw): Option => {
         const r = (raw ?? {}) as Record<string, unknown>;
         return { id: str(r.id), name: str(r.package_name ?? r.name) };
@@ -121,8 +121,8 @@ export function usePackageOptions(enabled: boolean) {
 export function useAreaOptions(enabled: boolean) {
   return useQuery({
     queryKey: ['admin', 'corporate-queues', 'area-options'],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/areas', { limit: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/areas', { limit: 100 }, { signal });
       return res.items.map((raw): Option => {
         const r = (raw ?? {}) as Record<string, unknown>;
         return { id: str(r.id), name: str(r.area_name ?? r.name) };

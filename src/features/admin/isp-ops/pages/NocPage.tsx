@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -29,7 +31,8 @@ import {
 import { useNetOpsOptions, type PickOption } from '../hooks/use-network-ops';
 import { useServerTable } from '../hooks/use-server-table';
 import { OptionSelect, fmtDateTime } from '../components/NetOpsControls';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { nocFormSchema, type NocFormValues } from '../schemas/net-ops.schema';
 
 import { formatCount } from '@/lib/format';
 const severityClass: Record<NocSeverity, string> = {
@@ -85,17 +88,17 @@ function useNocLabels() {
 /** "2026-10-11 09:30:00" ⇄ datetime-local "2026-10-11T09:30". */
 const toLocalInput = (v: string | null) => (v ? v.slice(0, 16).replace(' ', 'T') : '');
 
-interface IncidentForm {
-  kind: NocKind;
-  title: string;
-  description: string;
-  severity: NocSeverity;
-  status: string;
-  routerIds: string[];
-  areaIds: string[];
-  startsAt: string;
-  endsAt: string;
-}
+const emptyIncident = (kind: NocKind): NocFormValues => ({
+  kind,
+  title: '',
+  description: '',
+  severity: 'minor',
+  status: NOC_STATUSES[kind][0],
+  routerIds: [],
+  areaIds: [],
+  startsAt: '',
+  endsAt: '',
+});
 
 function ToggleChips({ options, value, onChange }: { options: PickOption[]; value: string[]; onChange: (v: string[]) => void }) {
   const t = useTranslations();
@@ -123,7 +126,7 @@ function ToggleChips({ options, value, onChange }: { options: PickOption[]; valu
 }
 
 export function NocPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const labels = useNocLabels();
   const table = useServerTable();
   const [statusFilter, setStatusFilter] = useState('open');
@@ -131,23 +134,34 @@ export function NocPage() {
   const summary = useNocSummary();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<NocIncident | null>(null);
-  const [form, setForm] = useState<IncidentForm | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NocIncident | null>(null);
   const options = useNetOpsOptions(modalOpen);
   const save = useSaveNocIncident();
   const remove = useDeleteNocIncident();
 
-  const set = (patch: Partial<IncidentForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<NocFormValues>({ resolver: zodResolver(nocFormSchema), defaultValues: emptyIncident('incident') });
+  const formKind = watch('kind');
+  const errorOf = (key: keyof NocFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const openCreate = (kind: NocKind) => {
     setEditing(null);
-    setForm({ kind, title: '', description: '', severity: 'minor', status: NOC_STATUSES[kind][0], routerIds: [], areaIds: [], startsAt: '', endsAt: '' });
+    reset(emptyIncident(kind));
     setModalOpen(true);
   };
 
   const openEdit = (i: NocIncident) => {
     setEditing(i);
-    setForm({
+    reset({
       kind: i.kind,
       title: i.title,
       description: i.description ?? '',
@@ -161,9 +175,7 @@ export function NocPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form) return;
+  const handleSave = (form: NocFormValues) => {
     save.mutate(
       {
         id: editing?.id,
@@ -288,7 +300,7 @@ export function NocPage() {
           })
         : t('common.loading', 'Loading…'), icon: AlertTriangle, tone: 'text-amber-500', text: 'text-foreground' },
   ];
-  const statusOptions = form ? NOC_STATUSES[form.kind].map((v) => ({ value: v, label: labels.status(v) })) : [];
+  const statusOptions = NOC_STATUSES[formKind].map((v) => ({ value: v, label: labels.status(v) }));
 
   return (
     <div className="space-y-6">
@@ -385,56 +397,73 @@ export function NocPage() {
             <DialogTitle>
               {editing
                 ? t('common.edit', 'Edit')
-                : form?.kind === 'maintenance'
+                : formKind === 'maintenance'
                   ? t('admin.ops.noc.scheduleWindow', 'Schedule Maintenance Window')
                   : t('admin.ops.noc.reportIncident', 'Report Incident')}
             </DialogTitle>
             <DialogDescription>{t('admin.ops.noc.formDesc', 'Affected routers and areas come from your network inventory.')}</DialogDescription>
           </DialogHeader>
-          {form && (
-            <form onSubmit={handleSave} className="space-y-4 py-2">
+          {modalOpen && (
+            <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 py-2">
               <div className="space-y-1.5">
                 <Label htmlFor="noc-title">{t('admin.ops.noc.fieldTitle', 'Title *')}</Label>
-                <Input id="noc-title" value={form.title} onChange={(e) => set({ title: e.target.value })} required />
+                <Input id="noc-title" {...register('title')} aria-invalid={Boolean(errors.title) || undefined} />
+                {errorOf('title')}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="noc-severity">{t('admin.ops.noc.colSeverity', 'Severity')}</Label>
-                  <OptionSelect
-                    id="noc-severity"
-                    value={form.severity}
-                    onChange={(v) => set({ severity: (v || 'minor') as NocSeverity })}
-                    options={(['minor', 'major', 'critical'] as const).map((v) => ({ value: v, label: labels.severity(v) }))}
-                    placeholder={t('admin.ops.noc.colSeverity', 'Severity')}
+                  <Controller
+                    control={control}
+                    name="severity"
+                    render={({ field }) => (
+                      <OptionSelect
+                        id="noc-severity"
+                        value={field.value}
+                        onChange={(v) => field.onChange((v || 'minor') as NocSeverity)}
+                        options={(['minor', 'major', 'critical'] as const).map((v) => ({ value: v, label: labels.severity(v) }))}
+                        placeholder={t('admin.ops.noc.colSeverity', 'Severity')}
+                      />
+                    )}
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="noc-status">{t('admin.customers.list.statusLabel', 'Status')}</Label>
-                  <OptionSelect id="noc-status" value={form.status} onChange={(v) => set({ status: v })} options={statusOptions} placeholder={t('admin.customers.list.statusLabel', 'Status')} />
+                  <Controller
+                    control={control}
+                    name="status"
+                    render={({ field }) => (
+                      <OptionSelect id="noc-status" value={field.value} onChange={field.onChange} options={statusOptions} placeholder={t('admin.customers.list.statusLabel', 'Status')} />
+                    )}
+                  />
+                  {errorOf('status')}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="noc-start">
                     {t('admin.ops.noc.fieldStarts', 'Starts')}
-                    {form.kind === 'maintenance' ? ' *' : ''}
+                    {formKind === 'maintenance' ? ' *' : ''}
                   </Label>
-                  <Input id="noc-start" type="datetime-local" value={form.startsAt} onChange={(e) => set({ startsAt: e.target.value })} required={form.kind === 'maintenance'} />
+                  <Input id="noc-start" type="datetime-local" {...register('startsAt')} aria-invalid={Boolean(errors.startsAt) || undefined} />
+                  {errorOf('startsAt')}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="noc-end">{t('admin.ops.noc.fieldEnds', 'Ends')}</Label>
-                  <Input id="noc-end" type="datetime-local" value={form.endsAt} onChange={(e) => set({ endsAt: e.target.value })} />
+                  <Input id="noc-end" type="datetime-local" {...register('endsAt')} aria-invalid={Boolean(errors.endsAt) || undefined} />
+                  {errorOf('endsAt')}
                 </div>
               </div>
               <div className="space-y-1.5">
                 <Label>{t('admin.ops.noc.affectedRouters', 'Affected routers')}</Label>
-                <ToggleChips options={options.data?.routers ?? []} value={form.routerIds} onChange={(v) => set({ routerIds: v })} />
+                <Controller control={control} name="routerIds" render={({ field }) => <ToggleChips options={options.data?.routers ?? []} value={field.value} onChange={field.onChange} />} />
               </div>
               <div className="space-y-1.5">
                 <Label>{t('admin.ops.noc.affectedAreas', 'Affected areas')}</Label>
-                <ToggleChips options={options.data?.areas ?? []} value={form.areaIds} onChange={(v) => set({ areaIds: v })} />
+                <Controller control={control} name="areaIds" render={({ field }) => <ToggleChips options={options.data?.areas ?? []} value={field.value} onChange={field.onChange} />} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="noc-desc">{t('admin.ops.noc.fieldDescription', 'Description')}</Label>
-                <Textarea id="noc-desc" value={form.description} onChange={(e) => set({ description: e.target.value })} rows={3} />
+                <Textarea id="noc-desc" {...register('description')} rows={3} />
+                {errorOf('description')}
               </div>
               <DialogFooter className="pt-2">
                 <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>

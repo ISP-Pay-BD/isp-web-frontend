@@ -21,6 +21,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { waStatusLabel } from '../components/wa-labels';
 import { WhatsAppNavLinks } from './WhatsAppInboxPage';
 import { useRestartWahaSession, useSaveWhatsAppSettings, useWhatsAppSettings } from '../hooks/use-whatsapp';
+import { EmbeddedSignupButton } from '../components/EmbeddedSignupButton';
 import { metaFormFrom, type WaMetaForm } from '../types';
 
 type ToggleKey = keyof Pick<WaMetaForm, 'utilityEnabled' | 'authenticationEnabled' | 'marketingEnabled' | 'aiEnabled'>;
@@ -168,6 +169,11 @@ export function WhatsAppSettingsPage() {
               </div>
             </div>
             <CardDescription>{t('admin.whatsapp.settings.metaDesc', 'Official WhatsApp Business Platform credentials & webhook')}</CardDescription>
+            {canEdit && cfg.metaAppId && cfg.metaConfigId ? (
+              <div className="pt-2">
+                <EmbeddedSignupButton appId={cfg.metaAppId} configId={cfg.metaConfigId} />
+              </div>
+            ) : null}
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

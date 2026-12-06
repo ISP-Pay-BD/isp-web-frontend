@@ -106,8 +106,8 @@ export interface BillingPackageOption {
 export function useBillingCustomerOptions(search: string, enabled = true) {
   return useQuery({
     queryKey: [...billingConfigKeys.customerOptions, search],
-    queryFn: async (): Promise<BillingCustomerOption[]> => {
-      const rows = await http.get<Raw[]>(`${BASE}/customer-options`, { search: search || undefined });
+    queryFn: async ({ signal }): Promise<BillingCustomerOption[]> => {
+      const rows = await http.get<Raw[]>(`${BASE}/customer-options`, { search: search || undefined }, signal);
       return (rows ?? []).map((r) => ({
         id: num(r.id),
         name: str(r.name),
@@ -126,8 +126,8 @@ export function useBillingCustomerOptions(search: string, enabled = true) {
 export function useBillingPackageOptions() {
   return useQuery({
     queryKey: billingConfigKeys.packageOptions,
-    queryFn: async (): Promise<BillingPackageOption[]> => {
-      const rows = await http.get<Raw[]>(`${BASE}/package-options`);
+    queryFn: async ({ signal }): Promise<BillingPackageOption[]> => {
+      const rows = await http.get<Raw[]>(`${BASE}/package-options`, undefined, signal);
       return (rows ?? []).map((r) => ({ id: num(r.id), name: str(r.name), price: num(r.price), active: Boolean(r.active) }));
     },
     staleTime: 60_000,
@@ -180,7 +180,7 @@ function mapPolicy(r: Raw): BillingPolicy {
 export function useBillingPolicy() {
   return useQuery({
     queryKey: billingConfigKeys.policy,
-    queryFn: async () => mapPolicy(await http.get<Raw>(`${BASE}/policies`)),
+    queryFn: async ({ signal }) => mapPolicy(await http.get<Raw>(`${BASE}/policies`, undefined, signal)),
   });
 }
 
@@ -260,8 +260,8 @@ function mapPreviewSection(x: unknown): PolicyPreviewSection {
 export function useBillingPolicyPreview() {
   return useQuery({
     queryKey: billingConfigKeys.policyPreview,
-    queryFn: async (): Promise<PolicyPreview> => {
-      const r = await http.get<Raw>(`${BASE}/policies/preview`);
+    queryFn: async ({ signal }): Promise<PolicyPreview> => {
+      const r = await http.get<Raw>(`${BASE}/policies/preview`, undefined, signal);
       const sec = (k: string) => (r[k] ?? {}) as Raw;
       const c = sec('charges');
       return {
@@ -327,13 +327,13 @@ function mapPolicyCharge(r: Raw): PolicyCharge {
 export function usePolicyCharges(p: ListParams & { status: string; kind: string }) {
   return useQuery({
     queryKey: [...billingConfigKeys.policyCharges, p],
-    queryFn: async (): Promise<Paged<PolicyCharge>> => {
+    queryFn: async ({ signal }): Promise<Paged<PolicyCharge>> => {
       const res = await http.getPage<Raw>(
         `${BASE}/policy-charges`,
         listQuery(p, {
           status: p.status !== 'all' ? p.status : undefined,
           kind: p.kind !== 'all' ? p.kind : undefined,
-        }),
+        }), { signal },
       );
       return { items: res.items.map(mapPolicyCharge), meta: res.meta };
     },
@@ -410,7 +410,7 @@ function mapTax(r: Raw): TaxConfig {
 export function useTaxConfig() {
   return useQuery({
     queryKey: billingConfigKeys.tax,
-    queryFn: async () => mapTax(await http.get<Raw>(`${BASE}/tax`)),
+    queryFn: async ({ signal }) => mapTax(await http.get<Raw>(`${BASE}/tax`, undefined, signal)),
   });
 }
 
@@ -461,12 +461,12 @@ export function useProrationQuote(p: ProrationParams) {
   const ready = Boolean(p.customerId && p.packageId && p.changeDate);
   return useQuery({
     queryKey: [...billingConfigKeys.proration, p],
-    queryFn: async (): Promise<ProrationQuote> => {
+    queryFn: async ({ signal }): Promise<ProrationQuote> => {
       const r = await http.get<Raw>(`${BASE}/proration`, {
         customer_id: p.customerId,
         package_id: p.packageId,
         change_date: p.changeDate,
-      });
+      }, signal);
       const c = (r.customer ?? {}) as Raw;
       const pkg = (x: unknown) => {
         const o = (x ?? {}) as Raw;
@@ -564,8 +564,8 @@ function mapDeposit(r: Raw): Deposit {
 export function useDeposits(p: ListParams & { status: string }) {
   return useQuery({
     queryKey: [...billingConfigKeys.deposits, 'list', p],
-    queryFn: async (): Promise<Paged<Deposit>> => {
-      const res = await http.getPage<Raw>(`${BASE}/deposits`, listQuery(p, { status: p.status !== 'all' ? p.status : undefined }));
+    queryFn: async ({ signal }): Promise<Paged<Deposit>> => {
+      const res = await http.getPage<Raw>(`${BASE}/deposits`, listQuery(p, { status: p.status !== 'all' ? p.status : undefined }), { signal });
       return { items: res.items.map(mapDeposit), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -575,8 +575,8 @@ export function useDeposits(p: ListParams & { status: string }) {
 export function useDepositSummary() {
   return useQuery({
     queryKey: [...billingConfigKeys.deposits, 'summary'],
-    queryFn: async (): Promise<DepositSummary> => {
-      const r = await http.get<Raw>(`${BASE}/deposits/summary`);
+    queryFn: async ({ signal }): Promise<DepositSummary> => {
+      const r = await http.get<Raw>(`${BASE}/deposits/summary`, undefined, signal);
       return {
         totalCount: num(r.total_count),
         heldTotal: num(r.held_total),
@@ -594,8 +594,8 @@ export function useDepositSummary() {
 export function useDepositDetail(id: number | null) {
   return useQuery({
     queryKey: [...billingConfigKeys.deposits, 'detail', id],
-    queryFn: async (): Promise<Deposit & { events: DepositEvent[] }> => {
-      const r = await http.get<Raw>(`${BASE}/deposits/${id}`);
+    queryFn: async ({ signal }): Promise<Deposit & { events: DepositEvent[] }> => {
+      const r = await http.get<Raw>(`${BASE}/deposits/${id}`, undefined, signal);
       const events = Array.isArray(r.events) ? (r.events as Raw[]) : [];
       return {
         ...mapDeposit(r),
@@ -699,8 +699,8 @@ function mapCredit(r: Raw): CreditNote {
 export function useCreditNotes(p: ListParams & { customerId: number | null }, enabled = true) {
   return useQuery({
     queryKey: [...billingConfigKeys.credits, 'list', p],
-    queryFn: async (): Promise<Paged<CreditNote>> => {
-      const res = await http.getPage<Raw>(`${BASE}/credits`, listQuery(p, { customer_id: p.customerId ?? undefined }));
+    queryFn: async ({ signal }): Promise<Paged<CreditNote>> => {
+      const res = await http.getPage<Raw>(`${BASE}/credits`, listQuery(p, { customer_id: p.customerId ?? undefined }), { signal });
       return { items: res.items.map(mapCredit), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -711,8 +711,8 @@ export function useCreditNotes(p: ListParams & { customerId: number | null }, en
 export function useCreditBalances(p: ListParams, enabled = true) {
   return useQuery({
     queryKey: [...billingConfigKeys.credits, 'balances', p],
-    queryFn: async (): Promise<Paged<CreditBalance>> => {
-      const res = await http.getPage<Raw>(`${BASE}/credits/balances`, listQuery(p));
+    queryFn: async ({ signal }): Promise<Paged<CreditBalance>> => {
+      const res = await http.getPage<Raw>(`${BASE}/credits/balances`, listQuery(p), { signal });
       return {
         items: res.items.map((r) => ({
           customerId: num(r.customer_id),
@@ -733,8 +733,8 @@ export function useCreditBalances(p: ListParams, enabled = true) {
 export function useCreditSummary() {
   return useQuery({
     queryKey: [...billingConfigKeys.credits, 'summary'],
-    queryFn: async (): Promise<CreditSummary> => {
-      const r = await http.get<Raw>(`${BASE}/credits/summary`);
+    queryFn: async ({ signal }): Promise<CreditSummary> => {
+      const r = await http.get<Raw>(`${BASE}/credits/summary`, undefined, signal);
       return {
         notesCount: num(r.notes_count),
         customersCount: num(r.customers_count),
@@ -841,13 +841,13 @@ function mapContract(r: Raw): Contract {
 export function useContracts(p: ListParams & { status: string; expiringOnly: boolean; expiringWithin: number }) {
   return useQuery({
     queryKey: [...billingConfigKeys.contracts, 'list', p],
-    queryFn: async (): Promise<Paged<Contract>> => {
+    queryFn: async ({ signal }): Promise<Paged<Contract>> => {
       const res = await http.getPage<Raw>(
         `${BASE}/contracts`,
         listQuery(p, {
           status: p.status !== 'all' ? p.status : undefined,
           expiring_within: p.expiringOnly ? p.expiringWithin : undefined,
-        }),
+        }), { signal },
       );
       return { items: res.items.map(mapContract), meta: res.meta };
     },
@@ -858,8 +858,8 @@ export function useContracts(p: ListParams & { status: string; expiringOnly: boo
 export function useContractSummary() {
   return useQuery({
     queryKey: [...billingConfigKeys.contracts, 'summary'],
-    queryFn: async (): Promise<ContractSummary> => {
-      const r = await http.get<Raw>(`${BASE}/contracts/summary`);
+    queryFn: async ({ signal }): Promise<ContractSummary> => {
+      const r = await http.get<Raw>(`${BASE}/contracts/summary`, undefined, signal);
       return {
         total: num(r.total),
         active: num(r.active),
@@ -973,10 +973,10 @@ export function useCollections(p: CollectionsParams, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [...billingConfigKeys.collections, 'list', p],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Raw>(
         `${BASE}/collections-map`,
-        listQuery(p, { from: p.from, to: p.to, located: p.located !== 'all' ? p.located : undefined }),
+        listQuery(p, { from: p.from, to: p.to, located: p.located !== 'all' ? p.located : undefined }), { signal },
       );
       const s = (res.raw.summary ?? {}) as Raw;
       const summary: CollectionsSummary = {
@@ -1003,8 +1003,8 @@ export function useCollectionPoints(p: { from: string; to: string }, enabled = t
   return useQuery({
     enabled,
     queryKey: [...billingConfigKeys.collections, 'points', p],
-    queryFn: async () => {
-      const r = await http.get<Raw>(`${BASE}/collections-map/points`, { from: p.from, to: p.to });
+    queryFn: async ({ signal }) => {
+      const r = await http.get<Raw>(`${BASE}/collections-map/points`, { from: p.from, to: p.to }, signal);
       const items = Array.isArray(r.items) ? (r.items as Raw[]) : [];
       return { items: items.map(mapCollectionRow).filter((x) => x.located), truncated: Boolean(r.truncated) };
     },

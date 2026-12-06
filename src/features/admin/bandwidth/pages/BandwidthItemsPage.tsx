@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef, LegacyRow } from '@tanstack/react-table/legacy';
 import { Plus, Download, Package, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,7 +30,8 @@ import {
 } from '../hooks/useBandwidthCatalog';
 import type { BandwidthCatalogItem, BandwidthCategory } from '../types';
 import { FieldError, OptionSelect } from '../components/OptionSelect';
-import { activeLabel, downloadCsv, fieldErrorsOf, isoDay, type Translate } from '../utils';
+import { activeLabel, applyServerErrors, downloadCsv, isoDay, type Translate } from '../utils';
+import { itemFormSchema, type ItemFormValues } from '../schemas';
 
 const itemSearchFilter = (row: LegacyRow<BandwidthCatalogItem>, _columnId: string, filterValue: unknown) => {
   const q = String(filterValue ?? '').toLowerCase().trim();
@@ -228,6 +231,16 @@ export function BandwidthItemsPage() {
   );
 }
 
+const ITEM_API_FIELDS: Record<string, keyof ItemFormValues> = {
+  item_name: 'itemName',
+  category_id: 'categoryId',
+  subcategory_index: 'subcategoryIndex',
+  status: 'status',
+  unit: 'unitPrice',
+  vat: 'vat',
+  description: 'description',
+};
+
 function ItemForm({
   editing,
   categories,
@@ -239,35 +252,51 @@ function ItemForm({
   categoriesLoading: boolean;
   onDone: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const create = useCreateBandwidthItem();
   const update = useUpdateBandwidthItem();
-  const [form, setForm] = useState<ItemInput>({
-    itemName: editing?.itemName ?? '',
-    categoryId: editing?.categoryId ?? 0,
-    subcategoryIndex: editing?.subcategoryIndex ?? null,
-    status: editing?.status ?? 'active',
-    unitPrice: editing ? String(editing.unitPrice) : '',
-    vat: editing ? String(editing.vat) : '',
-    description: editing?.description ?? '',
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<ItemFormValues>({
+    resolver: zodResolver(itemFormSchema),
+    defaultValues: {
+      itemName: editing?.itemName ?? '',
+      categoryId: editing?.categoryId ? String(editing.categoryId) : '',
+      subcategoryIndex: editing?.subcategoryIndex == null ? '' : String(editing.subcategoryIndex),
+      status: editing?.status ?? 'active',
+      unitPrice: editing ? String(editing.unitPrice) : '',
+      vat: editing ? String(editing.vat) : '',
+      description: editing?.description ?? '',
+    },
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const errorOf = (key: keyof ItemFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? te(message) : undefined;
+  };
   const pending = create.isPending || update.isPending;
-  const subs = categories.find((c) => c.id === form.categoryId)?.subcategories ?? [];
+  const categoryId = Number(watch('categoryId')) || 0;
+  const subs = categories.find((c) => c.id === categoryId)?.subcategories ?? [];
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.categoryId) {
-      setErrors({ category_id: t('admin.bandwidth.items.selectCategoryError', 'Select a category') });
-      return;
-    }
-    setErrors({});
+  const submit = (values: ItemFormValues) => {
+    const form: ItemInput = {
+      ...values,
+      categoryId: Number(values.categoryId) || 0,
+      subcategoryIndex: values.subcategoryIndex === '' ? null : Number(values.subcategoryIndex),
+    };
     const callbacks = {
       onSuccess: () => {
         toast.success(editing ? t('admin.bandwidth.items.updated', 'Item updated') : t('admin.bandwidth.items.added', 'Item added'));
         onDone();
       },
-      onError: (err: unknown) => setErrors(fieldErrorsOf(err)),
+      onError: (err: unknown) => {
+        applyServerErrors(err, ITEM_API_FIELDS, setError);
+      },
     };
     if (editing) update.mutate({ ...form, id: editing.id }, callbacks);
     else create.mutate(form, callbacks);
@@ -286,62 +315,84 @@ function ItemForm({
         </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="space-y-3.5 pt-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-3.5 pt-2">
         <div className="space-y-1.5">
           <Label htmlFor="item-name" className="text-xs font-semibold">{t('admin.bandwidth.items.itemName', 'Item name *')}</Label>
-          <Input id="item-name" value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} className="text-xs h-9" required minLength={3} aria-invalid={Boolean(errors.item_name) || undefined} />
-          <FieldError message={errors.item_name} />
+          <Input id="item-name" {...register('itemName')} className="text-xs h-9" aria-invalid={Boolean(errors.itemName) || undefined} />
+          <FieldError message={errorOf('itemName')} />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.items.categoryReq', 'Category *')}</Label>
-            <OptionSelect
-              value={form.categoryId ? String(form.categoryId) : ''}
-              onChange={(v) => setForm({ ...form, categoryId: Number(v) || 0, subcategoryIndex: null })}
-              options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
-              placeholder={categoriesLoading ? t('common.loading', 'Loading…') : t('admin.bandwidth.items.selectCategory', 'Select category')}
-              disabled={Boolean(editing)}
-              invalid={Boolean(errors.category_id)}
+            <Controller
+              control={control}
+              name="categoryId"
+              render={({ field }) => (
+                <OptionSelect
+                  value={field.value}
+                  onChange={(v) => {
+                    field.onChange(v);
+                    setValue('subcategoryIndex', '');
+                  }}
+                  options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+                  placeholder={categoriesLoading ? t('common.loading', 'Loading…') : t('admin.bandwidth.items.selectCategory', 'Select category')}
+                  disabled={Boolean(editing)}
+                  invalid={Boolean(errors.categoryId)}
+                />
+              )}
             />
-            <FieldError message={errors.category_id} />
+            <FieldError message={errorOf('categoryId')} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.shared.subcategory', 'Sub-category')}</Label>
-            <OptionSelect
-              value={form.subcategoryIndex === null ? '' : String(form.subcategoryIndex)}
-              onChange={(v) => setForm({ ...form, subcategoryIndex: v === '' ? null : Number(v) })}
-              emptyLabel={t('admin.bandwidth.items.none', 'None')}
-              options={subs.map((s) => ({ value: String(s.index), label: s.name }))}
-              disabled={Boolean(editing) || subs.length === 0}
+            <Controller
+              control={control}
+              name="subcategoryIndex"
+              render={({ field }) => (
+                <OptionSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  emptyLabel={t('admin.bandwidth.items.none', 'None')}
+                  options={subs.map((s) => ({ value: String(s.index), label: s.name }))}
+                  disabled={Boolean(editing) || subs.length === 0}
+                  invalid={Boolean(errors.subcategoryIndex)}
+                />
+              )}
             />
-            <FieldError message={errors.subcategory_index} />
+            <FieldError message={errorOf('subcategoryIndex')} />
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="item-price" className="text-xs font-semibold">{t('admin.bandwidth.items.unitPrice', 'Unit price (BDT)')}</Label>
-            <Input id="item-price" type="number" min="0" step="any" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} className="text-xs h-9 font-mono font-bold" />
-            <FieldError message={errors.unit} />
+            <Input id="item-price" type="number" min="0" step="any" {...register('unitPrice')} className="text-xs h-9 font-mono font-bold" aria-invalid={Boolean(errors.unitPrice) || undefined} />
+            <FieldError message={errorOf('unitPrice')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="item-vat" className="text-xs font-semibold">{t('admin.bandwidth.shared.vatPct', 'VAT %')}</Label>
-            <Input id="item-vat" type="number" min="0" max="100" step="any" value={form.vat} onChange={(e) => setForm({ ...form, vat: e.target.value })} className="text-xs h-9 font-mono" />
-            <FieldError message={errors.vat} />
+            <Input id="item-vat" type="number" min="0" max="100" step="any" {...register('vat')} className="text-xs h-9 font-mono" aria-invalid={Boolean(errors.vat) || undefined} />
+            <FieldError message={errorOf('vat')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs font-semibold">{t('admin.bandwidth.shared.statusReq', 'Status *')}</Label>
-          <OptionSelect value={form.status} onChange={(v) => setForm({ ...form, status: v === 'inactive' ? 'inactive' : 'active' })} options={statusOptions(t)} />
-          <FieldError message={errors.status} />
+          <Controller
+            control={control}
+            name="status"
+            render={({ field }) => (
+              <OptionSelect value={field.value} onChange={(v) => field.onChange(v === 'inactive' ? 'inactive' : 'active')} options={statusOptions(t)} invalid={Boolean(errors.status)} />
+            )}
+          />
+          <FieldError message={errorOf('status')} />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="item-desc" className="text-xs font-semibold">{t('admin.bandwidth.shared.description', 'Description')}</Label>
-          <Textarea id="item-desc" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="text-xs" maxLength={500} />
-          <FieldError message={errors.description} />
+          <Textarea id="item-desc" rows={2} {...register('description')} className="text-xs" maxLength={500} aria-invalid={Boolean(errors.description) || undefined} />
+          <FieldError message={errorOf('description')} />
         </div>
 
         <div className="flex justify-end gap-2 pt-3 border-t">

@@ -1,0 +1,25 @@
+{
+  "validation": {
+    "at_most_40_characters": "সর্বোচ্চ ৪০ অক্ষর",
+    "between_1_and_500": "১ থেকে ৫০০-এর মধ্যে দিন",
+    "between_3_and_12": "৩ থেকে ১২-এর মধ্যে দিন",
+    "committed_rate_is_required": "কমিটেড রেট দিন",
+    "committed_rate_must_be_at_least_0_01_mbps": "কমিটেড রেট কমপক্ষে ০.০১ Mbps হতে হবে",
+    "end_date_cannot_be_before_the_start_date": "শেষের তারিখ শুরুর তারিখের আগে হতে পারে না",
+    "enter_a_day_from_1_to_28": "১ থেকে ২৮-এর মধ্যে একটি দিন দিন",
+    "enter_a_percent_from_0_to_100": "০ থেকে ১০০-এর মধ্যে শতাংশ দিন",
+    "enter_a_whole_number_of_mb": "MB পূর্ণ সংখ্যায় দিন",
+    "enter_whole_days_from_0_to_60": "০ থেকে ৬০-এর মধ্যে পূর্ণ দিন সংখ্যা দিন",
+    "enter_whole_days_from_0_to_90": "০ থেকে ৯০-এর মধ্যে পূর্ণ দিন সংখ্যা দিন",
+    "keep_this_under_150_characters": "১৫০ অক্ষরের মধ্যে রাখুন",
+    "letters_and_digits_only": "শুধু অক্ষর ও সংখ্যা দিন",
+    "reason_is_required": "কারণ লিখুন",
+    "select_an_add_on": "একটি অ্যাড-অন বাছাই করুন",
+    "select_the_device_item": "ডিভাইস আইটেম বাছাই করুন",
+    "select_the_source_location": "কোন লোকেশন থেকে যাবে তা বাছাই করুন",
+    "start_date_is_required": "শুরুর তারিখ দিন",
+    "uptime_target_is_required": "আপটাইম টার্গেট দিন",
+    "uptime_target_must_be_between_0_01_and_100": "আপটাইম টার্গেট ০.০১ থেকে ১০০-এর মধ্যে হতে হবে",
+    "use_a_duration_like_12h_or_1d": "12h বা 1d-এর মতো করে সময় লিখুন"
+  }
+}

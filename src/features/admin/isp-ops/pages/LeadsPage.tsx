@@ -2,6 +2,8 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import {
   Briefcase,
@@ -50,7 +52,8 @@ import { useServerTable } from '../hooks/use-server-table';
 import { OptionSelect, fmtDateTime } from '../components/NetOpsControls';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
+import { leadFormSchema, type LeadFormValues } from '../schemas/crm-ops.schema';
 const taka = (v: number) => `৳ ${formatCount(v)}`;
 
 const stageTone: Record<LeadStage, Tone> = {
@@ -62,18 +65,7 @@ const stageTone: Record<LeadStage, Tone> = {
   lost: 'neutral',
 };
 
-interface LeadForm {
-  name: string;
-  phone: string;
-  email: string;
-  company: string;
-  area: string;
-  address: string;
-  packageId: string;
-  ownerId: string;
-  otcQuote: string;
-  notes: string;
-}
+type LeadForm = LeadFormValues;
 
 const emptyForm: LeadForm = { name: '', phone: '', email: '', company: '', area: '', address: '', packageId: '', ownerId: '', otcQuote: '', notes: '' };
 
@@ -91,7 +83,7 @@ const formFrom = (l: Lead): LeadForm => ({
 });
 
 export function LeadsPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const router = useRouter();
   const table = useServerTable();
   const { search } = table;
@@ -100,7 +92,6 @@ export function LeadsPage() {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [editing, setEditing] = useState<Lead | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<LeadForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useLeads({ page: table.page, pageSize: table.pageSize, search, stage: stageFilter });
@@ -118,22 +109,34 @@ export function LeadsPage() {
     label: p.price === null ? p.label : `${p.label} (${taka(p.price)})`,
   }));
 
-  const set = (patch: Partial<LeadForm>) => setForm((f) => ({ ...f, ...patch }));
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<LeadForm>({ resolver: zodResolver(leadFormSchema), defaultValues: emptyForm });
+  const errorOf = (key: keyof LeadForm) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm);
+    reset(emptyForm);
     setFormOpen(true);
   };
 
-  const openEdit = useCallback((lead: Lead) => {
-    setEditing(lead);
-    setForm(formFrom(lead));
-    setFormOpen(true);
-  }, []);
+  const openEdit = useCallback(
+    (lead: Lead) => {
+      setEditing(lead);
+      reset(formFrom(lead));
+      setFormOpen(true);
+    },
+    [reset],
+  );
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = (form: LeadForm) => {
     saveLead.mutate(
       {
         id: editing?.id,
@@ -551,50 +554,75 @@ export function LeadsPage() {
             </SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={handleSave} className="space-y-4 text-xs">
+          <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 text-xs">
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-name">{t('admin.ops.leads.fieldName', 'Lead / Contact Person Name *')}</label>
-              <Input id="lead-name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="h-9 text-xs" required />
+              <Input id="lead-name" {...register('name')} aria-invalid={Boolean(errors.name) || undefined} className="h-9 text-xs" />
+              {errorOf('name')}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="font-semibold text-foreground" htmlFor="lead-phone">{t('admin.ops.leads.fieldPhone', 'Phone *')}</label>
-                <Input id="lead-phone" value={form.phone} onChange={(e) => set({ phone: e.target.value })} className="h-9 text-xs font-mono" required />
+                <Input id="lead-phone" {...register('phone')} aria-invalid={Boolean(errors.phone) || undefined} className="h-9 text-xs font-mono" />
+                {errorOf('phone')}
               </div>
               <div className="space-y-1">
                 <label className="font-semibold text-foreground" htmlFor="lead-email">{t('admin.ops.leads.fieldEmail', 'Email')}</label>
-                <Input id="lead-email" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="h-9 text-xs" />
+                <Input id="lead-email" type="email" {...register('email')} aria-invalid={Boolean(errors.email) || undefined} className="h-9 text-xs" />
+                {errorOf('email')}
               </div>
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-company">{t('admin.ops.leads.fieldOrganization', 'Organization')}</label>
-              <Input id="lead-company" value={form.company} onChange={(e) => set({ company: e.target.value })} className="h-9 text-xs" />
+              <Input id="lead-company" {...register('company')} aria-invalid={Boolean(errors.company) || undefined} className="h-9 text-xs" />
+              {errorOf('company')}
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-area">{t('admin.ops.leads.fieldArea', 'Area')}</label>
-              <OptionSelect id="lead-area" value={form.area} onChange={(v) => set({ area: v })} options={areaOptions} placeholder={t('admin.ops.leads.selectArea', 'Select area')} noneLabel={t('admin.ops.leads.noArea', 'No area')} />
+              <Controller
+                control={control}
+                name="area"
+                render={({ field }) => (
+                  <OptionSelect id="lead-area" value={field.value} onChange={field.onChange} options={areaOptions} placeholder={t('admin.ops.leads.selectArea', 'Select area')} noneLabel={t('admin.ops.leads.noArea', 'No area')} />
+                )}
+              />
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-address">{t('admin.ops.leads.fieldAddress', 'Address')}</label>
-              <Input id="lead-address" value={form.address} onChange={(e) => set({ address: e.target.value })} className="h-9 text-xs" />
+              <Input id="lead-address" {...register('address')} aria-invalid={Boolean(errors.address) || undefined} className="h-9 text-xs" />
+              {errorOf('address')}
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-package">{t('admin.ops.leads.fieldPackage', 'Interested Package')}</label>
-              <OptionSelect id="lead-package" value={form.packageId} onChange={(v) => set({ packageId: v })} options={packageOptions} placeholder={t('admin.ops.leads.selectPackage', 'Select package')} noneLabel={t('admin.ops.leads.notDecided', 'Not decided')} />
+              <Controller
+                control={control}
+                name="packageId"
+                render={({ field }) => (
+                  <OptionSelect id="lead-package" value={field.value} onChange={field.onChange} options={packageOptions} placeholder={t('admin.ops.leads.selectPackage', 'Select package')} noneLabel={t('admin.ops.leads.notDecided', 'Not decided')} />
+                )}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="font-semibold text-foreground" htmlFor="lead-owner">{t('admin.ops.leads.colOwner', 'Sales Owner')}</label>
-                <OptionSelect id="lead-owner" value={form.ownerId} onChange={(v) => set({ ownerId: v })} options={options.data?.employees ?? []} placeholder={t('admin.ops.leads.selectEmployee', 'Select employee')} noneLabel={t('admin.ops.leads.unassigned', 'Unassigned')} />
+                <Controller
+                  control={control}
+                  name="ownerId"
+                  render={({ field }) => (
+                    <OptionSelect id="lead-owner" value={field.value} onChange={field.onChange} options={options.data?.employees ?? []} placeholder={t('admin.ops.leads.selectEmployee', 'Select employee')} noneLabel={t('admin.ops.leads.unassigned', 'Unassigned')} />
+                  )}
+                />
               </div>
               <div className="space-y-1">
                 <label className="font-semibold text-foreground" htmlFor="lead-otc">{t('admin.ops.leads.fieldOtc', 'OTC Quote (৳)')}</label>
-                <Input id="lead-otc" type="number" min={0} step="0.01" value={form.otcQuote} onChange={(e) => set({ otcQuote: e.target.value })} className="h-9 text-xs" />
+                <Input id="lead-otc" type="number" min={0} step="0.01" {...register('otcQuote')} aria-invalid={Boolean(errors.otcQuote) || undefined} className="h-9 text-xs" />
+                {errorOf('otcQuote')}
               </div>
             </div>
             <div className="space-y-1">
               <label className="font-semibold text-foreground" htmlFor="lead-notes">{t('admin.ops.leads.notes', 'Notes')}</label>
-              <Textarea id="lead-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} className="text-xs" rows={3} />
+              <Textarea id="lead-notes" {...register('notes')} aria-invalid={Boolean(errors.notes) || undefined} className="text-xs" rows={3} />
+              {errorOf('notes')}
             </div>
             <div className="pt-4 space-y-2">
               <Button type="submit" disabled={saveLead.isPending} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-9 font-semibold">

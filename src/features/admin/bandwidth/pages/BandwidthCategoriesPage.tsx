@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef, LegacyRow } from '@tanstack/react-table/legacy';
 import { Plus, Download, Tags, Pencil, Trash2, CornerDownRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,11 +24,11 @@ import {
   useCreateBandwidthCategory,
   useDeleteBandwidthCategory,
   useUpdateBandwidthCategory,
-  type CategoryInput,
 } from '../hooks/useBandwidthCatalog';
 import type { ActiveStatus, BandwidthCategory } from '../types';
 import { FieldError, OptionSelect } from '../components/OptionSelect';
-import { activeLabel, downloadCsv, fieldErrorsOf, isoDay, type Translate } from '../utils';
+import { activeLabel, applyServerErrors, downloadCsv, isoDay, type Translate } from '../utils';
+import { categoryFormSchema, type CategoryFormValues } from '../schemas';
 
 /** Category and sub-category rows flattened for one table (sub-categories follow their parent). */
 interface CategoryRow {
@@ -299,22 +301,39 @@ export function BandwidthCategoriesPage() {
   );
 }
 
+const CATEGORY_API_FIELDS: Record<string, keyof CategoryFormValues> = {
+  parent_id: 'parentId',
+  name: 'name',
+  status: 'status',
+  short_description: 'shortDescription',
+};
+
 function CategoryForm({ editing, categories, onDone }: { editing: CategoryRow | null; categories: BandwidthCategory[]; onDone: () => void }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const create = useCreateBandwidthCategory();
   const update = useUpdateBandwidthCategory();
-  const [form, setForm] = useState<CategoryInput>({
-    name: editing?.name ?? '',
-    status: editing?.status ?? 'active',
-    shortDescription: editing?.shortDescription ?? '',
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<CategoryFormValues>({
+    resolver: zodResolver(categoryFormSchema),
+    defaultValues: {
+      parentId: '',
+      name: editing?.name ?? '',
+      status: editing?.status ?? 'active',
+      shortDescription: editing?.shortDescription ?? '',
+    },
   });
-  const [parentId, setParentId] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const errorOf = (key: keyof CategoryFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? te(message) : undefined;
+  };
   const pending = create.isPending || update.isPending;
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrors({});
+  const submit = ({ parentId, ...form }: CategoryFormValues) => {
     const callbacks = {
       onSuccess: () => {
         toast.success(
@@ -328,7 +347,9 @@ function CategoryForm({ editing, categories, onDone }: { editing: CategoryRow | 
         );
         onDone();
       },
-      onError: (err: unknown) => setErrors(fieldErrorsOf(err)),
+      onError: (err: unknown) => {
+        applyServerErrors(err, CATEGORY_API_FIELDS, setError);
+      },
     };
     if (editing) update.mutate({ ...form, id: editing.categoryId, subIndex: editing.subIndex }, callbacks);
     else create.mutate({ ...form, parentId: parentId ? Number(parentId) : null }, callbacks);
@@ -351,35 +372,49 @@ function CategoryForm({ editing, categories, onDone }: { editing: CategoryRow | 
         </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="space-y-3.5 pt-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-3.5 pt-2">
         {!editing ? (
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.categories.parent', 'Parent category')}</Label>
-            <OptionSelect
-              value={parentId}
-              onChange={setParentId}
-              emptyLabel={t('admin.bandwidth.categories.noneTop', 'None — top-level category')}
-              options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+            <Controller
+              control={control}
+              name="parentId"
+              render={({ field }) => (
+                <OptionSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  emptyLabel={t('admin.bandwidth.categories.noneTop', 'None — top-level category')}
+                  options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+                  invalid={Boolean(errors.parentId)}
+                />
+              )}
             />
-            <FieldError message={errors.parent_id} />
+            <FieldError message={errorOf('parentId')} />
           </div>
         ) : null}
 
         <div className="space-y-1.5">
           <Label htmlFor="cat-name" className="text-xs font-semibold">{t('admin.bandwidth.categories.name', 'Name *')}</Label>
-          <Input id="cat-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="text-xs h-9" required minLength={3} aria-invalid={Boolean(errors.name) || undefined} />
-          <FieldError message={errors.name} />
+          <Input id="cat-name" {...register('name')} className="text-xs h-9" aria-invalid={Boolean(errors.name) || undefined} />
+          <FieldError message={errorOf('name')} />
         </div>
 
         <div className="space-y-1.5">
           <Label className="text-xs font-semibold">{t('admin.bandwidth.shared.statusReq', 'Status *')}</Label>
-          <OptionSelect value={form.status} onChange={(v) => setForm({ ...form, status: v === 'inactive' ? 'inactive' : 'active' })} options={statusOptions(t)} />
-          <FieldError message={errors.status} />
+          <Controller
+            control={control}
+            name="status"
+            render={({ field }) => (
+              <OptionSelect value={field.value} onChange={(v) => field.onChange(v === 'inactive' ? 'inactive' : 'active')} options={statusOptions(t)} invalid={Boolean(errors.status)} />
+            )}
+          />
+          <FieldError message={errorOf('status')} />
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cat-desc" className="text-xs font-semibold">{t('admin.bandwidth.categories.shortDesc', 'Short description')}</Label>
-          <Textarea id="cat-desc" rows={2} value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} className="text-xs" />
+          <Textarea id="cat-desc" rows={2} {...register('shortDescription')} className="text-xs" aria-invalid={Boolean(errors.shortDescription) || undefined} />
+          <FieldError message={errorOf('shortDescription')} />
         </div>
 
         <div className="flex justify-end gap-2 pt-3 border-t">

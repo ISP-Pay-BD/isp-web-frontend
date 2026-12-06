@@ -3,7 +3,8 @@ import { PageHero, PageContent } from '@/components/motion/PageHero';
 
 import { useCallback, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { useAttendance, useAttendanceSummary, useUpdateAttendance } from '../hooks/use-attendance';
+import { useAttendance, useAttendanceSummary, useExportAttendance, useUpdateAttendance } from '../hooks/use-attendance';
+import { Can } from '@/components/shared/Can';
 import type { AttendanceItem, AttendanceStatus } from '../types';
 import { useHrMeta } from '../../shared/use-hr-meta';
 import { formatClock, fromLocalInput, initials, toLocalInput, titleCase } from '../../shared/format';
@@ -26,7 +27,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { CalendarCheck, Edit3 } from 'lucide-react';
+import { CalendarCheck, Download, Edit3 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function AttendancePage() {
@@ -45,6 +46,7 @@ export function AttendancePage() {
   const filters = { page: table.page, perPage: table.pageSize, search: table.search, employeeId: employeeFilter, status: statusFilter, dateFrom, dateTo };
   const list = useAttendance(filters);
   const summary = useAttendanceSummary(filters);
+  const exportCsv = useExportAttendance();
   const meta = useHrMeta();
   const updateAttendance = useUpdateAttendance();
 
@@ -199,6 +201,18 @@ export function AttendancePage() {
         server={table.server(total)}
         toolbarActions={
           <>
+            <Can menu="employee_attendance" action="read">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1.5 text-xs"
+                disabled={exportCsv.isPending}
+                onClick={() => exportCsv.mutate({ employeeId: employeeFilter, status: statusFilter, dateFrom, dateTo })}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportCsv.isPending ? t('admin.hr.attendance.exporting', 'Exporting…') : t('admin.hr.attendance.export', 'Export CSV')}
+              </Button>
+            </Can>
             <Input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); table.resetPage(); }} className="h-9 w-[140px] text-xs" aria-label={t('admin.hr.attendance.fromDate', 'From date')} />
             <Input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); table.resetPage(); }} className="h-9 w-[140px] text-xs" aria-label={t('admin.hr.attendance.toDate', 'To date')} />
             <Select items={employeeItems} value={employeeFilter} onValueChange={(v) => { setEmployeeFilter(v ?? 'all'); table.resetPage(); }}>

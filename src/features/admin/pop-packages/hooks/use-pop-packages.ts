@@ -47,8 +47,8 @@ const mapPopPackage = (r: Raw): PopPackage => ({
 export function usePops() {
   return useQuery({
     queryKey: ['admin', 'pops', 'options'],
-    queryFn: async () => {
-      const res = await http.getPage<Raw>('/v1/pops', { per_page: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<Raw>('/v1/pops', { per_page: 100 }, { signal });
       return res.items.map((p): Pop => ({
         id: str(p.id),
         name: str(p.name) || `POP #${str(p.id)}`,
@@ -62,10 +62,10 @@ export function usePops() {
 export function usePopPackages(popId: string | null, search: string) {
   return useQuery({
     queryKey: ['admin', 'pops', popId, 'packages', search],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Raw>(`/v1/pops/${popId}/packages`, {
         search: search || undefined,
-      });
+      }, { signal });
       return res.items.map(mapPopPackage);
     },
     enabled: Boolean(popId),

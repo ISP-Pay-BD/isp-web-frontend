@@ -9,7 +9,7 @@ const KEY = ['platform', 'system-settings'] as const;
 export function useSettingsSection(section: SettingsSection) {
   return useQuery({
     queryKey: KEY,
-    queryFn: systemSettingsApi.getAll,
+    queryFn: ({ signal }) => systemSettingsApi.getAll(signal),
     select: (all) => all[section],
   });
 }

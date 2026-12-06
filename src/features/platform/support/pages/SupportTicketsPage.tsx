@@ -63,13 +63,13 @@ export function SupportTicketsPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'support', 'list', { status, search, page }],
-    queryFn: () => platformService.getSupportTickets({ status, search, page, perPage: PER_PAGE }),
+    queryFn: ({ signal }) => platformService.getSupportTickets({ status, search, page, perPage: PER_PAGE }, signal),
     placeholderData: keepPreviousData,
   });
 
   const detail = useQuery({
     queryKey: ['platform', 'support', 'detail', selectedId],
-    queryFn: () => platformService.getSupportTicketDetail(selectedId!),
+    queryFn: ({ signal }) => platformService.getSupportTicketDetail(selectedId!, signal),
     enabled: Boolean(selectedId),
   });
 

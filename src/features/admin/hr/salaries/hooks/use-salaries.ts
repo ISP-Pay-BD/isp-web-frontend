@@ -5,9 +5,18 @@ import { hrService, type RawRow } from '@/lib/api/services/employee.service';
 import { num, str } from '@/lib/api/case';
 import { formatDhakaDate } from '@/lib/format/date';
 import { hrKeys } from '../../shared/keys';
+import { toSalaryUpdateBody, type SalaryPaymentEditValues } from '../schemas';
 import type { PaymentStatus, SalaryBreakdown, SalaryPaymentFormData, SalaryPaymentItem, SalaryPaymentSummary } from '../types';
 
 const STATUSES: PaymentStatus[] = ['successful', 'pending', 'failed'];
+
+/** `year` from the row, else the year of paid_at / created_at, else this year. */
+export function payYear(r: RawRow): number {
+  const direct = num(r.year);
+  if (direct >= 2000) return direct;
+  const fromDate = Number(/^(\d{4})/.exec(str(r.paid_at) || str(r.created_at))?.[1]);
+  return fromDate >= 2000 ? fromDate : new Date().getFullYear();
+}
 
 export function mapSalaryPayment(r: RawRow): SalaryPaymentItem {
   const status = str(r.status) as PaymentStatus;
@@ -22,6 +31,8 @@ export function mapSalaryPayment(r: RawRow): SalaryPaymentItem {
     month: str(r.month),
     status: STATUSES.includes(status) ? status : 'pending',
     paidVia: str(r.paid_via),
+    methodTrx: str(r.method_trx),
+    year: payYear(r),
     paidAt: str(r.paid_at),
     createdAt: str(r.created_at),
   };
@@ -38,14 +49,14 @@ export interface SalaryFilters {
 export function useSalaries(filters: SalaryFilters) {
   return useQuery({
     queryKey: [...hrKeys.salaries, 'list', filters],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listPayments({
         page: filters.page,
         per_page: filters.perPage,
         search: filters.search || undefined,
         month: filters.month !== 'all' ? filters.month : undefined,
         status: filters.status !== 'all' ? filters.status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapSalaryPayment), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -56,11 +67,11 @@ export function useSalaries(filters: SalaryFilters) {
 export function useSalarySummary(filters: Pick<SalaryFilters, 'search' | 'month'>) {
   return useQuery({
     queryKey: [...hrKeys.salaries, 'summary', filters],
-    queryFn: async (): Promise<SalaryPaymentSummary> => {
+    queryFn: async ({ signal }): Promise<SalaryPaymentSummary> => {
       const r = await hrService.paymentSummary({
         search: filters.search || undefined,
         month: filters.month !== 'all' ? filters.month : undefined,
-      });
+      }, signal);
       return {
         totalCount: num(r.total_count),
         successfulCount: num(r.successful_count),
@@ -78,8 +89,8 @@ export function useSalarySummary(filters: Pick<SalaryFilters, 'search' | 'month'
 export function useSalaryBreakdown(employeeId: string, month: string, year: number) {
   return useQuery({
     queryKey: [...hrKeys.salaries, 'breakdown', employeeId, month, year],
-    queryFn: async (): Promise<SalaryBreakdown> => {
-      const r = await hrService.salaryBreakdown(employeeId, month, year);
+    queryFn: async ({ signal }): Promise<SalaryBreakdown> => {
+      const r = await hrService.salaryBreakdown(employeeId, month, year, signal);
       return { salary: num(r.salary), advance: num(r.advance), netPaid: num(r.net_paid), remaining: num(r.remaining) };
     },
     enabled: !!employeeId && !!month && year >= 2000,
@@ -118,5 +129,33 @@ export function useRecordSalaryPayment() {
       qc.invalidateQueries({ queryKey: hrKeys.accounts });
       qc.invalidateQueries({ queryKey: hrKeys.advances });
     },
+  });
+}
+
+function useInvalidatePayroll() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: hrKeys.salaries });
+    qc.invalidateQueries({ queryKey: hrKeys.accounts });
+    qc.invalidateQueries({ queryKey: hrKeys.advances });
+  };
+}
+
+/** PUT /v1/reseller/employee-payments/{rid}/{id} — field errors come back as 422 details. */
+export function useUpdateSalaryPayment() {
+  const invalidate = useInvalidatePayroll();
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: SalaryPaymentEditValues }) => hrService.updatePayment(id, toSalaryUpdateBody(values)),
+    meta: { silent: true },
+    onSuccess: invalidate,
+  });
+}
+
+/** DELETE /v1/reseller/employee-payments/{rid} `{ids}` — single or bulk. */
+export function useDeleteSalaryPayments() {
+  const invalidate = useInvalidatePayroll();
+  return useMutation({
+    mutationFn: (ids: string[]) => hrService.deletePayments(ids),
+    onSuccess: invalidate,
   });
 }

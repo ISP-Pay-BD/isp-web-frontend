@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef, LegacyRow } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -16,6 +18,7 @@ import { HotspotQueryError, HotspotRouterGate } from '../components/HotspotState
 import { HotspotKpi, HotspotKpiRow } from '../components/HotspotKpi';
 import { EXPIRED_MODES, type HotspotExpiredMode, type HotspotProfile } from '../types';
 import { downloadCsv } from '../utils';
+import { hotspotProfileSchema, type HotspotProfileValues } from '../schemas/hotspot.schema';
 import { DataTable } from '@/features/shared/data-table';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -59,9 +62,6 @@ import {
   Lock,
   Loader2,
 } from 'lucide-react';
-
-const VALIDITY_RE = /^(\d{1,4}[wdhm]){1,4}$/;
-const RATE_RE = /^[0-9A-Za-z/ .:-]{1,64}$/;
 
 const profileSearchFilter = (row: LegacyRow<HotspotProfile>, _columnId: string, filterValue: unknown) => {
   const q = String(filterValue ?? '').toLowerCase().trim();
@@ -439,23 +439,44 @@ function ProfileDialog({
   queues: string[];
   onClose: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const save = useSaveHotspotProfile(routerId);
   const modes = expiredModes(t);
-  const [form, setForm] = useState<HotspotProfileInput>(state.initial);
-  const set = (patch: Partial<HotspotProfileInput>) => setForm((f) => ({ ...f, ...patch }));
-  const editing = state.mode === 'edit';
-
-  const errors = {
-    name: !form.name.trim() || /[",]/.test(form.name) ? t('admin.hotspot.packages.nameError', 'Name is required (no quotes or commas)') : '',
-    rateLimit: form.rateLimit && !RATE_RE.test(form.rateLimit) ? t('admin.hotspot.packages.rateError', 'Use the RouterOS form, e.g. 10M/10M') : '',
-    validity: form.validity && !VALIDITY_RE.test(form.validity) ? t('admin.hotspot.packages.validityError', 'Use a duration like 12h, 1d or 30d') : '',
-    sharedUsers: !/^[1-9]\d*$/.test(form.sharedUsers) ? t('admin.hotspot.packages.sharedError', 'At least 1') : '',
+  const { id, ...initialValues } = state.initial;
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<HotspotProfileValues>({ resolver: zodResolver(hotspotProfileSchema), mode: 'onChange', defaultValues: initialValues });
+  const errorOf = (key: keyof HotspotProfileValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
   };
-  const invalid = Object.values(errors).some(Boolean);
+  const editing = state.mode === 'edit';
+  const [addressPool, parentQueue] = watch(['addressPool', 'parentQueue']);
+
   // Keep a value that is no longer on the router selectable instead of silently dropping it.
-  const poolOptions = Array.from(new Set(['none', ...pools, form.addressPool]));
-  const queueOptions = Array.from(new Set(['none', ...queues, form.parentQueue]));
+  const poolOptions = Array.from(new Set(['none', ...pools, addressPool]));
+  const queueOptions = Array.from(new Set(['none', ...queues, parentQueue]));
+
+  const onSave = (form: HotspotProfileValues) => {
+    const name = form.name.trim();
+    save.mutate(
+      { ...form, id, name },
+      {
+        onSuccess: () => {
+          toast.success(
+            editing
+              ? t('admin.hotspot.packages.updated', 'Hotspot profile "{name}" updated', { name })
+              : t('admin.hotspot.packages.created', 'Hotspot profile "{name}" created', { name }),
+          );
+          onClose();
+        },
+      },
+    );
+  };
 
   return (
     <Dialog
@@ -465,25 +486,7 @@ function ProfileDialog({
       }}
     >
       <DialogContent className="sm:max-w-lg">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (invalid) return;
-            save.mutate(
-              { ...form, name: form.name.trim() },
-              {
-                onSuccess: () => {
-                  toast.success(
-                    editing
-                      ? t('admin.hotspot.packages.updated', 'Hotspot profile "{name}" updated', { name: form.name.trim() })
-                      : t('admin.hotspot.packages.created', 'Hotspot profile "{name}" created', { name: form.name.trim() }),
-                  );
-                  onClose();
-                },
-              },
-            );
-          }}
-        >
+        <form onSubmit={handleSubmit(onSave)} noValidate>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Package className="h-5 w-5 text-primary" />
@@ -505,11 +508,10 @@ function ProfileDialog({
               <Input
                 id="pkg-name"
                 placeholder={t('admin.hotspot.packages.namePlaceholder', 'e.g. 1-Day')}
-                value={form.name}
-                onChange={(e) => set({ name: e.target.value })}
-                aria-invalid={Boolean(errors.name) && form.name !== ''}
-                required
+                {...register('name')}
+                aria-invalid={Boolean(errors.name) || undefined}
               />
+              {errorOf('name')}
               <p className="text-xs text-muted-foreground">
                 {t('admin.hotspot.packages.nameHint', 'Spaces become dashes on the router.')}
               </p>
@@ -518,34 +520,49 @@ function ProfileDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-rate">{t('admin.hotspot.packages.rate', 'Rate Limit (Rx/Tx)')}</Label>
-                <Input
-                  id="pkg-rate"
-                  placeholder={t('admin.hotspot.packages.ratePlaceholder', 'e.g. 10M/10M')}
-                  value={form.rateLimit}
-                  onChange={(e) => set({ rateLimit: e.target.value.trim() })}
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.rateLimit)}
+                <Controller
+                  control={control}
+                  name="rateLimit"
+                  render={({ field }) => (
+                    <Input
+                      id="pkg-rate"
+                      placeholder={t('admin.hotspot.packages.ratePlaceholder', 'e.g. 10M/10M')}
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value.trim())}
+                      onBlur={field.onBlur}
+                      className="font-mono"
+                      aria-invalid={Boolean(errors.rateLimit) || undefined}
+                    />
+                  )}
                 />
-                {errors.rateLimit ? <p className="text-destructive text-xs">{errors.rateLimit}</p> : null}
+                {errorOf('rateLimit')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-validity">{t('admin.hotspot.packages.validity', 'Validity')}</Label>
-                <Input
-                  id="pkg-validity"
-                  placeholder={t('admin.hotspot.packages.validityPlaceholder', 'e.g. 1d or 30d')}
-                  value={form.validity}
-                  onChange={(e) => set({ validity: e.target.value.trim() })}
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.validity)}
+                <Controller
+                  control={control}
+                  name="validity"
+                  render={({ field }) => (
+                    <Input
+                      id="pkg-validity"
+                      placeholder={t('admin.hotspot.packages.validityPlaceholder', 'e.g. 1d or 30d')}
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value.trim())}
+                      onBlur={field.onBlur}
+                      className="font-mono"
+                      aria-invalid={Boolean(errors.validity) || undefined}
+                    />
+                  )}
                 />
-                {errors.validity ? <p className="text-destructive text-xs">{errors.validity}</p> : null}
+                {errorOf('validity')}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-base">{t('admin.hotspot.packages.baseCost', 'Base Cost (BDT)')}</Label>
-                <Input id="pkg-base" type="number" min={0} value={form.priceBdt} onChange={(e) => set({ priceBdt: e.target.value })} />
+                <Input id="pkg-base" type="number" min={0} {...register('priceBdt')} aria-invalid={Boolean(errors.priceBdt) || undefined} />
+                {errorOf('priceBdt')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-sell">{t('admin.hotspot.packages.sellPrice', 'Retail Sell Price (BDT)')}</Label>
@@ -553,64 +570,79 @@ function ProfileDialog({
                   id="pkg-sell"
                   type="number"
                   min={0}
-                  value={form.sellingPriceBdt}
-                  onChange={(e) => set({ sellingPriceBdt: e.target.value })}
+                  {...register('sellingPriceBdt')}
+                  aria-invalid={Boolean(errors.sellingPriceBdt) || undefined}
                 />
+                {errorOf('sellingPriceBdt')}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-pool">{t('admin.hotspot.packages.addressPool', 'Address Pool')}</Label>
-                <Select value={form.addressPool} onValueChange={(v) => v && set({ addressPool: String(v) })}>
-                  <SelectTrigger id="pkg-pool" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {poolOptions.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="addressPool"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={(v) => v && field.onChange(String(v))}>
+                      <SelectTrigger id="pkg-pool" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {poolOptions.map((p) => (
+                          <SelectItem key={p} value={p}>
+                            {p}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-queue">{t('admin.hotspot.packages.parentQueue', 'Parent Queue')}</Label>
-                <Select value={form.parentQueue} onValueChange={(v) => v && set({ parentQueue: String(v) })}>
-                  <SelectTrigger id="pkg-queue" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {queueOptions.map((q) => (
-                      <SelectItem key={q} value={q}>
-                        {q}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="parentQueue"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={(v) => v && field.onChange(String(v))}>
+                      <SelectTrigger id="pkg-queue" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {queueOptions.map((q) => (
+                          <SelectItem key={q} value={q}>
+                            {q}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-mode">{t('admin.hotspot.packages.onExpiry', 'On Expiry')}</Label>
-                <Select
-                  value={form.expiredMode}
-                  onValueChange={(v) => v && set({ expiredMode: v as HotspotProfileInput['expiredMode'] })}
-                  items={modes}
-                >
-                  <SelectTrigger id="pkg-mode" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modes.map((m) => (
-                      <SelectItem key={m.value} value={m.value}>
-                        {m.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="expiredMode"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={(v) => v && field.onChange(v as HotspotExpiredMode)} items={modes}>
+                      <SelectTrigger id="pkg-mode" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {modes.map((m) => (
+                          <SelectItem key={m.value} value={m.value}>
+                            {m.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pkg-shared">{t('admin.hotspot.packages.sharedUsers', 'Shared Users')}</Label>
@@ -618,10 +650,10 @@ function ProfileDialog({
                   id="pkg-shared"
                   type="number"
                   min={1}
-                  value={form.sharedUsers}
-                  onChange={(e) => set({ sharedUsers: e.target.value })}
-                  aria-invalid={Boolean(errors.sharedUsers)}
+                  {...register('sharedUsers')}
+                  aria-invalid={Boolean(errors.sharedUsers) || undefined}
                 />
+                {errorOf('sharedUsers')}
               </div>
             </div>
 
@@ -632,7 +664,11 @@ function ProfileDialog({
                   {t('admin.hotspot.packages.lockDesc', 'Bind each user to the device it first logs in from.')}
                 </span>
               </span>
-              <Switch checked={form.lockUser} onCheckedChange={(checked) => set({ lockUser: Boolean(checked) })} />
+              <Controller
+                control={control}
+                name="lockUser"
+                render={({ field }) => <Switch checked={field.value} onCheckedChange={(checked) => field.onChange(Boolean(checked))} />}
+              />
             </label>
           </div>
 
@@ -640,7 +676,7 @@ function ProfileDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={invalid || save.isPending}>
+            <Button type="submit" disabled={save.isPending}>
               {save.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {editing ? t('admin.hotspot.packages.saveChanges', 'Save Changes') : t('admin.hotspot.packages.createProfile', 'Create Profile')}
             </Button>

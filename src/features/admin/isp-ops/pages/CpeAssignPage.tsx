@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import {
@@ -64,6 +66,7 @@ import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '@/features
 
 import { formatCount } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
+import { cpeAssignSchema, cpeReturnSchema, type CpeAssignValues, type CpeReturnValues } from '../schemas/billing-ops.schema';
 const MENU = 'inventory_purchess';
 
 type Translate = ReturnType<typeof useLocale>['t'];
@@ -424,20 +427,26 @@ function CustomerPicker({
 }
 
 function AssignForm({ onDone }: { onDone: () => void }) {
-  const { t } = useLocale();
-  const [itemId, setItemId] = useState('');
-  const [locationId, setLocationId] = useState('');
-  const [customer, setCustomer] = useState<CustomerOption | null>(null);
-  const [serialNo, setSerialNo] = useState('');
-  const [macAddress, setMacAddress] = useState('');
-  const [note, setNote] = useState('');
-  const [localError, setLocalError] = useState<Record<string, string>>({});
+  const { t, te } = useLocale();
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CpeAssignValues>({
+    resolver: zodResolver(cpeAssignSchema),
+    defaultValues: { itemId: '', locationId: '', customer: null, serialNo: '', macAddress: '', note: '' },
+  });
 
   const items = useInventoryItemOptions();
   const locations = useStoreLocationOptions();
   const assign = useAssignCpe();
   const err = assign.error;
-  const errorFor = (key: string) => localError[key] ?? fieldError(err, key);
+  /** Client rule (translated) first, then the backend's validation message for the same field. */
+  const errorFor = (field: keyof CpeAssignValues, apiKey: string) => {
+    const message = errors[field]?.message;
+    return typeof message === 'string' ? te(message) : fieldError(err, apiKey);
+  };
 
   const itemOptions = useMemo(
     () => (items.data ?? []).map((i) => ({ value: i.id, label: [i.itemName, i.subcategory || i.category].filter(Boolean).join(' · ') })),
@@ -448,16 +457,8 @@ function AssignForm({ onDone }: { onDone: () => void }) {
     [locations.data],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-    if (!itemId) errors.item_id = t('admin.ops.cpeAssign.errItem', 'Select the device item');
-    if (!locationId) errors.location_id = t('admin.ops.cpeAssign.errLocation', 'Select the source location');
-    if (!customer) errors.customer_id = t('admin.ops.cpeAssign.errCustomer', 'Select a customer');
-    if (!serialNo.trim()) errors.serial_no = t('admin.ops.cpeAssign.errSerial', 'Serial number is required');
-    setLocalError(errors);
-    if (Object.keys(errors).length > 0 || !customer) return;
-
+  const onSave = ({ itemId, locationId, customer, serialNo, macAddress, note }: CpeAssignValues) => {
+    if (!customer) return;
     assign.mutate(
       {
         item_id: idParam(itemId),
@@ -479,7 +480,7 @@ function AssignForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Router className="h-5 w-5 text-primary" />
@@ -494,36 +495,52 @@ function AssignForm({ onDone }: { onDone: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="cpe-item">{t('admin.ops.cpeAssign.fieldItem', 'Device Item *')}</Label>
-            <OptionSelect
-              id="cpe-item"
-              value={itemId}
-              onChange={setItemId}
-              options={itemOptions}
-              placeholder={items.isLoading ? t('common.loading', 'Loading…') : t('admin.ops.cpeAssign.selectItem', 'Select item')}
-              disabled={items.isLoading}
-              invalid={Boolean(errorFor('item_id'))}
+            <Controller
+              control={control}
+              name="itemId"
+              render={({ field }) => (
+                <OptionSelect
+                  id="cpe-item"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={itemOptions}
+                  placeholder={items.isLoading ? t('common.loading', 'Loading…') : t('admin.ops.cpeAssign.selectItem', 'Select item')}
+                  disabled={items.isLoading}
+                  invalid={Boolean(errorFor('itemId', 'item_id'))}
+                />
+              )}
             />
-            <FieldError message={errorFor('item_id')} />
+            <FieldError message={errorFor('itemId', 'item_id')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cpe-loc">{t('admin.ops.cpeAssign.fieldLocation', 'Source Location *')}</Label>
-            <OptionSelect
-              id="cpe-loc"
-              value={locationId}
-              onChange={setLocationId}
-              options={locationOptions}
-              placeholder={locations.isLoading ? t('common.loading', 'Loading…') : t('admin.ops.cpeAssign.selectLocation', 'Select location')}
-              disabled={locations.isLoading}
-              invalid={Boolean(errorFor('location_id'))}
+            <Controller
+              control={control}
+              name="locationId"
+              render={({ field }) => (
+                <OptionSelect
+                  id="cpe-loc"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={locationOptions}
+                  placeholder={locations.isLoading ? t('common.loading', 'Loading…') : t('admin.ops.cpeAssign.selectLocation', 'Select location')}
+                  disabled={locations.isLoading}
+                  invalid={Boolean(errorFor('locationId', 'location_id'))}
+                />
+              )}
             />
-            <FieldError message={errorFor('location_id') ?? fieldError(err, 'quantity')} />
+            <FieldError message={errorFor('locationId', 'location_id') ?? fieldError(err, 'quantity')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cpe-cust">{t('admin.ops.cpeAssign.fieldCustomer', 'Customer *')}</Label>
-          <CustomerPicker value={customer} onChange={setCustomer} invalid={Boolean(errorFor('customer_id'))} />
-          <FieldError message={errorFor('customer_id')} />
+          <Controller
+            control={control}
+            name="customer"
+            render={({ field }) => <CustomerPicker value={field.value} onChange={field.onChange} invalid={Boolean(errorFor('customer', 'customer_id'))} />}
+          />
+          <FieldError message={errorFor('customer', 'customer_id')} />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -531,25 +548,23 @@ function AssignForm({ onDone }: { onDone: () => void }) {
             <Label htmlFor="cpe-serial">{t('admin.ops.cpeAssign.fieldSerial', 'Serial Number (PON SN) *')}</Label>
             <Input
               id="cpe-serial"
-              value={serialNo}
-              onChange={(e) => setSerialNo(e.target.value)}
+              {...register('serialNo')}
               className="font-mono uppercase"
-              aria-invalid={Boolean(errorFor('serial_no')) || undefined}
-              required
+              aria-invalid={Boolean(errorFor('serialNo', 'serial_no')) || undefined}
             />
-            <FieldError message={errorFor('serial_no')} />
+            <FieldError message={errorFor('serialNo', 'serial_no')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cpe-mac">{t('admin.ops.cpeAssign.fieldMac', 'MAC Address')}</Label>
-            <Input id="cpe-mac" value={macAddress} onChange={(e) => setMacAddress(e.target.value)} className="font-mono" />
-            <FieldError message={fieldError(err, 'mac_address')} />
+            <Input id="cpe-mac" {...register('macAddress')} className="font-mono" aria-invalid={Boolean(errorFor('macAddress', 'mac_address')) || undefined} />
+            <FieldError message={errorFor('macAddress', 'mac_address')} />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="cpe-note">{t('admin.ops.cpeAssign.fieldNote', 'Note')}</Label>
-          <Input id="cpe-note" value={note} onChange={(e) => setNote(e.target.value)} />
-          <FieldError message={fieldError(err, 'note')} />
+          <Input id="cpe-note" {...register('note')} aria-invalid={Boolean(errorFor('note', 'note')) || undefined} />
+          <FieldError message={errorFor('note', 'note')} />
         </div>
       </div>
 
@@ -566,9 +581,13 @@ function AssignForm({ onDone }: { onDone: () => void }) {
 }
 
 function ReturnForm({ assignment, onDone }: { assignment: CpeAssignment; onDone: () => void }) {
-  const { t } = useLocale();
-  const [locationId, setLocationId] = useState(assignment.locationId);
-  const [note, setNote] = useState('');
+  const { t, te } = useLocale();
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CpeReturnValues>({ resolver: zodResolver(cpeReturnSchema), defaultValues: { locationId: assignment.locationId, note: '' } });
   const locations = useStoreLocationOptions();
   const returnCpe = useReturnCpe();
   const locationOptions = useMemo(
@@ -576,8 +595,7 @@ function ReturnForm({ assignment, onDone }: { assignment: CpeAssignment; onDone:
     [locations.data],
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSave = ({ locationId, note }: CpeReturnValues) => {
     returnCpe.mutate(
       {
         id: assignment.id,
@@ -596,7 +614,7 @@ function ReturnForm({ assignment, onDone }: { assignment: CpeAssignment; onDone:
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <RotateCcw className="h-5 w-5 text-primary" />
@@ -614,19 +632,26 @@ function ReturnForm({ assignment, onDone }: { assignment: CpeAssignment; onDone:
       <div className="grid gap-4 py-4">
         <div className="space-y-1.5">
           <Label htmlFor="ret-loc">{t('admin.ops.cpeAssign.returnLocation', 'Return to Location')}</Label>
-          <OptionSelect
-            id="ret-loc"
-            value={locationId}
-            onChange={(v) => setLocationId(v || assignment.locationId)}
-            options={locationOptions}
-            placeholder={assignment.locationName || t('admin.ops.cpeAssign.originalLocation', 'Original location')}
-            disabled={locations.isLoading}
+          <Controller
+            control={control}
+            name="locationId"
+            render={({ field }) => (
+              <OptionSelect
+                id="ret-loc"
+                value={field.value}
+                onChange={(v) => field.onChange(v || assignment.locationId)}
+                options={locationOptions}
+                placeholder={assignment.locationName || t('admin.ops.cpeAssign.originalLocation', 'Original location')}
+                disabled={locations.isLoading}
+              />
+            )}
           />
           <FieldError message={fieldError(returnCpe.error, 'location_id')} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ret-note">{t('admin.ops.cpeAssign.fieldNote', 'Note')}</Label>
-          <Input id="ret-note" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Input id="ret-note" {...register('note')} aria-invalid={Boolean(errors.note) || undefined} />
+          {typeof errors.note?.message === 'string' && <p className="text-xs text-destructive">{te(errors.note.message)}</p>}
         </div>
       </div>
 

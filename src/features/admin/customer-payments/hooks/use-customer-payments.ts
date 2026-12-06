@@ -8,6 +8,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { cleanParams, getPagedWithSummary } from '../api/paged';
 import { mapCustomerOption, mapLedgerSummary, mapPaymentRow, mapReceipt } from '../lib/mappers';
 import type { CustomerOption, LedgerFilters, PaymentReceipt } from '../types';
+import { toPaymentCreateBody, type RecordPaymentInput } from '../schemas/payment.schema';
 
 export const customerPaymentKeys = {
   all: ['admin', 'customer-payments'] as const,
@@ -36,7 +37,11 @@ export function useCustomerPayments(filters: LedgerFilters) {
         { page: filters.page, per_page: filters.pageSize, ...ledgerParams(filters) },
         signal,
       );
-      return { items: res.items.map(mapPaymentRow), meta: res.meta, summary: mapLedgerSummary(res.summary) };
+      return {
+        items: res.items.map(mapPaymentRow),
+        meta: res.meta,
+        summary: mapLedgerSummary(res.summary),
+      };
     },
     placeholderData: keepPreviousData,
   });
@@ -46,7 +51,14 @@ export function useCustomerPayments(filters: LedgerFilters) {
 export function usePaymentReceipt(id: string | null | undefined) {
   return useQuery<PaymentReceipt>({
     queryKey: customerPaymentKeys.receipt(String(id ?? '')),
-    queryFn: async () => mapReceipt(await http.get<Record<string, unknown>>(`/v1/reseller/billing/payments/${id}/receipt`)),
+    queryFn: async ({ signal }) =>
+      mapReceipt(
+        await http.get<Record<string, unknown>>(
+          `/v1/reseller/billing/payments/${id}/receipt`,
+          undefined,
+          signal,
+        ),
+      ),
     enabled: Boolean(id),
   });
 }
@@ -56,7 +68,11 @@ export function useCustomerLookup(search: string) {
   return useQuery<CustomerOption[]>({
     queryKey: customerPaymentKeys.lookup(search),
     queryFn: async ({ signal }) => {
-      const rows = await http.get<Record<string, unknown>[]>('/v1/reseller/billing/customer-lookup', { search, limit: 20 }, signal);
+      const rows = await http.get<Record<string, unknown>[]>(
+        '/v1/reseller/billing/customer-lookup',
+        { search, limit: 20 },
+        signal,
+      );
       return (Array.isArray(rows) ? rows : []).map(mapCustomerOption);
     },
     placeholderData: keepPreviousData,
@@ -64,15 +80,7 @@ export function useCustomerLookup(search: string) {
   });
 }
 
-export interface RecordPaymentInput {
-  customerId: string;
-  amountBdt: number;
-  billingMonth: string;
-  status: 'successful' | 'pending' | 'failed';
-  method: string;
-  trxId?: string;
-  note?: string;
-}
+export type { RecordPaymentInput };
 
 /** POST /v1/reseller/customer-payments/{rid} — backend contract: customer, amount, month, status, paid_via. */
 export function useCreateCustomerPayment() {
@@ -80,16 +88,11 @@ export function useCreateCustomerPayment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: RecordPaymentInput) => {
-      const body: Record<string, unknown> = {
-        customer: Number(input.customerId),
-        amount: input.amountBdt,
-        month: input.billingMonth,
-        status: input.status,
-        paid_via: input.method,
-      };
-      if (input.trxId?.trim()) body.method_trx = input.trxId.trim();
-      if (input.note?.trim()) body.comment = input.note.trim();
-      return http.post<{ id: number; invoice: string; message?: string }>(`/v1/reseller/customer-payments/${getResellerId()}`, body);
+      const body = toPaymentCreateBody(input);
+      return http.post<{ id: number; invoice: string; message?: string }>(
+        `/v1/reseller/customer-payments/${getResellerId()}`,
+        body,
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: customerPaymentKeys.all });
@@ -105,7 +108,14 @@ export function useUpdatePaymentStatus() {
   const t = useTranslations();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; amountBdt: number; billingMonth: string; status: 'successful' | 'pending' | 'failed'; method: string; trxId?: string }) =>
+    mutationFn: async (input: {
+      id: string;
+      amountBdt: number;
+      billingMonth: string;
+      status: 'successful' | 'pending' | 'failed';
+      method: string;
+      trxId?: string;
+    }) =>
       http.put(`/v1/reseller/customer-payments/${getResellerId()}/${input.id}`, {
         amount: input.amountBdt,
         month: input.billingMonth,
@@ -135,7 +145,8 @@ export function useSendPaymentSms() {
         content: input.content,
         send_to: [Number(input.customerId)],
       }),
-    onSuccess: () => toast.success(t('admin.customerPayments.toast.smsSent', 'SMS sent to the customer')),
+    onSuccess: () =>
+      toast.success(t('admin.customerPayments.toast.smsSent', 'SMS sent to the customer')),
   });
 }
 
@@ -144,7 +155,14 @@ export async function downloadLedgerCsv(filters: Omit<LedgerFilters, 'page' | 'p
   const p = ledgerParams(filters);
   const { blob, filename } = await http.download(
     '/v1/reseller/reports/export',
-    cleanParams({ type: 'payments', search: p.search, status: p.status, method: p.method, from: p.fromDate, to: p.toDate }),
+    cleanParams({
+      type: 'payments',
+      search: p.search,
+      status: p.status,
+      method: p.method,
+      from: p.fromDate,
+      to: p.toDate,
+    }),
   );
   saveBlob(blob, filename ?? 'customer_payments.csv');
 }

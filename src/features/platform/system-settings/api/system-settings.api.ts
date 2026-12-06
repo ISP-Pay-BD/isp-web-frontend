@@ -80,7 +80,7 @@ export const SMS_GATEWAYS = [
 ] as const;
 
 export const systemSettingsApi = {
-  getAll: async (): Promise<AllSettings> => mapAll(await http.get<unknown>(PATHS.software)),
+  getAll: async (signal?: AbortSignal): Promise<AllSettings> => mapAll(await http.get<unknown>(PATHS.software, undefined, signal)),
 
   /** Partial update of one tab (only the keys sent change). Returns every tab as saved. */
   save: async (section: SettingsSection, values: Record<string, unknown>): Promise<AllSettings> =>

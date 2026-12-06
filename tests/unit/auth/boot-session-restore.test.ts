@@ -87,6 +87,6 @@ describe('QA2: boot session restore', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().authReady).toBe(false);
     expect(assignSpy).toHaveBeenCalledTimes(1);
-    expect(assignSpy).toHaveBeenCalledWith('/login?expired=1');
+    expect(assignSpy).toHaveBeenCalledWith(new URL('/login?expired=1', window.location.origin).href);
   });
 });

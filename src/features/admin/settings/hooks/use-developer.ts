@@ -17,12 +17,12 @@ interface ListParams {
 export function useApiKeys(params: ListParams) {
   return useQuery({
     queryKey: [...DEV, 'api-keys', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>('/v1/developer/api-keys', {
         page: params.page,
         per_page: params.pageSize,
         search: params.search || undefined,
-      });
+      }, { signal });
       return { items: camelizeKeys<ApiKey[]>(res.items), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -51,12 +51,12 @@ export function useRevokeApiKey() {
 export function useWebhooks(params: ListParams) {
   return useQuery({
     queryKey: [...DEV, 'webhooks', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<unknown>('/v1/developer/webhooks', {
         page: params.page,
         per_page: params.pageSize,
         search: params.search || undefined,
-      });
+      }, { signal });
       return {
         items: camelizeKeys<Webhook[]>(res.items),
         meta: res.meta,
@@ -121,8 +121,8 @@ export function useTestWebhook() {
 export function useWebhookDeliveries(id: string | null, page: number) {
   return useQuery({
     queryKey: [...DEV, 'deliveries', id, page],
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`/v1/developer/webhooks/${id}/deliveries`, { page, per_page: 10 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`/v1/developer/webhooks/${id}/deliveries`, { page, per_page: 10 }, { signal });
       return { items: camelizeKeys<WebhookDelivery[]>(res.items), meta: res.meta };
     },
     enabled: Boolean(id),

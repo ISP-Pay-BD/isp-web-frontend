@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -15,7 +17,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Shield, Plus, Zap, Lock, ShieldCheck, Clock, Ban, Pencil, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { isPppType, vpnFormSchema, type VpnFormValues } from '../schemas/net-ops.schema';
 import {
   VPN_TYPES,
   useDeleteVpnAccount,
@@ -25,7 +28,7 @@ import {
   type VpnAccount,
   type VpnType,
 } from '../hooks/use-vpn';
-import { useNetOpsOptions, type CustomerOption } from '../hooks/use-network-ops';
+import { useNetOpsOptions } from '../hooks/use-network-ops';
 import { useServerTable } from '../hooks/use-server-table';
 import { CustomerPicker, OptionSelect } from '../components/NetOpsControls';
 
@@ -37,7 +40,6 @@ const typeLabel: Record<VpnType, string> = {
   wireguard: 'WireGuard',
   ipsec: 'IPsec',
 };
-const PPP_TYPES: VpnType[] = ['l2tp', 'pptp', 'sstp', 'ovpn'];
 
 const statusClass: Record<string, string> = {
   active: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
@@ -52,43 +54,42 @@ function statusText(t: ReturnType<typeof useTranslations>, status: string): stri
   return status;
 }
 
-interface VpnForm {
-  vpnType: VpnType;
-  username: string;
-  password: string;
-  routerId: string;
-  customer: CustomerOption | null;
-  assignedIp: string;
-  profile: string;
-  notes: string;
-}
-
-const emptyForm: VpnForm = { vpnType: 'l2tp', username: '', password: '', routerId: '', customer: null, assignedIp: '', profile: '', notes: '' };
+const emptyForm: VpnFormValues = { vpnType: 'l2tp', username: '', password: '', routerId: '', customer: null, assignedIp: '', profile: '', notes: '' };
 
 export function VpnPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const table = useServerTable();
   const { data, isLoading, isError, error, refetch } = useVpnAccounts({ page: table.page, pageSize: table.pageSize, search: table.search });
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<VpnAccount | null>(null);
-  const [form, setForm] = useState<VpnForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<VpnAccount | null>(null);
   const options = useNetOpsOptions(modalOpen);
   const save = useSaveVpnAccount();
   const remove = useDeleteVpnAccount();
   const provision = useProvisionVpnAccount();
 
-  const set = (patch: Partial<VpnForm>) => setForm((f) => ({ ...f, ...patch }));
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<VpnFormValues>({ resolver: zodResolver(vpnFormSchema({ isEdit: Boolean(editing) })), defaultValues: emptyForm });
+  const errorOf = (key: keyof VpnFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm);
+    reset(emptyForm);
     setModalOpen(true);
   };
 
   const openEdit = (a: VpnAccount) => {
     setEditing(a);
-    setForm({
+    reset({
       vpnType: a.vpnType,
       username: a.username,
       password: '',
@@ -101,8 +102,7 @@ export function VpnPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = (form: VpnFormValues) => {
     save.mutate(
       {
         id: editing?.id,
@@ -220,7 +220,7 @@ export function VpnPage() {
     { id: 'pending', label: t('admin.ops.vpn.kpiPending', 'Pending Provision'), value: summary?.pending ?? 0, hint: t('admin.ops.vpn.kpiPendingHint', 'Saved, not yet on a router'), icon: Clock, tone: 'text-amber-500', text: 'text-amber-600 dark:text-amber-400' },
     { id: 'disabled', label: t('admin.ops.vpn.statusDisabled', 'Disabled'), value: summary?.disabled ?? 0, hint: t('admin.ops.vpn.kpiDisabledHint', 'Turned off by staff'), icon: Ban, tone: 'text-muted-foreground', text: 'text-foreground' },
   ];
-  const isPpp = PPP_TYPES.includes(form.vpnType);
+  const isPpp = isPppType(watch('vpnType'));
 
   return (
     <div className="space-y-6">
@@ -274,21 +274,28 @@ export function VpnPage() {
                 : t('admin.ops.vpn.descOther', 'Stored configuration only — this protocol has no automatic router provisioning yet.')}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="vpn-type">{t('admin.ops.vpn.colProtocol', 'Protocol')}</Label>
-                <OptionSelect
-                  id="vpn-type"
-                  value={form.vpnType}
-                  onChange={(v) => set({ vpnType: (v || 'l2tp') as VpnType })}
-                  options={VPN_TYPES.map((type) => ({ value: type, label: typeLabel[type] }))}
-                  placeholder={t('admin.ops.vpn.colProtocol', 'Protocol')}
+                <Controller
+                  control={control}
+                  name="vpnType"
+                  render={({ field }) => (
+                    <OptionSelect
+                      id="vpn-type"
+                      value={field.value}
+                      onChange={(v) => field.onChange((v || 'l2tp') as VpnType)}
+                      options={VPN_TYPES.map((type) => ({ value: type, label: typeLabel[type] }))}
+                      placeholder={t('admin.ops.vpn.colProtocol', 'Protocol')}
+                    />
+                  )}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="vpn-user">{t('admin.ops.vpn.fieldUsername', 'Username')} *</Label>
-                <Input id="vpn-user" value={form.username} onChange={(e) => set({ username: e.target.value })} required className="font-mono" />
+                <Input id="vpn-user" {...register('username')} aria-invalid={Boolean(errors.username) || undefined} className="font-mono" />
+                {errorOf('username')}
               </div>
             </div>
             <div className="space-y-1.5">
@@ -296,34 +303,43 @@ export function VpnPage() {
               <Input
                 id="vpn-pass"
                 type="password"
-                value={form.password}
-                onChange={(e) => set({ password: e.target.value })}
-                required={isPpp && !editing}
+                {...register('password')}
+                aria-invalid={Boolean(errors.password) || undefined}
                 placeholder={editing?.hasPassword ? t('admin.ops.vpn.passwordKeep', 'Leave blank to keep the current password') : ''}
                 autoComplete="new-password"
               />
+              {errorOf('password')}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="vpn-router">{t('admin.ops.vpn.colRouter', 'Router')}</Label>
-                <OptionSelect id="vpn-router" value={form.routerId} onChange={(v) => set({ routerId: v })} options={options.data?.routers ?? []} placeholder={t('admin.ops.vpn.selectRouter', 'Select router')} noneLabel={t('admin.ops.vpn.noRouter', 'No router')} />
+                <Controller
+                  control={control}
+                  name="routerId"
+                  render={({ field }) => (
+                    <OptionSelect id="vpn-router" value={field.value} onChange={field.onChange} options={options.data?.routers ?? []} placeholder={t('admin.ops.vpn.selectRouter', 'Select router')} noneLabel={t('admin.ops.vpn.noRouter', 'No router')} />
+                  )}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="vpn-ip">{t('admin.ops.vpn.colAssignedIp', 'Assigned IP')}</Label>
-                <Input id="vpn-ip" value={form.assignedIp} onChange={(e) => set({ assignedIp: e.target.value })} className="font-mono" />
+                <Input id="vpn-ip" {...register('assignedIp')} className="font-mono" />
+                {errorOf('assignedIp')}
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vpn-profile">{t('admin.ops.vpn.fieldProfile', 'PPP Profile')}</Label>
-              <Input id="vpn-profile" value={form.profile} onChange={(e) => set({ profile: e.target.value })} />
+              <Input id="vpn-profile" {...register('profile')} />
+              {errorOf('profile')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vpn-customer">{t('admin.ops.vpn.fieldCustomer', 'Customer')}</Label>
-              <CustomerPicker id="vpn-customer" value={form.customer} onChange={(c) => set({ customer: c })} />
+              <Controller control={control} name="customer" render={({ field }) => <CustomerPicker id="vpn-customer" value={field.value} onChange={field.onChange} />} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="vpn-notes">{t('admin.ops.vpn.fieldNotes', 'Notes')}</Label>
-              <Textarea id="vpn-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} />
+              <Textarea id="vpn-notes" {...register('notes')} rows={2} />
+              {errorOf('notes')}
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>

@@ -132,12 +132,12 @@ export function useLedgerEntries(
 ) {
   return useQuery({
     queryKey: [...ledgerRoot(kind), 'list', { ...filters, page, pageSize }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Row>(`/v1/accounting/${LEDGER_CONFIG[kind].path}`, {
         ...filterParams(filters),
         page,
         per_page: pageSize,
-      });
+      }, { signal });
       return { items: res.items.map((r) => mapEntry(kind, r)), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -147,11 +147,11 @@ export function useLedgerEntries(
 export function useLedgerSummary(kind: LedgerKind, filters: LedgerFilters) {
   return useQuery({
     queryKey: [...ledgerRoot(kind), 'summary', filters],
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       mapSummary(
         await http.get<Row>(
           `/v1/accounting/${LEDGER_CONFIG[kind].path}/summary`,
-          filterParams(filters),
+          filterParams(filters), signal,
         ),
       ),
     placeholderData: keepPreviousData,
@@ -161,8 +161,8 @@ export function useLedgerSummary(kind: LedgerKind, filters: LedgerFilters) {
 export function useLedgerCategories(kind: LedgerKind) {
   return useQuery({
     queryKey: categoriesKey(kind),
-    queryFn: async () => {
-      const res = await http.getPage<Row>(`/v1/accounting/${LEDGER_CONFIG[kind].categoryPath}`);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<Row>(`/v1/accounting/${LEDGER_CONFIG[kind].categoryPath}`, undefined, { signal });
       return res.items.map((r): LedgerCategory => ({
         id: str(r.id),
         name: str(r.name),
@@ -176,8 +176,8 @@ export function useLedgerCategories(kind: LedgerKind) {
 export function useEntryOptions(enabled = true) {
   return useQuery({
     queryKey: ['admin', 'accounting', 'entry-options'],
-    queryFn: async (): Promise<EntryOptions> => {
-      const d = (await http.get<Row>('/v1/accounting/entry-options')) ?? {};
+    queryFn: async ({ signal }): Promise<EntryOptions> => {
+      const d = (await http.get<Row>('/v1/accounting/entry-options', undefined, signal)) ?? {};
       const employees = Array.isArray(d.employees) ? (d.employees as Row[]) : [];
       const banks = Array.isArray(d.bank_accounts) ? (d.bank_accounts as unknown[]) : [];
       return {

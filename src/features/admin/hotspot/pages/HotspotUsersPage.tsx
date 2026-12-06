@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -11,13 +13,18 @@ import {
   useDeleteHotspotUser,
   useHotspotUsers,
   useUpdateHotspotUser,
-  type CreateHotspotUserInput,
 } from '../hooks/useHotspotData';
 import { HotspotRouterSelect } from '../components/HotspotRouterSelect';
 import { HotspotQueryError, HotspotRouterGate } from '../components/HotspotStates';
 import { HotspotKpi, HotspotKpiRow } from '../components/HotspotKpi';
 import type { HotspotProfile, HotspotUser } from '../types';
 import { formatBytes } from '../utils';
+import {
+  createHotspotUserSchema,
+  extendTimeSchema,
+  type CreateHotspotUserValues,
+  type ExtendTimeValues,
+} from '../schemas/hotspot.schema';
 import { DataTable } from '@/features/shared/data-table';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -42,7 +49,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatMac, isValidMac } from '@/lib/format/network';
+import { formatMac } from '@/lib/format/network';
 import { useLocale } from '@/i18n/locale-context';
 import {
   Plus,
@@ -59,8 +66,6 @@ import {
   Loader2,
 } from 'lucide-react';
 
-/** RouterOS duration the backend accepts for limits/extensions: 30m, 12h, 1d, 1w2d… */
-const DURATION_RE = /^(\d{1,4}[wdhm]){1,4}$/;
 const ALL_PROFILES = '__all__';
 
 export function HotspotUsersPage() {
@@ -450,24 +455,26 @@ function ExtendDialog({
   onClose: () => void;
   onSubmit: (duration: string) => void;
 }) {
-  const { t } = useLocale();
-  const [duration, setDuration] = useState('1d');
-  const valid = DURATION_RE.test(duration.trim());
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    clearErrors,
+    formState: { errors },
+  } = useForm<ExtendTimeValues>({ resolver: zodResolver(extendTimeSchema), mode: 'onChange', defaultValues: { duration: '1d' } });
 
   return (
     <Dialog
       open={user !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          clearErrors();
+          onClose();
+        }
       }}
     >
       <DialogContent className="sm:max-w-sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (valid) onSubmit(duration.trim());
-          }}
-        >
+        <form onSubmit={handleSubmit(({ duration }) => onSubmit(duration.trim()))} noValidate>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-primary" />
@@ -486,24 +493,20 @@ function ExtendDialog({
             <Label htmlFor="ext-duration">{t('admin.hotspot.users.addTime', 'Add time')}</Label>
             <Input
               id="ext-duration"
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
+              {...register('duration')}
               placeholder={t('admin.hotspot.users.addTimePlaceholder', 'e.g. 1h, 1d, 7d')}
               className="font-mono"
-              aria-invalid={!valid}
-              required
+              aria-invalid={Boolean(errors.duration) || undefined}
             />
-            {!valid ? (
-              <p className="text-destructive text-xs">
-                {t('admin.hotspot.users.durationError', 'Use a duration like 30m, 12h, 1d or 1w.')}
-              </p>
+            {typeof errors.duration?.message === 'string' ? (
+              <p className="text-xs text-destructive">{te(errors.duration.message)}</p>
             ) : null}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={!valid || pending}>
+            <Button type="submit" disabled={pending}>
               {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {t('admin.hotspot.users.extendAction', 'Extend')}
             </Button>
@@ -514,7 +517,7 @@ function ExtendDialog({
   );
 }
 
-const EMPTY_USER: CreateHotspotUserInput = {
+const EMPTY_USER: CreateHotspotUserValues = {
   name: '',
   password: '',
   profile: '',
@@ -538,40 +541,49 @@ function CreateUserDialog({
   profiles: HotspotProfile[];
   servers: string[];
 }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const create = useCreateHotspotUser(routerId);
-  const [form, setForm] = useState<CreateHotspotUserInput>(EMPTY_USER);
-  const set = (patch: Partial<CreateHotspotUserInput>) => setForm((f) => ({ ...f, ...patch }));
-  const profile = form.profile || profiles[0]?.name || '';
-
-  const macError = form.macAddress && !isValidMac(form.macAddress) ? t('admin.hotspot.users.macError', 'Use the form AA:BB:CC:DD:EE:FF') : '';
-  const timeError = form.timeLimit && !DURATION_RE.test(form.timeLimit) ? t('admin.hotspot.users.timeError', 'Use a duration like 12h or 1d') : '';
-  const nameError = /\s/.test(form.name) ? t('admin.hotspot.users.nameError', 'No spaces in usernames') : '';
-  const invalid = Boolean(macError || timeError || nameError) || !form.name.trim() || !form.password || !profile;
+  const fallbackProfile = profiles[0]?.name || '';
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<CreateHotspotUserValues>({
+    resolver: zodResolver(createHotspotUserSchema({ fallbackProfile })),
+    mode: 'onChange',
+    defaultValues: EMPTY_USER,
+  });
+  const errorOf = (key: keyof CreateHotspotUserValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const profile = watch('profile') || fallbackProfile;
 
   const close = (next: boolean) => {
-    if (!next) setForm(EMPTY_USER);
+    if (!next) reset(EMPTY_USER);
     onOpenChange(next);
+  };
+
+  const onCreate = (form: CreateHotspotUserValues) => {
+    const name = form.name.trim();
+    create.mutate(
+      { ...form, name, profile: form.profile || fallbackProfile, macAddress: form.macAddress ? formatMac(form.macAddress) : '' },
+      {
+        onSuccess: () => {
+          toast.success(t('admin.hotspot.users.created', 'Hotspot user "{name}" created', { name }));
+          close(false);
+        },
+      },
+    );
   };
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-lg">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (invalid) return;
-            create.mutate(
-              { ...form, name: form.name.trim(), profile, macAddress: form.macAddress ? formatMac(form.macAddress) : '' },
-              {
-                onSuccess: () => {
-                  toast.success(t('admin.hotspot.users.created', 'Hotspot user "{name}" created', { name: form.name.trim() }));
-                  close(false);
-                },
-              },
-            );
-          }}
-        >
+        <form onSubmit={handleSubmit(onCreate)} noValidate>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" />
@@ -586,67 +598,88 @@ function CreateUserDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="usr-name">{t('admin.hotspot.users.username', 'Username *')}</Label>
-                <Input id="usr-name" value={form.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={Boolean(nameError)} required />
-                {nameError ? <p className="text-destructive text-xs">{nameError}</p> : null}
+                <Input id="usr-name" {...register('name')} aria-invalid={Boolean(errors.name) || undefined} />
+                {errorOf('name')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="usr-pass">{t('admin.hotspot.users.password', 'Password *')}</Label>
-                <Input id="usr-pass" value={form.password} onChange={(e) => set({ password: e.target.value })} required />
+                <Input id="usr-pass" {...register('password')} aria-invalid={Boolean(errors.password) || undefined} />
+                {errorOf('password')}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="usr-profile">{t('admin.hotspot.users.profileRequired', 'Profile *')}</Label>
-                <Select value={profile || null} onValueChange={(v) => v && set({ profile: String(v) })}>
-                  <SelectTrigger id="usr-profile" className="w-full">
-                    <SelectValue
-                      placeholder={
-                        profiles.length
-                          ? t('admin.hotspot.users.selectProfile', 'Select profile')
-                          : t('admin.hotspot.users.noProfiles', 'No profiles on router')
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {profiles.map((p) => (
-                      <SelectItem key={p.id || p.name} value={p.name}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="profile"
+                  render={({ field }) => (
+                    <Select value={profile || null} onValueChange={(v) => v && field.onChange(String(v))}>
+                      <SelectTrigger id="usr-profile" className="w-full" aria-invalid={Boolean(errors.profile) || undefined}>
+                        <SelectValue
+                          placeholder={
+                            profiles.length
+                              ? t('admin.hotspot.users.selectProfile', 'Select profile')
+                              : t('admin.hotspot.users.noProfiles', 'No profiles on router')
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {profiles.map((p) => (
+                          <SelectItem key={p.id || p.name} value={p.name}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errorOf('profile')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="usr-server">{t('admin.hotspot.users.server', 'Hotspot Server')}</Label>
-                <Select value={form.server || 'all'} onValueChange={(v) => set({ server: v && v !== 'all' ? String(v) : '' })}>
-                  <SelectTrigger id="usr-server" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t('admin.hotspot.users.allServers', 'All servers')}</SelectItem>
-                    {servers.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="server"
+                  render={({ field }) => (
+                    <Select value={field.value || 'all'} onValueChange={(v) => field.onChange(v && v !== 'all' ? String(v) : '')}>
+                      <SelectTrigger id="usr-server" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t('admin.hotspot.users.allServers', 'All servers')}</SelectItem>
+                        {servers.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="usr-time">{t('admin.hotspot.users.timeLimit', 'Time Limit')}</Label>
-                <Input
-                  id="usr-time"
-                  value={form.timeLimit}
-                  onChange={(e) => set({ timeLimit: e.target.value.trim() })}
-                  placeholder={t('admin.hotspot.users.timeLimitPlaceholder', 'From profile if empty')}
-                  className="font-mono"
-                  aria-invalid={Boolean(timeError)}
+                <Controller
+                  control={control}
+                  name="timeLimit"
+                  render={({ field }) => (
+                    <Input
+                      id="usr-time"
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value.trim())}
+                      onBlur={field.onBlur}
+                      placeholder={t('admin.hotspot.users.timeLimitPlaceholder', 'From profile if empty')}
+                      className="font-mono"
+                      aria-invalid={Boolean(errors.timeLimit) || undefined}
+                    />
+                  )}
                 />
-                {timeError ? <p className="text-destructive text-xs">{timeError}</p> : null}
+                {errorOf('timeLimit')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="usr-data">{t('admin.hotspot.users.dataLimit', 'Data Limit (MB)')}</Label>
@@ -654,32 +687,39 @@ function CreateUserDialog({
                   id="usr-data"
                   type="number"
                   min={0}
-                  value={form.dataLimitMb}
-                  onChange={(e) => set({ dataLimitMb: e.target.value })}
+                  {...register('dataLimitMb')}
                   placeholder={t('admin.hotspot.users.dataLimitPlaceholder', 'Unlimited if empty')}
+                  aria-invalid={Boolean(errors.dataLimitMb) || undefined}
                 />
+                {errorOf('dataLimitMb')}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="usr-mac">{t('admin.hotspot.users.boundMac', 'Bound MAC Address')}</Label>
-                <Input
-                  id="usr-mac"
-                  value={form.macAddress}
-                  onChange={(e) => set({ macAddress: e.target.value.trim() })}
-                  placeholder={t('admin.hotspot.users.optional', 'Optional')}
-                  className="font-mono uppercase"
-                  aria-invalid={Boolean(macError)}
+                <Controller
+                  control={control}
+                  name="macAddress"
+                  render={({ field }) => (
+                    <Input
+                      id="usr-mac"
+                      value={field.value}
+                      onChange={(e) => field.onChange(e.target.value.trim())}
+                      onBlur={field.onBlur}
+                      placeholder={t('admin.hotspot.users.optional', 'Optional')}
+                      className="font-mono uppercase"
+                      aria-invalid={Boolean(errors.macAddress) || undefined}
+                    />
+                  )}
                 />
-                {macError ? <p className="text-destructive text-xs">{macError}</p> : null}
+                {errorOf('macAddress')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="usr-comment">{t('admin.hotspot.users.comment', 'Comment')}</Label>
                 <Input
                   id="usr-comment"
-                  value={form.comment}
-                  onChange={(e) => set({ comment: e.target.value })}
+                  {...register('comment')}
                   placeholder={t('admin.hotspot.users.optional', 'Optional')}
                 />
               </div>
@@ -690,7 +730,7 @@ function CreateUserDialog({
             <Button type="button" variant="outline" onClick={() => close(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={invalid || create.isPending}>
+            <Button type="submit" disabled={create.isPending}>
               {create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {t('admin.hotspot.users.createAction', 'Create User')}
             </Button>

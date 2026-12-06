@@ -30,13 +30,13 @@ export interface BulkDeletePayload {
 }
 
 export const adminService = {
-  getDashboardStats: async (resellerId?: string | number): Promise<AdminDashboardResult> => {
+  getDashboardStats: async (resellerId?: string | number, signal?: AbortSignal): Promise<AdminDashboardResult> => {
     const finalId = resellerId || getResellerId();
     try {
-      const raw = await http.get<Record<string, unknown>>('/v1/dashboard/summary');
+      const raw = await http.get<Record<string, unknown>>('/v1/dashboard/summary', undefined, signal);
       return transformBackendDashboardStats(raw);
     } catch {
-      const raw = await http.get<Record<string, unknown>>(`/v1/reseller/dashboard/${finalId}`);
+      const raw = await http.get<Record<string, unknown>>(`/v1/reseller/dashboard/${finalId}`, undefined, signal);
       return transformBackendDashboardStats(raw);
     }
   },
@@ -89,8 +89,8 @@ export const adminService = {
 
 
   /** GET /api/v1/pops?search=&status=&page=&per_page= — the tenant's POPs (fund = wallet balance). */
-  getPops: async (params?: Record<string, unknown>) => {
-    return await http.getPage<Record<string, unknown>>('/v1/pops', params);
+  getPops: async (params?: Record<string, unknown>, signal?: AbortSignal) => {
+    return await http.getPage<Record<string, unknown>>('/v1/pops', params, { signal });
   },
 
   /** POST /api/v1/pops — PopController::create (admin_name, mobile, email, password, …). */
@@ -104,8 +104,8 @@ export const adminService = {
   },
 
   /** GET /api/v1/pops/{id}/funding?type=&page=&per_page= — POP funding ledger + `summary`. */
-  getPopFunding: async (popId: string | number, params?: Record<string, unknown>) => {
-    return await http.getPage<Record<string, unknown>>(`/v1/pops/${popId}/funding`, params);
+  getPopFunding: async (popId: string | number, params?: Record<string, unknown>, signal?: AbortSignal) => {
+    return await http.getPage<Record<string, unknown>>(`/v1/pops/${popId}/funding`, params, { signal });
   },
 
   /**
@@ -121,11 +121,11 @@ export const adminService = {
    * servers are not versioned under /v1. Backend returns
    * `{ data: [...], pagination }`; only the stored columns are mapped.
    */
-  getMovieServers: async (params?: { page?: number; perPage?: number; search?: string }) => {
+  getMovieServers: async (params?: { page?: number; perPage?: number; search?: string }, signal?: AbortSignal) => {
     const res = await http.getPage<Record<string, unknown>>(
       '/common/movieservers',
       { page: params?.page ?? 1, per_page: params?.perPage ?? 20, search: params?.search || undefined },
-      { listKey: 'data' },
+      { listKey: 'data', signal },
     );
     return {
       meta: res.meta,
@@ -142,32 +142,38 @@ export const adminService = {
   },
 
 
-  getHierarchyTree: async (scope: HierarchyScope, resellerId?: string): Promise<HierarchyTreeResponse> => {
+  getHierarchyTree: async (
+    scope: HierarchyScope,
+    resellerId?: string,
+    signal?: AbortSignal,
+  ): Promise<HierarchyTreeResponse> => {
     const authId = getResellerId();
-    const res = await http.get<HierarchyTreeResponse>('/v1/hierarchy/tree', {
-      scope,
-      adminId: authId,
-      resellerId: resellerId || undefined,
-    });
+    const res = await http.get<HierarchyTreeResponse>(
+      '/v1/hierarchy/tree',
+      { scope, adminId: authId, resellerId: resellerId || undefined },
+      signal,
+    );
     return res;
   },
 
   getResellerSubscribers: async (
     resellerId: string | number,
     params?: { page?: number; limit?: number; search?: string; status?: string },
+    signal?: AbortSignal,
   ): Promise<ResellerSubscribersResponse> => {
-    return await http.get<ResellerSubscribersResponse>('/v1/hierarchy/reseller-customers', {
-      resellerId,
-      ...params,
-    });
+    return await http.get<ResellerSubscribersResponse>(
+      '/v1/hierarchy/reseller-customers',
+      { resellerId, ...params },
+      signal,
+    );
   },
 
   // ---- Phase 8 additions: previously unwired backend v1 routes ----
 
   /** GET /api/v1/reseller/referrals/{resellerId}?status=&search=&page=&per_page= — paginated referral pipeline. */
-  getReferrals: async (params?: Record<string, unknown>, resellerId?: string | number) => {
+  getReferrals: async (params?: Record<string, unknown>, resellerId?: string | number, signal?: AbortSignal) => {
     const finalId = resellerId || getResellerId();
-    return await http.getPage<Record<string, unknown>>(`/v1/reseller/referrals/${finalId}`, params);
+    return await http.getPage<Record<string, unknown>>(`/v1/reseller/referrals/${finalId}`, params, { signal });
   },
 
   /** POST /api/v1/reseller/referrals/{resellerId}/{referralId}/approve — verify + award points. */
@@ -183,9 +189,9 @@ export const adminService = {
   },
 
   /** GET /api/v1/reseller/rewards/{resellerId}/config — reseller overrides + global defaults. */
-  getRewardsConfig: async (resellerId?: string | number) => {
+  getRewardsConfig: async (resellerId?: string | number, signal?: AbortSignal) => {
     const finalId = resellerId || getResellerId();
-    return await http.get<unknown>(`/v1/reseller/rewards/${finalId}/config`);
+    return await http.get<unknown>(`/v1/reseller/rewards/${finalId}/config`, undefined, signal);
   },
 
   /** PUT /api/v1/reseller/rewards/{resellerId}/config — accepts flat keys or {config:{...}}. */
@@ -195,9 +201,9 @@ export const adminService = {
   },
 
   /** GET /api/v1/reseller/rewards/{resellerId}/report — referral performance + reward cost summary. */
-  getRewardsReport: async (resellerId?: string | number) => {
+  getRewardsReport: async (resellerId?: string | number, signal?: AbortSignal) => {
     const finalId = resellerId || getResellerId();
-    return await http.get<unknown>(`/v1/reseller/rewards/${finalId}/report`);
+    return await http.get<unknown>(`/v1/reseller/rewards/${finalId}/report`, undefined, signal);
   },
 
 };

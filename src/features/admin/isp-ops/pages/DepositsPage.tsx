@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import {
   Wallet,
@@ -52,7 +54,8 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatBdtWithSymbol } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { depositFormSchema, type DepositFormValues } from '../schemas/net-ops.schema';
 import { BillingCustomerPicker } from '../components/BillingCustomerPicker';
 import {
   fmtDay,
@@ -62,7 +65,6 @@ import {
   useDepositMutations,
   useDeposits,
   useDepositSummary,
-  type BillingCustomerOption,
   type Deposit,
   type DepositStatus,
 } from '../hooks/use-billing-config';
@@ -598,31 +600,38 @@ function DepositDialog({
 }
 
 function DepositForm({ target, methods, onDone }: { target: Deposit | 'new'; methods: string[]; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const isNew = target === 'new';
   const { create, update } = useDepositMutations();
-  const [customer, setCustomer] = useState<BillingCustomerOption | null>(null);
-  const [amount, setAmount] = useState(isNew ? '' : String(target.amount));
-  const [method, setMethod] = useState(isNew ? '' : target.method);
-  const [receivedAt, setReceivedAt] = useState(isNew ? todayYmd() : (target.receivedAt ?? todayYmd()));
-  const [note, setNote] = useState(isNew ? '' : (target.note ?? ''));
+  const today = todayYmd();
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<DepositFormValues>({
+    resolver: zodResolver(depositFormSchema({ isNew, today })),
+    defaultValues: {
+      customer: null,
+      amount: isNew ? '' : String(target.amount),
+      method: isNew ? '' : target.method,
+      receivedAt: isNew ? today : (target.receivedAt ?? today),
+      note: isNew ? '' : (target.note ?? ''),
+    },
+  });
   const methodItems = useMemo(() => Object.fromEntries(methods.map((m) => [m, depositMethodLabel(t, m)])), [methods, t]);
   const pending = create.isPending || update.isPending;
+  const errorOf = (key: keyof DepositFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!method) {
-      toast.error(t('admin.ops.deposits.toast.chooseMethod', 'Choose how the deposit was received'));
-      return;
-    }
-    const values = { amount: Number(amount), method, receivedAt, note };
+  const submit = (v: DepositFormValues) => {
+    const values = { amount: Number(v.amount), method: v.method, receivedAt: v.receivedAt, note: v.note };
     if (isNew) {
-      if (!customer) {
-        toast.error(t('admin.ops.deposits.toast.chooseCustomer', 'Choose a customer'));
-        return;
-      }
+      if (!v.customer) return;
       create.mutate(
-        { ...values, customerId: customer.id },
+        { ...values, customerId: v.customer.id },
         {
           onSuccess: () => {
             toast.success(t('admin.ops.deposits.toast.recorded', 'Deposit recorded'));
@@ -644,7 +653,7 @@ function DepositForm({ target, methods, onDone }: { target: Deposit | 'new'; met
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4">
       <DialogHeader>
         <DialogTitle className="text-base font-bold">{isNew ? t('admin.ops.deposits.formNewTitle', 'Record Security Deposit') : t('admin.ops.deposits.formEditTitle', 'Edit Deposit #{id}', { id: target.id })}</DialogTitle>
         <DialogDescription className="text-xs">
@@ -655,7 +664,12 @@ function DepositForm({ target, methods, onDone }: { target: Deposit | 'new'; met
       {isNew && (
         <div className="space-y-1.5">
           <label htmlFor="dep-customer" className="text-xs font-semibold">{t('admin.ops.deposits.fieldCustomer', 'Customer *')}</label>
-          <BillingCustomerPicker id="dep-customer" value={customer} onChange={setCustomer} />
+          <Controller
+            control={control}
+            name="customer"
+            render={({ field }) => <BillingCustomerPicker id="dep-customer" value={field.value} onChange={field.onChange} />}
+          />
+          {errorOf('customer')}
         </div>
       )}
 
@@ -667,40 +681,47 @@ function DepositForm({ target, methods, onDone }: { target: Deposit | 'new'; met
             type="number"
             min={0.01}
             step="0.01"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            {...register('amount')}
+            aria-invalid={Boolean(errors.amount) || undefined}
             className="text-xs h-9 font-mono"
           />
+          {errorOf('amount')}
         </div>
         <div className="space-y-1.5">
           <label htmlFor="dep-date" className="text-xs font-semibold">{t('admin.ops.deposits.fieldReceived', 'Received On *')}</label>
           <Input
             id="dep-date"
             type="date"
-            required
-            max={todayYmd()}
-            value={receivedAt}
-            onChange={(e) => setReceivedAt(e.target.value)}
+            max={today}
+            {...register('receivedAt')}
+            aria-invalid={Boolean(errors.receivedAt) || undefined}
             className="text-xs h-9 font-mono"
           />
+          {errorOf('receivedAt')}
         </div>
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor="dep-method" className="text-xs font-semibold">{t('admin.ops.deposits.fieldMethod', 'Method *')}</label>
-        <Select items={methodItems} value={method || null} onValueChange={(v) => setMethod(v ? String(v) : '')}>
-          <SelectTrigger id="dep-method" className="text-xs h-9 w-full">
-            <SelectValue placeholder={t('admin.ops.deposits.chooseMethod', 'Choose method')} />
-          </SelectTrigger>
-          <SelectContent>
-            {methods.map((m) => (
-              <SelectItem key={m} value={m}>
-                {depositMethodLabel(t, m)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Controller
+          control={control}
+          name="method"
+          render={({ field }) => (
+            <Select items={methodItems} value={field.value || null} onValueChange={(v) => field.onChange(v ? String(v) : '')}>
+              <SelectTrigger id="dep-method" className="text-xs h-9 w-full" aria-invalid={Boolean(errors.method) || undefined}>
+                <SelectValue placeholder={t('admin.ops.deposits.chooseMethod', 'Choose method')} />
+              </SelectTrigger>
+              <SelectContent>
+                {methods.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {depositMethodLabel(t, m)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {errorOf('method')}
       </div>
 
       <div className="space-y-1.5">
@@ -708,11 +729,11 @@ function DepositForm({ target, methods, onDone }: { target: Deposit | 'new'; met
         <Textarea
           id="dep-note"
           maxLength={255}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
+          {...register('note')}
           className="text-xs min-h-16"
           placeholder={t('admin.ops.deposits.notePlaceholder', 'What the deposit is for (e.g. ONU, router)')}
         />
+        {errorOf('note')}
       </div>
 
       <DialogFooter>

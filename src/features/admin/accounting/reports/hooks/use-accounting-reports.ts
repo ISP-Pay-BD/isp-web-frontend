@@ -48,12 +48,12 @@ function mapSummary(d: Row): AccountingSummary {
 export function useAccountingSummary(fromDate: string, toDate: string) {
   return useQuery({
     queryKey: [...accountingKeys.summary, { fromDate, toDate }],
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       mapSummary(
         (await http.get<Row>('/v1/accounting/summary', {
           from_date: fromDate || undefined,
           to_date: toDate || undefined,
-        })) ?? {},
+        }, signal)) ?? {},
       ),
     placeholderData: keepPreviousData,
   });

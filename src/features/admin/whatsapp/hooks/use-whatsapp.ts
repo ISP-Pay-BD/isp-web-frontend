@@ -41,7 +41,7 @@ interface ListParams {
 export function useWhatsAppSettings() {
   return useQuery({
     queryKey: waKeys.settings,
-    queryFn: async () => mapSettings(await http.get<unknown>(`${WA}/settings`)),
+    queryFn: async ({ signal }) => mapSettings(await http.get<unknown>(`${WA}/settings`, undefined, signal)),
   });
 }
 
@@ -68,6 +68,19 @@ export function useSaveWhatsAppSettings() {
   });
 }
 
+/** Meta Embedded Signup: hand the popup's OAuth code (+ WABA / phone ids) to the backend. */
+export function useEmbeddedSignup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string; waba_id?: string; phone_number_id?: string }) =>
+      http.post<{ display_phone?: string; phone_number_id?: string; waba_id?: string }>(
+        `${WA}/embedded-signup/callback`,
+        body,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: waKeys.settings }),
+  });
+}
+
 /** Start / restart the tenant's WAHA session. */
 export function useRestartWahaSession() {
   const qc = useQueryClient();
@@ -83,8 +96,8 @@ export function useRestartWahaSession() {
 export function useWhatsAppConversations() {
   return useQuery({
     queryKey: waKeys.conversations,
-    queryFn: async () => {
-      const res = await http.get<{ conversations?: unknown[] }>(`${WA}/conversations`);
+    queryFn: async ({ signal }) => {
+      const res = await http.get<{ conversations?: unknown[] }>(`${WA}/conversations`, undefined, signal);
       return (res?.conversations ?? []).map(mapConversation);
     },
     refetchInterval: 30_000,
@@ -95,8 +108,8 @@ export function useWhatsAppConversations() {
 export function useWhatsAppConversation(id: string | null) {
   return useQuery({
     queryKey: waKeys.conversation(id ?? ''),
-    queryFn: async () => {
-      const res = await http.get<{ messages?: unknown[]; wa_phone?: string }>(`${WA}/conversations/${encodeURIComponent(id ?? '')}`);
+    queryFn: async ({ signal }) => {
+      const res = await http.get<{ messages?: unknown[]; wa_phone?: string }>(`${WA}/conversations/${encodeURIComponent(id ?? '')}`, undefined, signal);
       return { messages: (res?.messages ?? []).map(mapMessage), phone: String(res?.wa_phone ?? '') };
     },
     enabled: Boolean(id),
@@ -123,8 +136,8 @@ export function useWhatsAppTemplates({ page, pageSize, search, category }: ListP
   const params = { page, per_page: pageSize, search: search || undefined, category: category && category !== 'all' ? category : undefined };
   return useQuery({
     queryKey: waKeys.templates(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${WA}/templates`, params, { listKey: 'templates' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${WA}/templates`, params, { listKey: 'templates', signal });
       return {
         items: res.items.map(mapTemplate),
         meta: res.meta,
@@ -193,8 +206,8 @@ export function useWhatsAppLogs({ page, pageSize, search, direction, status }: L
   };
   return useQuery({
     queryKey: waKeys.logs(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${WA}/message-log`, params, { listKey: 'logs' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${WA}/message-log`, params, { listKey: 'logs', signal });
       return { items: res.items.map(mapLog), meta: res.meta, stats: mapLogStats(res.raw.stats) };
     },
     placeholderData: keepPreviousData,
@@ -207,8 +220,8 @@ export function useWhatsAppOptIns({ page, pageSize, search, status }: ListParams
   const params = { page, per_page: pageSize, search: search || undefined, status: status && status !== 'all' ? status : undefined };
   return useQuery({
     queryKey: waKeys.optIns(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${WA}/opt-ins`, params, { listKey: 'opt_ins' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${WA}/opt-ins`, params, { listKey: 'opt_ins', signal });
       const stats = (res.raw.stats ?? {}) as Record<string, unknown>;
       return {
         items: res.items.map(mapOptIn),
@@ -243,8 +256,8 @@ export function useWhatsAppCampaigns({ page, pageSize, search }: ListParams) {
   const params = { page, per_page: pageSize, search: search || undefined };
   return useQuery({
     queryKey: waKeys.campaigns(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>(`${WA}/campaigns`, params, { listKey: 'campaigns' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>(`${WA}/campaigns`, params, { listKey: 'campaigns', signal });
       return {
         items: res.items.map(mapCampaign),
         meta: res.meta,

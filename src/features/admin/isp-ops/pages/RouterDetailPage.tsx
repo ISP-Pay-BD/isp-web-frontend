@@ -14,6 +14,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useImportRouterSecrets, useRouterDetail, useRouterLive } from '@/features/admin/routers/hooks/useRouterDetail';
 import { useTranslations } from '@/i18n/locale-context';
+import { RouterCaptivePanel } from '@/features/admin/routers/components/RouterCaptivePanel';
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
@@ -256,6 +257,8 @@ export function RouterDetailPage() {
           </div>
         </>
       ) : null}
+
+      <RouterCaptivePanel routerId={params.id} />
     </div>
   );
 }

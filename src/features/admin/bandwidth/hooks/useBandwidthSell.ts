@@ -25,8 +25,8 @@ export function useBandwidthClients({ page, pageSize, search, popStatus }: Clien
   const params = compact({ page, per_page: pageSize, search, pop_status: popStatus });
   return useQuery({
     queryKey: bandwidthKeys.clientList(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/bandwidth/clients', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/bandwidth/clients', params, { signal });
       return { items: res.items.map(mapSellClient), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -37,7 +37,7 @@ export function useBandwidthClients({ page, pageSize, search, popStatus }: Clien
 export function useBandwidthClientOptions() {
   return useQuery({
     queryKey: bandwidthKeys.clientOptions,
-    queryFn: async () => (await http.getPage<unknown>('/v1/bandwidth/clients', { per_page: 100 })).items.map(mapSellClient),
+    queryFn: async ({ signal }) => (await http.getPage<unknown>('/v1/bandwidth/clients', { per_page: 100 }, { signal })).items.map(mapSellClient),
     staleTime: 5 * 60_000,
   });
 }
@@ -148,8 +148,8 @@ export function useBandwidthInvoices({ page, pageSize, search, clientId, status,
   const params = compact({ page, per_page: pageSize, search, client_id: clientId, status, from, to });
   return useQuery({
     queryKey: bandwidthKeys.invoiceList(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/bandwidth/invoices', params, { listKey: 'items' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/bandwidth/invoices', params, { listKey: 'items', signal });
       return { items: res.items.map(mapInvoice), meta: res.meta, totals: mapInvoiceTotals(res.raw.totals) };
     },
     placeholderData: keepPreviousData,
@@ -160,7 +160,7 @@ export function useBandwidthInvoices({ page, pageSize, search, clientId, status,
 export function useBandwidthInvoice(rid: string | null) {
   return useQuery({
     queryKey: bandwidthKeys.invoiceDetail(rid ?? ''),
-    queryFn: async () => mapInvoice(await http.get<unknown>(`/v1/bandwidth/invoices/${encodeURIComponent(rid ?? '')}`)),
+    queryFn: async ({ signal }) => mapInvoice(await http.get<unknown>(`/v1/bandwidth/invoices/${encodeURIComponent(rid ?? '')}`, undefined, signal)),
     enabled: Boolean(rid),
   });
 }
@@ -302,8 +302,8 @@ export function useBandwidthDailyBill({ page, pageSize, from, to, search, client
   });
   return useQuery({
     queryKey: bandwidthKeys.dailyBillList(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/bandwidth/daily-bill', params, { listKey: 'items' });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/bandwidth/daily-bill', params, { listKey: 'items', signal });
       return { items: res.items.map(mapDailyBill), meta: res.meta, totals: mapDailyBillTotals(res.raw.totals) };
     },
     placeholderData: keepPreviousData,

@@ -44,7 +44,7 @@ function mapAutoPay(raw: unknown): AutoPayPreference {
 export function useCustomerAutoPay() {
   return useQuery({
     queryKey: autoPayKey,
-    queryFn: async () => mapAutoPay(await http.get<unknown>('/v1/customer/autopay')),
+    queryFn: async ({ signal }) => mapAutoPay(await http.get<unknown>('/v1/customer/autopay', undefined, signal)),
   });
 }
 

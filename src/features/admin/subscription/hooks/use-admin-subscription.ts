@@ -112,7 +112,7 @@ export const subscriptionKey = ['admin', 'subscription'] as const;
 export function useAdminSubscription(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: subscriptionKey,
-    queryFn: async () => mapSubscription(await http.get<Raw>(`/v1/reseller/subscription/${getResellerId()}`)),
+    queryFn: async ({ signal }) => mapSubscription(await http.get<Raw>(`/v1/reseller/subscription/${getResellerId()}`, undefined, signal)),
     enabled: options?.enabled ?? true,
   });
 }

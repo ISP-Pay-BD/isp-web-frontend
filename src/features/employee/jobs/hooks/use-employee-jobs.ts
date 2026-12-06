@@ -10,12 +10,12 @@ import type { JobStatus } from '@/features/employee/shared/types';
 export function useEmployeeJobs(page: number, perPage: number, status: string) {
   return useQuery({
     queryKey: [...employeeKeys.jobs, { page, perPage, status }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await employeeService.jobs({
         page,
         per_page: perPage,
         status: status !== 'all' ? status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapJob), meta: res.meta, stats: mapJobStats(res.raw) };
     },
     placeholderData: keepPreviousData,

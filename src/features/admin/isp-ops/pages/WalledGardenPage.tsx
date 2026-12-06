@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -40,11 +42,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { Plus, ShieldCheck, CheckCircle2, Globe, MoreHorizontal, Edit, Trash2, Ban, Power, ShieldX, Loader2 } from 'lucide-react';
-
-/** Mirrors the backend rule: host name / wildcard / IP, no spaces or punctuation. */
-const HOST_RE = /^[a-z0-9*][a-z0-9*.-]{0,252}$/;
+import { normalizeWalledGardenHost, walledGardenRuleSchema, type WalledGardenRuleValues } from '../schemas/crm-ops.schema';
 
 type EditorState = { rule: WalledGardenRule | null } | null;
 
@@ -311,12 +311,7 @@ function WalledGardenBody({
   );
 }
 
-interface RuleInput {
-  dstHost: string;
-  action: 'allow' | 'deny';
-  comment: string;
-  enabled: boolean;
-}
+type RuleInput = WalledGardenRuleValues;
 
 function RuleDialog({
   rule,
@@ -329,22 +324,32 @@ function RuleDialog({
   onClose: () => void;
   onSubmit: (input: RuleInput) => void;
 }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const actions = [
     { value: 'allow', label: t('admin.ops.walledGarden.allow', 'Allow') },
     { value: 'deny', label: t('admin.ops.walledGarden.deny', 'Deny') },
   ];
-  const [form, setForm] = useState<RuleInput>({
-    dstHost: rule?.dstHost ?? '',
-    action: rule?.action ?? 'allow',
-    comment: rule?.comment ?? '',
-    enabled: rule?.enabled ?? true,
+  // The dialog is keyed by rule id, so the defaults are read once per open. `onChange` keeps the live
+  // host/comment feedback the dialog always had.
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<RuleInput>({
+    resolver: zodResolver(walledGardenRuleSchema),
+    mode: 'onChange',
+    defaultValues: {
+      dstHost: rule?.dstHost ?? '',
+      action: rule?.action ?? 'allow',
+      comment: rule?.comment ?? '',
+      enabled: rule?.enabled ?? true,
+    },
   });
-  const set = (patch: Partial<RuleInput>) => setForm((f) => ({ ...f, ...patch }));
-  const host = form.dstHost.trim().toLowerCase();
-  const hostError = host && (!HOST_RE.test(host) || !/[a-z0-9]/.test(host)) ? t('admin.ops.walledGarden.hostError', 'Use a host like *.bkash.com or an IP address') : '';
-  const commentError = form.comment.length > 120 ? t('admin.ops.walledGarden.commentError', 'At most 120 characters') : '';
-  const invalid = !host || Boolean(hostError || commentError);
+  const errorOf = (key: keyof RuleInput) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-destructive text-xs">{te(message)}</p> : null;
+  };
 
   return (
     <Dialog
@@ -354,12 +359,7 @@ function RuleDialog({
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!invalid) onSubmit({ ...form, dstHost: host, comment: form.comment.trim() });
-          }}
-        >
+        <form noValidate onSubmit={handleSubmit((form) => onSubmit({ ...form, dstHost: normalizeWalledGardenHost(form.dstHost), comment: form.comment.trim() }))}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Globe className="h-5 w-5 text-primary" />
@@ -374,34 +374,42 @@ function RuleDialog({
               <Input
                 id="wg-host"
                 placeholder={t('admin.ops.walledGarden.hostPlaceholder', 'e.g. *.bkash.com')}
-                value={form.dstHost}
-                onChange={(e) => set({ dstHost: e.target.value })}
+                {...register('dstHost')}
                 className="font-mono"
-                aria-invalid={Boolean(hostError)}
-                required
+                aria-invalid={Boolean(errors.dstHost) || undefined}
               />
-              {hostError ? <p className="text-destructive text-xs">{hostError}</p> : null}
+              {errorOf('dstHost')}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="wg-action">{t('admin.ops.walledGarden.colAction', 'Action')}</Label>
-                <Select value={form.action} onValueChange={(v) => v && set({ action: v as RuleInput['action'] })} items={actions}>
-                  <SelectTrigger id="wg-action" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {actions.map((a) => (
-                      <SelectItem key={a.value} value={a.value}>
-                        {a.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={control}
+                  name="action"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={(v) => v && field.onChange(v as RuleInput['action'])} items={actions}>
+                      <SelectTrigger id="wg-action" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {actions.map((a) => (
+                          <SelectItem key={a.value} value={a.value}>
+                            {a.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </div>
               <label className="flex items-end justify-between gap-3 pb-1.5">
                 <span className="text-sm font-medium">{t('admin.ops.walledGarden.enabled', 'Enabled')}</span>
-                <Switch checked={form.enabled} onCheckedChange={(checked) => set({ enabled: Boolean(checked) })} />
+                <Controller
+                  control={control}
+                  name="enabled"
+                  render={({ field }) => <Switch checked={field.value} onCheckedChange={(checked) => field.onChange(Boolean(checked))} />}
+                />
               </label>
             </div>
 
@@ -410,11 +418,10 @@ function RuleDialog({
               <Input
                 id="wg-desc"
                 placeholder={t('admin.ops.walledGarden.commentPlaceholder', 'Optional, e.g. payment gateway checkout')}
-                value={form.comment}
-                onChange={(e) => set({ comment: e.target.value })}
-                aria-invalid={Boolean(commentError)}
+                {...register('comment')}
+                aria-invalid={Boolean(errors.comment) || undefined}
               />
-              {commentError ? <p className="text-destructive text-xs">{commentError}</p> : null}
+              {errorOf('comment')}
             </div>
           </div>
 
@@ -422,7 +429,7 @@ function RuleDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={invalid || pending}>
+            <Button type="submit" disabled={pending}>
               {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {rule ? t('admin.ops.walledGarden.saveRule', 'Save Rule') : t('admin.ops.walledGarden.addRuleBtn', 'Add Rule')}
             </Button>

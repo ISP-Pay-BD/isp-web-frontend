@@ -8,7 +8,7 @@ import { useTranslations } from '@/i18n/locale-context';
 export function usePlatformMetering(page: number, perPage: number, search: string) {
   return useQuery({
     queryKey: ['platform', 'metering', { page, perPage, search }],
-    queryFn: () => platformService.getMetering({ page, perPage, search }),
+    queryFn: ({ signal }) => platformService.getMetering({ page, perPage, search }, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -16,7 +16,7 @@ export function usePlatformMetering(page: number, perPage: number, search: strin
 export function usePlatformSla(page: number, perPage: number, search: string) {
   return useQuery({
     queryKey: ['platform', 'sla', { page, perPage, search }],
-    queryFn: () => platformService.getSla({ page, perPage, search }),
+    queryFn: ({ signal }) => platformService.getSla({ page, perPage, search }, signal),
     placeholderData: keepPreviousData,
   });
 }
@@ -24,7 +24,7 @@ export function usePlatformSla(page: number, perPage: number, search: string) {
 export function useTenantHealth(tenantId: string) {
   return useQuery({
     queryKey: ['platform', 'tenants', tenantId, 'health'],
-    queryFn: () => platformService.getTenantHealth(tenantId),
+    queryFn: ({ signal }) => platformService.getTenantHealth(tenantId, signal),
     enabled: Boolean(tenantId),
   });
 }
@@ -32,7 +32,7 @@ export function useTenantHealth(tenantId: string) {
 export function useAdminBilling(adminId: string) {
   return useQuery({
     queryKey: ['platform', 'admins', adminId, 'billing'],
-    queryFn: () => platformService.getAdminBilling(adminId),
+    queryFn: ({ signal }) => platformService.getAdminBilling(adminId, signal),
     enabled: Boolean(adminId),
   });
 }

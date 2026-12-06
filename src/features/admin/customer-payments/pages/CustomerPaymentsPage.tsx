@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Receipt, Download, Copy, FileText, Printer, Send, Loader2 } from 'lucide-react';
+import { Plus, Receipt, Download, Copy, FileText, Printer, Send, Loader2, Pencil, Trash2, FilePlus2 } from 'lucide-react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
+import type { RowSelectionState } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import {
   downloadLedgerCsv,
@@ -12,6 +13,8 @@ import {
   useSendPaymentSms,
 } from '../hooks/use-customer-payments';
 import { PaymentReceiptA4 } from '../components/PaymentReceiptA4';
+import { ManualInvoiceDialog } from '../components/ManualInvoiceDialog';
+import { useBulkDeletePayments, useDeletePayment } from '../hooks/use-payment-admin';
 import { MethodPill } from '../components/MethodPill';
 import { receiptSmsText } from '../lib/mappers';
 import { ledgerStatusLabel } from '../lib/labels';
@@ -21,6 +24,9 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { Can } from '@/components/shared/Can';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { can } from '@/lib/permissions/can';
+import { useAuthStore } from '@/stores/auth-store';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
 import { DataTable } from '@/features/shared/data-table';
 import { Button } from '@/components/ui/button';
@@ -30,8 +36,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
 
 export function CustomerPaymentsPage() {
+  const paymentsBase = usePaymentsBasePath();
   const t = useTranslations();
   const { locale } = useLocale();
   const methodFilters = [
@@ -65,6 +73,17 @@ export function CustomerPaymentsPage() {
   const [exporting, setExporting] = useState(false);
   const receipt = usePaymentReceipt(selectedId);
   const sendSms = useSendPaymentSms();
+  const user = useAuthStore((s) => s.user);
+  const canUpdate = Boolean(user && can(user.permissions, 'customer_payment', 'update', user.role));
+  const canDelete = Boolean(user && can(user.permissions, 'customer_payment', 'delete', user.role));
+  const deleteOne = useDeletePayment();
+  const deleteMany = useBulkDeletePayments();
+  const [deleteTarget, setDeleteTarget] = useState<CustomerPaymentRow | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  // Selection survives paging so a bulk delete can span pages.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const rowSelection = useMemo<RowSelectionState>(() => Object.fromEntries([...selectedIds].map((id) => [id, true])), [selectedIds]);
 
   const patch = (next: Partial<LedgerFilters>) => setFilters((f) => ({ ...f, page: 1, ...next }));
   const summary = data?.summary;
@@ -190,9 +209,10 @@ export function CustomerPaymentsPage() {
       {
         id: 'actions',
         header: '',
-        size: 90,
+        size: 200,
+        enableHiding: false,
         cell: ({ row }) => (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-0.5">
             <Button
               size="sm"
               variant="ghost"
@@ -202,11 +222,45 @@ export function CustomerPaymentsPage() {
               <FileText className="h-3.5 w-3.5" />
               {t('admin.customerPayments.list.receipt', 'Receipt')}
             </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+              title={t('admin.customerPayments.list.posSlip', 'POS Slip')}
+              aria-label={t('admin.customerPayments.list.posSlip', 'POS Slip')}
+              render={<Link href={`${paymentsBase}/${row.original.id}/pos`} />}
+            >
+              <Printer className="h-3.5 w-3.5" />
+            </Button>
+            {canUpdate ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                title={t('admin.customerPayments.list.edit', 'Edit payment')}
+                aria-label={t('admin.customerPayments.list.edit', 'Edit payment')}
+                render={<Link href={`${paymentsBase}/${row.original.id}/edit`} />}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
+                title={t('admin.customerPayments.list.delete', 'Delete payment')}
+                aria-label={t('admin.customerPayments.list.delete', 'Delete payment')}
+                onClick={() => setDeleteTarget(row.original)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
           </div>
         ),
       },
     ],
-    [t, handleCopy],
+    [t, handleCopy, canUpdate, canDelete, paymentsBase],
   );
 
   if (isLoading) return <PageSkeleton variant="table" rows={8} />;
@@ -252,7 +306,12 @@ export function CustomerPaymentsPage() {
               </Button>
             </Can>
             <Can menu="customer_payment" action="create">
-              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5" render={<Link href="/admin/customer-payments/new" />}>
+              <Button variant="outline" size="sm" onClick={() => setManualOpen(true)} className="text-xs gap-1.5 border-border/80">
+                <FilePlus2 className="h-3.5 w-3.5" /> {t('admin.customerPayments.manualInvoice.title', 'Manual Invoice')}
+              </Button>
+            </Can>
+            <Can menu="customer_payment" action="create">
+              <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5" render={<Link href={`${paymentsBase}/new`} />}>
                   <Plus className="h-3.5 w-3.5" /> {t('admin.customerPayments.list.recordPayment', 'Record Payment')}
                 </Button>
             </Can>
@@ -296,11 +355,36 @@ export function CustomerPaymentsPage() {
         </p>
       </div>
 
+      {selectedIds.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">
+          <span>{t('admin.customerPayments.list.selectedCount', '{n} payment(s) selected', { n: selectedIds.size })}</span>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="text-xs text-muted-foreground underline hover:text-foreground"
+          >
+            {t('admin.customerPayments.list.clearSelection', 'Clear')}
+          </button>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="ml-auto h-8 text-xs gap-1.5"
+            disabled={deleteMany.isPending}
+            onClick={() => setBulkDeleteOpen(true)}
+          >
+            <Trash2 className="h-3.5 w-3.5" /> {t('admin.customerPayments.list.deleteSelected', 'Delete selected ({n})', { n: selectedIds.size })}
+          </Button>
+        </div>
+      ) : null}
+
       <DataTable urlState
         columns={columns}
         data={items}
         isLoading={isFetching && !items.length}
         getRowId={(row) => row.id}
+        enableRowSelection={canDelete}
+        rowSelection={rowSelection}
+        onRowSelectionChange={(next) => setSelectedIds(new Set(Object.keys(next).filter((id) => next[id])))}
         searchPlaceholder={t('admin.customerPayments.list.searchPlaceholder', 'Search invoice, TrxID, customer name or mobile...')}
         emptyTitle={t('admin.customerPayments.list.emptyTitle', 'No payment records found')}
         emptyDescription={t('admin.customerPayments.list.emptyHint', 'No payments match the current filters.')}
@@ -410,7 +494,7 @@ export function CustomerPaymentsPage() {
               </div>
 
               <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t">
-                <Button size="sm" variant="ghost" className="text-xs gap-1.5 text-muted-foreground hover:text-foreground" render={<Link href={`/admin/customer-payments/${r.id}/pos`} />}>
+                <Button size="sm" variant="ghost" className="text-xs gap-1.5 text-muted-foreground hover:text-foreground" render={<Link href={`${paymentsBase}/${r.id}/pos`} />}>
                     <Receipt className="h-3.5 w-3.5" /> {t('admin.customerPayments.list.posSlip', 'POS Slip')}
                   </Button>
                 <div className="flex gap-2">
@@ -438,6 +522,50 @@ export function CustomerPaymentsPage() {
       </Dialog>
 
       {r ? <PaymentReceiptA4 receipt={r} /> : null}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        destructive
+        title={t('admin.customerPayments.delete.title', 'Delete payment {invoice}?', { invoice: deleteTarget?.invoiceNo ?? '' })}
+        description={t(
+          'admin.customerPayments.delete.desc',
+          'The payment of {name} is removed from the ledger and the audit log records who deleted it. This cannot be undone.',
+          { name: deleteTarget?.customerName ?? '' },
+        )}
+        confirmLabel={t('admin.customerPayments.delete.confirm', 'Delete payment')}
+        onConfirm={() => {
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          if (!target) return;
+          deleteOne.mutate(target.id, {
+            onSuccess: () =>
+              setSelectedIds((prev) => {
+                const next = new Set(prev);
+                next.delete(target.id);
+                return next;
+              }),
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        destructive
+        title={t('admin.customerPayments.delete.bulkTitle', 'Delete {n} payment(s)?', { n: selectedIds.size })}
+        description={t(
+          'admin.customerPayments.delete.bulkDesc',
+          'All selected payments are removed from the ledger. If any of them is outside your scope, nothing is deleted. This cannot be undone.',
+        )}
+        confirmLabel={t('admin.customerPayments.delete.confirm', 'Delete payment')}
+        onConfirm={() => {
+          setBulkDeleteOpen(false);
+          deleteMany.mutate([...selectedIds], { onSuccess: () => setSelectedIds(new Set()) });
+        }}
+      />
+
+      <ManualInvoiceDialog open={manualOpen} onOpenChange={setManualOpen} />
     </div>
   );
 }

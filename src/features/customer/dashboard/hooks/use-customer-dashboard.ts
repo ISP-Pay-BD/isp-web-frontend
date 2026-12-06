@@ -12,7 +12,7 @@ const LATEST_NOTICES = { page: 1, perPage: 3 };
 export function useLatestNotices() {
   return useQuery({
     queryKey: customerKeys.news(LATEST_NOTICES),
-    queryFn: () => customerService.getNews(LATEST_NOTICES),
+    queryFn: ({ signal }) => customerService.getNews(LATEST_NOTICES, signal),
   });
 }
 
@@ -20,7 +20,7 @@ export function useLatestNotices() {
 export function useSessionUsage() {
   return useQuery({
     queryKey: customerKeys.usage,
-    queryFn: () => customerService.getUsage(),
+    queryFn: ({ signal }) => customerService.getUsage(signal),
     retry: false,
   });
 }

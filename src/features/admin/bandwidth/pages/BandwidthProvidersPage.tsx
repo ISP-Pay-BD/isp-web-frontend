@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { Plus, Truck, MapPin, Phone, Mail, Pencil, Trash2, Globe } from 'lucide-react';
 import { toast } from 'sonner';
@@ -19,13 +21,13 @@ import {
   useCreateBandwidthProvider,
   useDeleteBandwidthProviders,
   useUpdateBandwidthProvider,
-  type ProviderInput,
 } from '../hooks/useBandwidthCatalog';
 import type { BandwidthProvider } from '../types';
 import { FieldError } from '../components/OptionSelect';
 import { RefreshState } from '../components/RefreshState';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
-import { fieldErrorsOf, type Translate } from '../utils';
+import { applyServerErrors, type Translate } from '../utils';
+import { providerFormSchema, type ProviderFormValues } from '../schemas';
 
 type DialogState = { mode: 'create' } | { mode: 'edit'; provider: BandwidthProvider } | null;
 
@@ -80,6 +82,7 @@ export function BandwidthProvidersPage() {
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
             {row.original.imageUrl ? (
+              // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={row.original.imageUrl} alt="" className="h-9 w-9 rounded-xl object-cover border border-border/60 shrink-0" />
             ) : (
@@ -231,7 +234,7 @@ export function BandwidthProvidersPage() {
   );
 }
 
-const providerFields = (t: Translate): { key: keyof ProviderInput; api: string; label: string; type?: string; required?: boolean; wide?: boolean }[] => [
+const providerFields = (t: Translate): { key: keyof ProviderFormValues; api: string; label: string; type?: string; required?: boolean; wide?: boolean }[] => [
   { key: 'companyName', api: 'company_name', label: t('admin.bandwidth.providers.companyName', 'Company name'), required: true, wide: true },
   { key: 'contactPerson', api: 'contact_person', label: t('admin.bandwidth.shared.contactPerson', 'Contact person'), required: true },
   { key: 'email', api: 'email', label: t('admin.bandwidth.shared.email', 'Email'), type: 'email', required: true },
@@ -244,32 +247,44 @@ const providerFields = (t: Translate): { key: keyof ProviderInput; api: string; 
 ];
 
 function ProviderForm({ editing, onDone }: { editing: BandwidthProvider | null; onDone: () => void }) {
-  const { t } = useLocale();
+  const { t, te } = useLocale();
   const create = useCreateBandwidthProvider();
   const update = useUpdateBandwidthProvider();
-  const [form, setForm] = useState<ProviderInput>({
-    companyName: editing?.companyName ?? '',
-    contactPerson: editing?.contactPerson ?? '',
-    email: editing?.email ?? '',
-    mobileNumber: editing?.mobileNumber ?? '',
-    phoneNumber: editing?.phoneNumber ?? '',
-    website: editing?.website ?? '',
-    facebookUrl: editing?.facebookUrl ?? '',
-    skypeId: editing?.skypeId ?? '',
-    address: editing?.address ?? '',
+  const fields = providerFields(t);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<ProviderFormValues>({
+    resolver: zodResolver(providerFormSchema),
+    defaultValues: {
+      companyName: editing?.companyName ?? '',
+      contactPerson: editing?.contactPerson ?? '',
+      email: editing?.email ?? '',
+      mobileNumber: editing?.mobileNumber ?? '',
+      phoneNumber: editing?.phoneNumber ?? '',
+      website: editing?.website ?? '',
+      facebookUrl: editing?.facebookUrl ?? '',
+      skypeId: editing?.skypeId ?? '',
+      address: editing?.address ?? '',
+    },
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const errorOf = (key: keyof ProviderFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? te(message) : undefined;
+  };
   const pending = create.isPending || update.isPending;
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrors({});
+  const submit = (form: ProviderFormValues) => {
     const callbacks = {
       onSuccess: () => {
         toast.success(editing ? t('admin.bandwidth.providers.updated', 'Provider updated') : t('admin.bandwidth.providers.added', 'Provider added'));
         onDone();
       },
-      onError: (err: unknown) => setErrors(fieldErrorsOf(err)),
+      onError: (err: unknown) => {
+        applyServerErrors(err, Object.fromEntries(fields.map((f) => [f.api, f.key])), setError);
+      },
     };
     if (editing) update.mutate({ ...form, id: editing.id }, callbacks);
     else create.mutate(form, callbacks);
@@ -284,8 +299,8 @@ function ProviderForm({ editing, onDone }: { editing: BandwidthProvider | null; 
         <DialogDescription className="text-xs">{t('admin.bandwidth.providers.formDesc', 'Upstream bandwidth carrier contact details.')}</DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="grid grid-cols-2 gap-3 pt-2">
-        {providerFields(t).map((f) => (
+      <form onSubmit={handleSubmit(submit)} noValidate className="grid grid-cols-2 gap-3 pt-2">
+        {fields.map((f) => (
           <div key={f.key} className={f.wide ? 'col-span-2 space-y-1.5' : 'col-span-2 sm:col-span-1 space-y-1.5'}>
             <Label htmlFor={`prov-${f.key}`} className="text-xs font-semibold">
               {f.label}
@@ -294,13 +309,11 @@ function ProviderForm({ editing, onDone }: { editing: BandwidthProvider | null; 
             <Input
               id={`prov-${f.key}`}
               type={f.type ?? 'text'}
-              value={form[f.key]}
-              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-              required={f.required}
+              {...register(f.key)}
               className="text-xs h-9"
-              aria-invalid={Boolean(errors[f.api]) || undefined}
+              aria-invalid={Boolean(errors[f.key]) || undefined}
             />
-            <FieldError message={errors[f.api]} />
+            <FieldError message={errorOf(f.key)} />
           </div>
         ))}
 

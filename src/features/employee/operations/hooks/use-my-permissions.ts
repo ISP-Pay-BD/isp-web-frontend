@@ -9,7 +9,7 @@ import { allowsAction, mapPermissionCodes } from '../lib/permission-codes';
 export function useMyPermissions() {
   const query = useQuery({
     queryKey: ['employee', 'permissions-me'],
-    queryFn: async () => mapPermissionCodes(await http.get<unknown>('/v1/permissions/me')),
+    queryFn: async ({ signal }) => mapPermissionCodes(await http.get<unknown>('/v1/permissions/me', undefined, signal)),
     staleTime: 60_000,
   });
   const codes = query.data;

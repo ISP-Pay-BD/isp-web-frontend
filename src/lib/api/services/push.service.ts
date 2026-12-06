@@ -69,24 +69,24 @@ export const pushService = {
   },
 
   // ── Admin Push Management ──────────────────────────────────────────────
-  getStatus: async (): Promise<PushStatus> => {
-    return await http.get<PushStatus>('/v1/push/status');
+  getStatus: async (signal?: AbortSignal): Promise<PushStatus> => {
+    return await http.get<PushStatus>('/v1/push/status', undefined, signal);
   },
 
-  getRecipients: async (audience?: string): Promise<PushRecipientCount> => {
-    return await http.get<PushRecipientCount>('/v1/push/recipients', audience ? { audience } : undefined);
+  getRecipients: async (audience?: string, signal?: AbortSignal): Promise<PushRecipientCount> => {
+    return await http.get<PushRecipientCount>('/v1/push/recipients', audience ? { audience } : undefined, signal);
   },
 
-  getTenants: async (): Promise<PushTenant[]> => {
-    return await http.get<PushTenant[]>('/v1/push/tenants');
+  getTenants: async (signal?: AbortSignal): Promise<PushTenant[]> => {
+    return await http.get<PushTenant[]>('/v1/push/tenants', undefined, signal);
   },
 
-  getCampaigns: async (page = 1, limit = 20): Promise<PushCampaign[]> => {
-    return await http.get<PushCampaign[]>('/v1/push/campaigns', { page, limit });
+  getCampaigns: async (page = 1, limit = 20, signal?: AbortSignal): Promise<PushCampaign[]> => {
+    return await http.get<PushCampaign[]>('/v1/push/campaigns', { page, limit }, signal);
   },
 
-  getCampaign: async (id: number | string): Promise<PushCampaign> => {
-    return await http.get<PushCampaign>(`/v1/push/campaigns/${id}`);
+  getCampaign: async (id: number | string, signal?: AbortSignal): Promise<PushCampaign> => {
+    return await http.get<PushCampaign>(`/v1/push/campaigns/${id}`, undefined, signal);
   },
 
   sendCampaign: async (payload: CreateCampaignPayload): Promise<PushCampaign> => {

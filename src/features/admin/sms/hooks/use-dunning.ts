@@ -30,8 +30,8 @@ export const dunningKeys = {
 export function useDunningRules() {
   return useQuery({
     queryKey: dunningKeys.rules,
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/dunning/rules', { per_page: 100 });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/dunning/rules', { per_page: 100 }, { signal });
       return { items: res.items.map(mapDunningRule), meta: res.meta };
     },
   });
@@ -91,8 +91,8 @@ export function useReminders({ page, pageSize, search, status, channel }: Remind
   };
   return useQuery({
     queryKey: dunningKeys.reminders(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/dunning/reminders', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/dunning/reminders', params, { signal });
       return { items: res.items.map(mapReminder), meta: res.meta, stats: mapReminderStats(res.raw.stats) };
     },
     placeholderData: keepPreviousData,
@@ -127,8 +127,8 @@ export function useUsageAlertRules({ page, pageSize, search }: { page: number; p
   const params = { page, per_page: pageSize, search: search || undefined };
   return useQuery({
     queryKey: dunningKeys.usageRules(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/usage-alerts/rules', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/usage-alerts/rules', params, { signal });
       return { items: res.items.map(mapUsageRule), meta: res.meta, stats: mapUsageStats(res.raw.stats) };
     },
     placeholderData: keepPreviousData,
@@ -171,8 +171,8 @@ export function useUsageAlertLog({ page, pageSize, search }: { page: number; pag
   const params = { page, per_page: pageSize, search: search || undefined };
   return useQuery({
     queryKey: dunningKeys.usageLog(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/reseller/usage-alerts/log', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/reseller/usage-alerts/log', params, { signal });
       return { items: res.items.map(mapUsageLog), meta: res.meta };
     },
     placeholderData: keepPreviousData,

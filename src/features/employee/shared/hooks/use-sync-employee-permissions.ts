@@ -15,7 +15,7 @@ export function useSyncEmployeePermissions() {
   const isEmployee = user?.role === 'employee';
   const { data } = useQuery({
     queryKey: ['employee', 'auth-me', user?.id],
-    queryFn: () => authService.me(),
+    queryFn: ({ signal }) => authService.me(signal),
     enabled: isEmployee,
     staleTime: 5 * 60_000,
   });

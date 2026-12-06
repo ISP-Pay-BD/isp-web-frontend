@@ -209,23 +209,39 @@ export function filterParams(f: CustomerListFilters = {}): Record<string, unknow
 
 const base = (resellerId?: string) => `/v1/reseller/customers/${resellerId || getResellerId()}`;
 
+export interface TransferInput {
+  ids: string[];
+  /** POP id, or `null` to transfer to the admin. */
+  popId: string | null;
+  packageId: string;
+}
+
+/** Builds the `/v1/customers/transfer` body (numeric ids; `pop_id: null` = admin). */
+export function toTransferBody(input: TransferInput) {
+  return {
+    customer_ids: input.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0),
+    pop_id: input.popId ? Number(input.popId) : null,
+    package_id: Number(input.packageId),
+  };
+}
+
 export const customersApi = {
-  list: async (params: CustomerListParams = {}) => {
+  list: async (params: CustomerListParams = {}, signal?: AbortSignal) => {
     const { page = 1, perPage = 20, ...filters } = params;
-    const res = await http.getPage<Raw>(base(filters.resellerId), { ...filterParams(filters), page, per_page: perPage });
+    const res = await http.getPage<Raw>(base(filters.resellerId), { ...filterParams(filters), page, per_page: perPage }, { signal });
     return { items: res.items.map(mapCustomer), meta: res.meta };
   },
 
-  summary: async (filters: CustomerListFilters = {}) => {
+  summary: async (filters: CustomerListFilters = {}, signal?: AbortSignal) => {
     const { search, areaId, packageId, routerId, accessType, resellerId } = filters;
-    return mapSummary(await http.get<Raw>(`${base(resellerId)}/summary`, filterParams({ search, areaId, packageId, routerId, accessType })));
+    return mapSummary(await http.get<Raw>(`${base(resellerId)}/summary`, filterParams({ search, areaId, packageId, routerId, accessType }), signal));
   },
 
-  detail: async (id: string, compact = false) =>
-    mapCustomerDetail(await http.get<Raw>(`${base()}/${id}`, compact ? { compact: 1 } : undefined)),
+  detail: async (id: string, compact = false, signal?: AbortSignal) =>
+    mapCustomerDetail(await http.get<Raw>(`${base()}/${id}`, compact ? { compact: 1 } : undefined, signal)),
 
-  session: async (id: string): Promise<CustomerSession> => {
-    const raw = await http.get<Raw>(`${base()}/${id}/session`);
+  session: async (id: string, signal?: AbortSignal): Promise<CustomerSession> => {
+    const raw = await http.get<Raw>(`${base()}/${id}/session`, undefined, signal);
     const s = obj(raw.active_session);
     const traffic = raw.traffic ? obj(raw.traffic) : null;
     return {
@@ -251,21 +267,27 @@ export const customersApi = {
   bulkConnStatus: (ids: string[], status: 'conn' | 'disconn') => http.post<Raw>('/v1/customers/bulk-conn-status', { ids, status }),
   syncPppoe: (customerId?: string) => http.post<Raw>(`${base()}/sync-pppoe`, customerId ? { customer_id: customerId } : {}),
   sendSms: (ids: string[], content: string) => http.post<Raw>(`/v1/reseller/sms/${getResellerId()}/send`, { content, send_to: ids }),
+  /** POST /v1/customers/transfer — `popId: null` moves the customers back to the admin (PHP `customer.transfer`). */
+  transfer: (input: TransferInput) =>
+    http.post<{ updated?: number }>('/v1/customers/transfer', toTransferBody(input)),
+  /** POST /v1/reseller/voice-sms/{rid}/send with the selected customer ids (PHP `VoiceSms::create` send_to ids). */
+  sendVoice: (ids: string[], templateId: string) =>
+    http.post<Raw>(`/v1/reseller/voice-sms/${getResellerId()}/send`, { template_id: templateId, send_to: ids }),
 
   kick: (id: string) => http.post<Raw>(`/v1/customers/${id}/kick`),
   ping: (id: string) => http.post<Raw>(`${base()}/${id}/ping`),
   refreshOnu: (id: string) => http.post<Raw>(`/v1/customers/${id}/refresh-onu`),
 
-  macStatus: async (id: string) => {
-    const raw = await http.get<Raw>(`${base()}/${id}/mac-status`);
+  macStatus: async (id: string, signal?: AbortSignal) => {
+    const raw = await http.get<Raw>(`${base()}/${id}/mac-status`, undefined, signal);
     const binding = obj(obj(raw.payload).mac_binding);
     return { isBound: Boolean(binding.is_bound), mac: clean(binding.mac) };
   },
   macBind: (id: string) => http.post<Raw>(`${base()}/${id}/mac-bind`),
   macUnbind: (id: string) => http.post<Raw>(`${base()}/${id}/mac-unbind`),
 
-  auditLogs: async (id: string, page: number, perPage: number) => {
-    const res = await http.getPage<Raw>(`${base()}/${id}/audit-logs`, { page, per_page: perPage }, { listKey: 'logs' });
+  auditLogs: async (id: string, page: number, perPage: number, signal?: AbortSignal) => {
+    const res = await http.getPage<Raw>(`${base()}/${id}/audit-logs`, { page, per_page: perPage }, { listKey: 'logs', signal });
     return {
       meta: res.meta,
       items: res.items.map(
@@ -283,13 +305,13 @@ export const customersApi = {
     };
   },
 
-  freeRequests: async (params: { status?: string; search?: string; page?: number; perPage?: number }) => {
+  freeRequests: async (params: { status?: string; search?: string; page?: number; perPage?: number }, signal?: AbortSignal) => {
     const res = await http.getPage<Raw>('/v1/customers/free-requests', {
       status: params.status && params.status !== 'all' ? params.status : undefined,
       search: params.search || undefined,
       page: params.page ?? 1,
       per_page: params.perPage ?? 20,
-    });
+    }, { signal });
     return {
       meta: res.meta,
       items: res.items.map(
@@ -332,16 +354,16 @@ export const customersApi = {
 
 /** Dropdown option sources (areas, packages, routers, sub-areas, PPPoE profiles). */
 export const optionsApi = {
-  areas: async (): Promise<SelectOption[]> => {
-    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}`, { per_page: 100 });
+  areas: async (signal?: AbortSignal): Promise<SelectOption[]> => {
+    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}`, { per_page: 100 }, { signal });
     return res.items.map((a) => ({ id: str(a.id), name: clean(a.area_name) || clean(a.name) }));
   },
-  subAreas: async (areaId: string): Promise<SelectOption[]> => {
-    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}/sub/${areaId}`, { per_page: 100 });
+  subAreas: async (areaId: string, signal?: AbortSignal): Promise<SelectOption[]> => {
+    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}/sub/${areaId}`, { per_page: 100 }, { signal });
     return res.items.map((s) => ({ id: str(s.id), name: clean(s.area_name) }));
   },
-  packages: async (): Promise<PackageOption[]> => {
-    const res = await http.getPage<Raw>(`/v1/reseller/packages/${getResellerId()}`, { per_page: 100 });
+  packages: async (signal?: AbortSignal): Promise<PackageOption[]> => {
+    const res = await http.getPage<Raw>(`/v1/reseller/packages/${getResellerId()}`, { per_page: 100 }, { signal });
     return res.items.map((p) => {
       const selling = optionalNum(p.selling_price);
       return {
@@ -353,12 +375,12 @@ export const optionsApi = {
       };
     });
   },
-  routers: async (): Promise<SelectOption[]> => {
-    const res = await http.getPage<Raw>(`/v1/reseller/routers/${getResellerId()}`, { per_page: 100 });
+  routers: async (signal?: AbortSignal): Promise<SelectOption[]> => {
+    const res = await http.getPage<Raw>(`/v1/reseller/routers/${getResellerId()}`, { per_page: 100 }, { signal });
     return res.items.map((r) => ({ id: str(r.id), name: clean(r.name) || `#${str(r.id)}` }));
   },
-  pppoeProfiles: async (routerId: string): Promise<{ reachable: boolean; profiles: string[] }> => {
-    const raw = await http.get<Raw>(`/v1/reseller/routers/${getResellerId()}/pppoe-profiles`, { router_id: routerId });
+  pppoeProfiles: async (routerId: string, signal?: AbortSignal): Promise<{ reachable: boolean; profiles: string[] }> => {
+    const raw = await http.get<Raw>(`/v1/reseller/routers/${getResellerId()}/pppoe-profiles`, { router_id: routerId }, signal);
     const list = Array.isArray(raw.profiles) ? (raw.profiles as Raw[]) : [];
     return { reachable: raw.reachable !== false, profiles: list.map((p) => clean(p.name)).filter(Boolean) };
   },

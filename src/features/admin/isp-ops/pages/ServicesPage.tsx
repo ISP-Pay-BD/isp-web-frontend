@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import {
   Boxes,
@@ -45,7 +46,8 @@ import { cn } from '@/lib/utils';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { useDeleteCatalogItem, useSaveCatalogItem, useServiceCatalog } from '../hooks/use-catalog';
 import { SERVICE_CATEGORIES, type CatalogService, type ServiceCategory } from '../catalog.types';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { catalogServiceSchema, type CatalogServiceValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol } from '@/lib/format';
 const CARD_PAGE_SIZE = 12;
@@ -69,14 +71,7 @@ function useCategoryLabels(): Record<ServiceCategory, string> {
   };
 }
 
-interface ServiceForm {
-  name: string;
-  code: string;
-  category: ServiceCategory;
-  price: string;
-  description: string;
-  active: boolean;
-}
+type ServiceForm = CatalogServiceValues;
 
 const toForm = (s?: CatalogService | null): ServiceForm => ({
   name: s?.name ?? '',
@@ -88,16 +83,20 @@ const toForm = (s?: CatalogService | null): ServiceForm => ({
 });
 
 function ServiceFormDialog({ service, open, onOpenChange }: { service: CatalogService | null; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const categoryLabel = useCategoryLabels();
   const save = useSaveCatalogItem('service-catalog');
-  const { register, handleSubmit, setValue, watch, reset, setError, formState: { errors } } = useForm<ServiceForm>({
+  const { register, control, handleSubmit, reset, setError, formState: { errors } } = useForm<ServiceForm>({
+    resolver: zodResolver(catalogServiceSchema),
     defaultValues: toForm(service),
   });
   useEffect(() => {
     if (open) reset(toForm(service));
   }, [open, service, reset]);
-  const category = watch('category');
+  const errorOf = (key: keyof ServiceForm) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const onSubmit = (v: ServiceForm) =>
     save.mutate(
@@ -124,11 +123,11 @@ function ServiceFormDialog({ service, open, onOpenChange }: { service: CatalogSe
             {t('admin.ops.services.formDesc', 'A chargeable one-off service such as installation, relocation or repair.')}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="svc-name" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.services.fieldName', 'Service Name *')}</Label>
-            <Input id="svc-name" className="h-9 text-xs" {...register('name', { required: t('admin.ops.services.nameRequired', 'Name is required') })} />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            <Input id="svc-name" className="h-9 text-xs" aria-invalid={Boolean(errors.name) || undefined} {...register('name')} />
+            {errorOf('name')}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -136,33 +135,40 @@ function ServiceFormDialog({ service, open, onOpenChange }: { service: CatalogSe
               <Input
                 id="svc-code"
                 className="h-9 text-xs font-mono uppercase"
+                aria-invalid={Boolean(errors.code) || undefined}
                 {...register('code', { setValueAs: (v: string) => v.toUpperCase() })}
               />
-              {errors.code && <p className="text-xs text-destructive">{errors.code.message}</p>}
+              {errorOf('code')}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="category" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.services.fieldCategory', 'Category *')}</Label>
-              <Select value={category} onValueChange={(v) => v && setValue('category', v as ServiceCategory)}>
-                <SelectTrigger id="category" className="h-9 text-xs">
-                  <SelectValue>{(v: string | null) => categoryLabel[(v ?? 'other') as ServiceCategory]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent className="text-xs">
-                  {SERVICE_CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>{categoryLabel[c]}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Controller
+                control={control}
+                name="category"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={(v) => v && field.onChange(v as ServiceCategory)}>
+                    <SelectTrigger id="category" className="h-9 text-xs">
+                      <SelectValue>{(v: string | null) => categoryLabel[(v ?? 'other') as ServiceCategory]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="text-xs">
+                      {SERVICE_CATEGORIES.map((c) => (
+                        <SelectItem key={c} value={c}>{categoryLabel[c]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="svc-price" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.services.fieldPrice', 'Price (BDT) *')}</Label>
-            <Input id="svc-price" type="number" min={0} step="0.01" className="h-9 text-xs font-mono" {...register('price', { required: t('admin.ops.services.priceRequired', 'Price is required') })} />
-            {errors.price && <p className="text-xs text-destructive">{errors.price.message}</p>}
+            <Input id="svc-price" type="number" min={0} step="0.01" className="h-9 text-xs font-mono" aria-invalid={Boolean(errors.price) || undefined} {...register('price')} />
+            {errorOf('price')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="svc-desc" className="text-xs font-semibold text-muted-foreground">{t('admin.ops.services.fieldDescription', 'Description')}</Label>
-            <Input id="svc-desc" className="h-9 text-xs" {...register('description')} />
-            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+            <Input id="svc-desc" className="h-9 text-xs" aria-invalid={Boolean(errors.description) || undefined} {...register('description')} />
+            {errorOf('description')}
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input type="checkbox" className="rounded border-border text-primary focus:ring-primary" {...register('active')} />

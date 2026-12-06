@@ -15,13 +15,13 @@ export interface InstallationListParams {
 export function useInstallations(params: InstallationListParams) {
   return useQuery({
     queryKey: [...hrKeys.installations, params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await hrService.listInstallations({
         employee_id: params.employeeId || undefined,
         status: params.status !== 'all' ? params.status : undefined,
         page: params.page,
         per_page: params.perPage,
-      });
+      }, signal);
       return { items: res.items.map(mapInstallation), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -32,8 +32,8 @@ export function useInstallations(params: InstallationListParams) {
 export function useInstallationCustomers(search: string, enabled: boolean) {
   return useQuery({
     queryKey: [...hrKeys.installations, 'customers', search],
-    queryFn: async () => {
-      const rows = await hrService.searchInstallationCustomers(search);
+    queryFn: async ({ signal }) => {
+      const rows = await hrService.searchInstallationCustomers(search, signal);
       return (Array.isArray(rows) ? rows : []).map(mapCustomerOption);
     },
     enabled,

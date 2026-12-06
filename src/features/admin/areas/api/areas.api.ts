@@ -24,18 +24,18 @@ function mapSubArea(r: Raw): SubArea {
 }
 
 export const areasApi = {
-  list: async (params: { page: number; perPage: number; search?: string; status?: string }) => {
+  list: async (params: { page: number; perPage: number; search?: string; status?: string }, signal?: AbortSignal) => {
     const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}`, {
       page: params.page,
       per_page: params.perPage,
       search: params.search || undefined,
       status: params.status && params.status !== 'all' ? params.status : undefined,
-    });
+    }, { signal });
     return { items: res.items.map(mapArea), meta: res.meta };
   },
 
-  summary: async (): Promise<AreaSummary> => {
-    const r = await http.get<Raw>(`/v1/reseller/areas/${getResellerId()}/summary`);
+  summary: async (signal?: AbortSignal): Promise<AreaSummary> => {
+    const r = await http.get<Raw>(`/v1/reseller/areas/${getResellerId()}/summary`, undefined, signal);
     return {
       totalAreas: num(r.total_areas),
       activeAreas: num(r.active_areas),
@@ -45,8 +45,8 @@ export const areasApi = {
     };
   },
 
-  subAreas: async (areaId: string, page: number, perPage: number) => {
-    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}/sub/${areaId}`, { page, per_page: perPage });
+  subAreas: async (areaId: string, page: number, perPage: number, signal?: AbortSignal) => {
+    const res = await http.getPage<Raw>(`/v1/reseller/areas/${getResellerId()}/sub/${areaId}`, { page, per_page: perPage }, { signal });
     return { items: res.items.map(mapSubArea), meta: res.meta };
   },
 

@@ -74,8 +74,8 @@ export function useUsageReport(filters: UsageFilters) {
 export function useBandwidthSeries(range: { from: string; to: string }) {
   return useQuery({
     queryKey: ['admin', 'reports', 'bandwidth', range],
-    queryFn: async () => {
-      const r = await http.get<Raw>('/v1/reseller/reports/bandwidth', cleanParams(range));
+    queryFn: async ({ signal }) => {
+      const r = await http.get<Raw>('/v1/reseller/reports/bandwidth', cleanParams(range), signal);
       const points = Array.isArray(r.graphPoints) ? (r.graphPoints as Raw[]) : [];
       return points.map((p) => ({ date: str(p.time), downloadGb: num(p.inbound), uploadGb: num(p.outbound) }));
     },
@@ -101,8 +101,8 @@ export interface PackageRevenueRow {
 export function usePackageRevenue(range: { from: string; to: string }) {
   return useQuery({
     queryKey: ['admin', 'reports', 'package-revenue', range],
-    queryFn: async () => {
-      const r = await http.get<Raw>('/v1/reseller/reports/package-revenue', cleanParams(range));
+    queryFn: async ({ signal }) => {
+      const r = await http.get<Raw>('/v1/reseller/reports/package-revenue', cleanParams(range), signal);
       const items = (Array.isArray(r.items) ? (r.items as Raw[]) : []).map(
         (i): PackageRevenueRow => ({
           key: `${str(i.owner_id)}:${str(i.package_id)}`,

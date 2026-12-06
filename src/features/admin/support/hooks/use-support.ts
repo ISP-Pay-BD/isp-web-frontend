@@ -28,8 +28,8 @@ export function useSupportTickets({ page, pageSize, search, status, priority }: 
   };
   return useQuery({
     queryKey: supportKeys.list(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/staff-tickets', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/staff-tickets', params, { signal });
       return { items: res.items.map(mapTicket), meta: res.meta, stats: mapTicketStats(res.raw.stats) };
     },
     placeholderData: keepPreviousData,
@@ -39,7 +39,7 @@ export function useSupportTickets({ page, pageSize, search, status, priority }: 
 export function useSupportTicket(id: string) {
   return useQuery({
     queryKey: supportKeys.detail(id),
-    queryFn: async () => mapTicketDetail(await http.get<unknown>(`/v1/staff-tickets/${id}`)),
+    queryFn: async ({ signal }) => mapTicketDetail(await http.get<unknown>(`/v1/staff-tickets/${id}`, undefined, signal)),
     enabled: Boolean(id),
   });
 }

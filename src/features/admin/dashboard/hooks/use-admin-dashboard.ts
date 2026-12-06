@@ -11,7 +11,7 @@ export function useAdminDashboard(resellerId?: string | number) {
 
   return useQuery({
     queryKey: ['admin', 'dashboard', resellerId ?? userId],
-    queryFn: () => adminService.getDashboardStats(resellerId ?? getResellerId()),
+    queryFn: ({ signal }) => adminService.getDashboardStats(resellerId ?? getResellerId(), signal),
     enabled: hasHydrated && Boolean(resellerId ?? userId),
     staleTime: 30000,
   });

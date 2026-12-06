@@ -28,7 +28,8 @@ const KEY = ['admin', 'movie-servers'] as const;
 export function useMovieServers(params: { page: number; pageSize: number; search?: string }) {
   return useQuery({
     queryKey: [...KEY, 'list', params],
-    queryFn: () => adminService.getMovieServers({ page: params.page, perPage: params.pageSize, search: params.search }),
+    queryFn: ({ signal }) =>
+      adminService.getMovieServers({ page: params.page, perPage: params.pageSize, search: params.search }, signal),
     placeholderData: keepPreviousData,
   });
 }

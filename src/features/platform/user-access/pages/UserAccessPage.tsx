@@ -88,13 +88,13 @@ export function UserAccessPage() {
 
   const roles = useQuery({
     queryKey: ['platform', 'roles'],
-    queryFn: () => platformService.getRoles(),
+    queryFn: ({ signal }) => platformService.getRoles(signal),
   });
 
   const admins = useQuery({
     queryKey: ['platform', 'admins', 'list', { role: 'super_admin', page, pageSize, search }],
-    queryFn: () =>
-      platformService.getAdmins({ role: 'super_admin', page, perPage: pageSize, search }),
+    queryFn: ({ signal }) =>
+      platformService.getAdmins({ role: 'super_admin', page, perPage: pageSize, search }, signal),
     placeholderData: keepPreviousData,
   });
 

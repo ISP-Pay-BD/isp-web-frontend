@@ -79,8 +79,8 @@ export function useMarketingPricing() {
   return useQuery({
     queryKey: ['marketing', 'pricing'],
     staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const raw = await http.get<{ plans: RawPlan[]; payg: RawPayg }>('/v1/public/registration/plans');
+    queryFn: async ({ signal }) => {
+      const raw = await http.get<{ plans: RawPlan[]; payg: RawPayg }>('/v1/public/registration/plans', undefined, signal);
 
       const tiers: PricingTier[] = (raw.plans ?? []).map((p) => ({
         id: String(p.id),

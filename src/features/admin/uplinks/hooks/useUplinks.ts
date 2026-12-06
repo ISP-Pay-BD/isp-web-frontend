@@ -16,8 +16,8 @@ export const uplinkKeys = {
 export function useUplinks(routerId?: string) {
   return useQuery({
     queryKey: uplinkKeys.list(routerId),
-    queryFn: async () =>
-      mapUplinkList(await http.get<unknown>(BASE, routerId ? { router_id: routerId } : undefined)),
+    queryFn: async ({ signal }) =>
+      mapUplinkList(await http.get<unknown>(BASE, routerId ? { router_id: routerId } : undefined, signal)),
   });
 }
 
@@ -25,7 +25,7 @@ export function useUplinks(routerId?: string) {
 export function useUplinkCandidates(routerId: string) {
   return useQuery({
     queryKey: uplinkKeys.candidates(routerId),
-    queryFn: async () => mapCandidates(await http.get<unknown>(`${BASE}/candidates/${routerId}`)),
+    queryFn: async ({ signal }) => mapCandidates(await http.get<unknown>(`${BASE}/candidates/${routerId}`, undefined, signal)),
     enabled: Boolean(routerId),
     retry: false,
     staleTime: 60_000,
@@ -36,7 +36,7 @@ export function useUplinkCandidates(routerId: string) {
 export function useUplinkLogs(id: string | null) {
   return useQuery({
     queryKey: uplinkKeys.logs(id ?? ''),
-    queryFn: async () => mapLogs(await http.get<unknown>(`${BASE}/logs/${id}`)),
+    queryFn: async ({ signal }) => mapLogs(await http.get<unknown>(`${BASE}/logs/${id}`, undefined, signal)),
     enabled: Boolean(id),
   });
 }

@@ -41,13 +41,13 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
 
   const tenantQuery = useQuery({
     queryKey: ['platform', 'tenants', tenantId],
-    queryFn: () => platformService.getTenantById(tenantId!),
+    queryFn: ({ signal }) => platformService.getTenantById(tenantId!, signal),
     enabled: isEdit,
   });
 
   const optionsQuery = useQuery({
     queryKey: ['platform', 'tenant-options'],
-    queryFn: () => platformService.getTenantFormOptions(),
+    queryFn: ({ signal }) => platformService.getTenantFormOptions(undefined, signal),
   });
 
   const form = useForm<TenantFormValues>({

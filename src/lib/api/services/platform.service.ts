@@ -90,8 +90,9 @@ async function page<T, S>(
   params: ListParams | undefined,
   mapItem: (row: Raw) => T,
   mapSummary: (raw: Raw) => S,
+  signal?: AbortSignal,
 ): Promise<PageResultOf<T, S>> {
-  const res = await http.getPage<Raw>(url, query(params));
+  const res = await http.getPage<Raw>(url, query(params), { signal });
   return {
     items: res.items.map(mapItem),
     total: res.meta.total,
@@ -354,12 +355,12 @@ function mapPoint(r: unknown) {
 
 export const platformService = {
   // Dashboard ------------------------------------------------------------
-  getDashboard: async (): Promise<PlatformDashboardStats> => {
+  getDashboard: async (signal?: AbortSignal): Promise<PlatformDashboardStats> => {
     let raw: Raw;
     try {
-      raw = await http.get<Raw>('/v1/platform/stats');
+      raw = await http.get<Raw>('/v1/platform/stats', undefined, signal);
     } catch {
-      raw = await http.get<Raw>('/v1/dashboard/sadmin-data');
+      raw = await http.get<Raw>('/v1/dashboard/sadmin-data', undefined, signal);
     }
     const d = camelizeKeys<Raw>(raw);
     const top = Array.isArray(d.topTenants) ? (d.topTenants as Raw[]) : [];
@@ -400,14 +401,14 @@ export const platformService = {
   },
 
   // Tenants --------------------------------------------------------------
-  getTenants: (params?: ListParams & { status?: string }) =>
+  getTenants: (params?: ListParams & { status?: string }, signal?: AbortSignal) =>
     page<PlatformTenant, TenantListSummary>('/v1/platform/tenants', params, mapTenant, (raw) => {
       const s = (raw.summary ?? {}) as Raw;
       return { total: num(s.total), active: num(s.active), suspended: num(s.suspended) };
-    }),
+    }, signal),
 
-  getTenantById: async (id: string): Promise<{ tenant: PlatformTenantDetail; tickets: TenantTicket[] }> => {
-    const raw = await http.get<Raw>(`/v1/platform/tenants/${id}`);
+  getTenantById: async (id: string, signal?: AbortSignal): Promise<{ tenant: PlatformTenantDetail; tickets: TenantTicket[] }> => {
+    const raw = await http.get<Raw>(`/v1/platform/tenants/${id}`, undefined, signal);
     const tickets = Array.isArray(raw.tickets) ? (raw.tickets as Raw[]) : [];
     return {
       tenant: mapTenant((raw.tenant ?? {}) as Raw),
@@ -425,8 +426,8 @@ export const platformService = {
     };
   },
 
-  getTenantFormOptions: async (search?: string): Promise<TenantFormOptions> => {
-    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/tenant-options', search ? { search } : undefined));
+  getTenantFormOptions: async (search?: string, signal?: AbortSignal): Promise<TenantFormOptions> => {
+    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/tenant-options', search ? { search } : undefined, signal));
     return {
       owners: (Array.isArray(d.owners) ? (d.owners as Raw[]) : []).map((o) => ({
         id: num(o.id),
@@ -456,8 +457,8 @@ export const platformService = {
 
   deleteTenant: (id: string) => http.delete(`/v1/platform/tenants/${id}`),
 
-  getTenantHealth: async (tenantId: string): Promise<TenantHealth> => {
-    const h = camelizeKeys<Raw>(await http.get<Raw>(`/v1/platform/tenants/${tenantId}/health`));
+  getTenantHealth: async (tenantId: string, signal?: AbortSignal): Promise<TenantHealth> => {
+    const h = camelizeKeys<Raw>(await http.get<Raw>(`/v1/platform/tenants/${tenantId}/health`, undefined, signal));
     return {
       tenantId: str(h.tenantId),
       tenantName: str(h.tenantName),
@@ -475,7 +476,7 @@ export const platformService = {
   },
 
   // People ---------------------------------------------------------------
-  getAdmins: (params?: ListParams & { role?: string; status?: string }) =>
+  getAdmins: (params?: ListParams & { role?: string; status?: string }, signal?: AbortSignal) =>
     page<PlatformAdminUser, AdminListSummary>('/v1/platform/admins', params, mapAdmin, (raw) => {
       const s = (raw.summary ?? {}) as Raw;
       return { total: num(s.total), active: num(s.active), superAdmins: num(s.super_admins), linked: num(s.linked) };
@@ -483,14 +484,14 @@ export const platformService = {
 
   impersonateAdmin: (id: string) => http.post<ImpersonationResult>(`/v1/platform/admins/${id}/impersonate`, {}),
 
-  getAdminBilling: async (id: string): Promise<AdminBilling> =>
-    mapBilling(await http.get<Raw>(`/v1/platform/admins/${id}/billing`)),
+  getAdminBilling: async (id: string, signal?: AbortSignal): Promise<AdminBilling> =>
+    mapBilling(await http.get<Raw>(`/v1/platform/admins/${id}/billing`, undefined, signal)),
 
   updateAdminBilling: async (id: string, payload: { mode: 'fixed' | 'payg'; package_id?: number }): Promise<AdminBilling> =>
     mapBilling(await http.put<Raw>(`/v1/platform/admins/${id}/billing`, payload)),
 
-  getRoles: async (): Promise<PlatformRole[]> => {
-    const d = await http.get<Raw>('/v1/platform/roles');
+  getRoles: async (signal?: AbortSignal): Promise<PlatformRole[]> => {
+    const d = await http.get<Raw>('/v1/platform/roles', undefined, signal);
     return (Array.isArray(d.items) ? (d.items as Raw[]) : []).map((r) => ({
       id: str(r.id),
       name: str(r.name),
@@ -502,12 +503,12 @@ export const platformService = {
   },
 
   // Packages -------------------------------------------------------------
-  getAdminPackages: async (): Promise<AdminPackagesPayload> => {
+  getAdminPackages: async (signal?: AbortSignal): Promise<AdminPackagesPayload> => {
     let d: Raw;
     try {
-      d = await http.get<Raw>('/v1/platform/admin-packages');
+      d = await http.get<Raw>('/v1/platform/admin-packages', undefined, signal);
     } catch {
-      const items = await http.get<Raw[]>('/v1/platform/plans');
+      const items = await http.get<Raw[]>('/v1/platform/plans', undefined, signal);
       d = { items: Array.isArray(items) ? items : [], total: Array.isArray(items) ? items.length : 0 };
     }
     const rawItems = Array.isArray(d.items) ? (d.items as Raw[]) : (Array.isArray(d) ? (d as unknown as Raw[]) : []);
@@ -526,7 +527,7 @@ export const platformService = {
     http.post('/v1/platform/pricing-settings', payload),
 
   // Plugins --------------------------------------------------------------
-  getPluginsCatalog: (params?: ListParams & { category?: string; status?: string }) =>
+  getPluginsCatalog: (params?: ListParams & { category?: string; status?: string }, signal?: AbortSignal) =>
     page<PlatformPluginItem, { summary: PluginSummary; categories: string[] }>(
       '/v1/platform/plugins',
       params,
@@ -538,6 +539,7 @@ export const platformService = {
           categories: Array.isArray(raw.categories) ? raw.categories.map((c) => str(c)) : [],
         };
       },
+      signal,
     ),
   createPlugin: (payload: PluginInput) => http.post<Raw>('/v1/platform/plugins', payload),
   updatePlugin: (id: string, payload: Partial<PluginInput>) => http.put<Raw>(`/v1/platform/plugins/${id}`, payload),
@@ -545,8 +547,8 @@ export const platformService = {
   deletePlugin: (id: string) => http.delete(`/v1/platform/plugins/${id}`),
 
   // Showcase ---------------------------------------------------------------
-  getShowcaseSections: async (): Promise<{ items: ProductShowcaseItem[]; total: number }> => {
-    const d = await http.get<Raw>('/v1/platform/showcase');
+  getShowcaseSections: async (signal?: AbortSignal): Promise<{ items: ProductShowcaseItem[]; total: number }> => {
+    const d = await http.get<Raw>('/v1/platform/showcase', undefined, signal);
     const items = (Array.isArray(d.items) ? (d.items as Raw[]) : []).map(mapShowcase);
     return { items, total: num(d.total, items.length) };
   },
@@ -556,7 +558,7 @@ export const platformService = {
   deleteShowcase: (id: string) => http.delete(`/v1/platform/showcase/${id}`),
 
   // Leads ----------------------------------------------------------------
-  getLeads: (params?: ListParams & { status?: string }) =>
+  getLeads: (params?: ListParams & { status?: string }, signal?: AbortSignal) =>
     page<PlatformContact, ContactSummary>('/v1/platform/contacts', params, mapContact, (raw) => {
       const s = (raw.summary ?? {}) as Raw;
       return {
@@ -572,8 +574,8 @@ export const platformService = {
     http.patch(`/v1/platform/contacts/${id}/status`, { status }),
 
   // Revenue / usage -------------------------------------------------------
-  getPlatformRevenue: async (): Promise<PlatformRevenue> => {
-    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/revenue'));
+  getPlatformRevenue: async (signal?: AbortSignal): Promise<PlatformRevenue> => {
+    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/revenue', undefined, signal));
     return {
       totalRevenue: num(d.totalRevenue),
       monthRevenue: num(d.monthRevenue),
@@ -602,7 +604,7 @@ export const platformService = {
     };
   },
 
-  getMetering: (params?: ListParams) =>
+  getMetering: (params?: ListParams, signal?: AbortSignal) =>
     page<MeteringRow, MeteringSummary>(
       '/v1/platform/metering',
       params,
@@ -633,9 +635,10 @@ export const platformService = {
           period: str(s.period),
         };
       },
+      signal,
     ),
 
-  getSla: (params?: ListParams) =>
+  getSla: (params?: ListParams, signal?: AbortSignal) =>
     page<SlaRow, { metric: string }>(
       '/v1/platform/sla',
       params,
@@ -655,10 +658,11 @@ export const platformService = {
         };
       },
       (raw) => ({ metric: str(raw.metric) }),
+      signal,
     ),
 
   // Help desk ------------------------------------------------------------
-  getSupportTickets: (params?: ListParams & { status?: string; priority?: string }) =>
+  getSupportTickets: (params?: ListParams & { status?: string; priority?: string }, signal?: AbortSignal) =>
     page<SupportTicketRow, SupportTicketSummary>('/v1/platform/support-tickets', params, mapTicketRow, (raw) => {
       const s = (raw.summary ?? {}) as Raw;
       return {
@@ -668,17 +672,17 @@ export const platformService = {
         closed: num(s.closed),
         high: num(s.high),
       };
-    }),
-  getSupportTicketDetail: async (id: string): Promise<SupportTicketDetail> =>
-    mapTicketDetail(await http.get<Raw>(`/v1/platform/support-tickets/${id}`)),
+    }, signal),
+  getSupportTicketDetail: async (id: string, signal?: AbortSignal): Promise<SupportTicketDetail> =>
+    mapTicketDetail(await http.get<Raw>(`/v1/platform/support-tickets/${id}`, undefined, signal)),
   replySupportTicket: async (id: string, body: string, status?: SupportTicketRow['status']): Promise<SupportTicketDetail> =>
     mapTicketDetail(await http.post<Raw>(`/v1/platform/support-tickets/${id}/reply`, status ? { body, status } : { body })),
   setSupportTicketStatus: (id: string, status: SupportTicketRow['status']) =>
     http.patch(`/v1/platform/support-tickets/${id}/status`, { status }),
 
   // Settings / maintenance -----------------------------------------------
-  getSoftwareSettings: async (): Promise<PlatformSoftwareSettings> =>
-    mapSettings(await http.get<Raw>('/v1/platform/settings')),
+  getSoftwareSettings: async (signal?: AbortSignal): Promise<PlatformSoftwareSettings> =>
+    mapSettings(await http.get<Raw>('/v1/platform/settings', undefined, signal)),
   updateSoftwareSettings: async (values: Record<string, unknown>): Promise<PlatformSoftwareSettings> =>
     mapSettings(await http.post<Raw>('/v1/platform/settings', values)),
 
@@ -698,8 +702,8 @@ export const platformService = {
    * Read-only listing of the backend upload directory. There is no upload or
    * delete endpoint by design.
    */
-  getFileManager: async (path = '') => {
-    const d = await http.get<Raw>('/v1/platform/file-manager', { path: path || undefined });
+  getFileManager: async (path = '', signal?: AbortSignal) => {
+    const d = await http.get<Raw>('/v1/platform/file-manager', { path: path || undefined }, signal);
     const items = (Array.isArray(d.items) ? (d.items as Raw[]) : []).map((r): PlatformFileItem => {
       const f = camelizeKeys<Raw>(r);
       return {
@@ -719,10 +723,12 @@ export const platformService = {
    * Application logs read from the backend's own log files, plus live Redis
    * stats when the cache handler is Redis (zeros otherwise).
    */
-  getPlatformLogs: async (level?: string): Promise<PlatformLogsPayload> => {
-    const d = await http.get<Raw>('/v1/platform/redis-logs', {
-      level: level && level !== 'all' ? level : undefined,
-    });
+  getPlatformLogs: async (level?: string, signal?: AbortSignal): Promise<PlatformLogsPayload> => {
+    const d = await http.get<Raw>(
+      '/v1/platform/redis-logs',
+      { level: level && level !== 'all' ? level : undefined },
+      signal,
+    );
     const stats = camelizeKeys<Raw>(d.stats ?? {});
     return {
       logs: (Array.isArray(d.logs) ? (d.logs as Raw[]) : []).map((l) => ({

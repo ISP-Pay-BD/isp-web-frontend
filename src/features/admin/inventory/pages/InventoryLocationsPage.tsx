@@ -38,7 +38,10 @@ import { FieldError, fieldError, fmtDateTime } from '../shared/form-utils';
 import { useServerTable } from '../shared/table-utils';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { locationFormSchema, type LocationFormValues } from '../schemas/inventory.schema';
 const MENU = 'inventory_purchess';
 
 export function InventoryLocationsPage() {
@@ -243,15 +246,25 @@ export function InventoryLocationsPage() {
 }
 
 function LocationForm({ location, onDone }: { location: StoreLocation | null; onDone: () => void }) {
-  const t = useTranslations();
-  const [locationName, setLocationName] = useState(location?.locationName ?? '');
-  const [shortValue, setShortValue] = useState(location?.shortValue ?? '');
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LocationFormValues>({
+    resolver: zodResolver(locationFormSchema),
+    defaultValues: { locationName: location?.locationName ?? '', shortValue: location?.shortValue ?? '' },
+  });
   const save = useSaveStoreLocation();
   const err = save.error;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!locationName.trim() || !shortValue.trim()) return;
+  /** Client rule (translated) first, then the backend's validation message for the same field. */
+  const errorFor = (field: keyof LocationFormValues, apiKey: string) => {
+    const message = errors[field]?.message;
+    return typeof message === 'string' ? te(message) : fieldError(err, apiKey);
+  };
+
+  const onSave = ({ locationName, shortValue }: LocationFormValues) => {
     save.mutate(
       { id: location?.id, body: { location_name: locationName.trim(), short_value: shortValue.trim() } },
       {
@@ -268,7 +281,7 @@ function LocationForm({ location, onDone }: { location: StoreLocation | null; on
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit(onSave)} noValidate>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           <Warehouse className="h-5 w-5 text-primary" />
@@ -282,24 +295,22 @@ function LocationForm({ location, onDone }: { location: StoreLocation | null; on
           <Label htmlFor="loc-name">{t('admin.inventory.locations.fieldName', 'Location Name')} *</Label>
           <Input
             id="loc-name"
-            value={locationName}
-            onChange={(e) => setLocationName(e.target.value)}
-            aria-invalid={Boolean(fieldError(err, 'location_name')) || undefined}
+            {...register('locationName')}
+            aria-invalid={Boolean(errorFor('locationName', 'location_name')) || undefined}
             required
           />
-          <FieldError message={fieldError(err, 'location_name')} />
+          <FieldError message={errorFor('locationName', 'location_name')} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="loc-short">{t('admin.inventory.locations.colCode', 'Short Code')} *</Label>
           <Input
             id="loc-short"
-            value={shortValue}
-            onChange={(e) => setShortValue(e.target.value)}
+            {...register('shortValue')}
             className="font-mono"
-            aria-invalid={Boolean(fieldError(err, 'short_value')) || undefined}
+            aria-invalid={Boolean(errorFor('shortValue', 'short_value')) || undefined}
             required
           />
-          <FieldError message={fieldError(err, 'short_value')} />
+          <FieldError message={errorFor('shortValue', 'short_value')} />
         </div>
       </div>
 

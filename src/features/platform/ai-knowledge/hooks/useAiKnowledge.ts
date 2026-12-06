@@ -22,13 +22,17 @@ const filter = (v: string) => (v && v !== 'all' ? v : undefined);
 export function useKnowledgeList(category: string, status: string, search: string) {
   return useQuery({
     queryKey: kbKeys.list(category, status, search),
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       mapEntries(
-        await http.get<unknown>(BASE, {
-          category: filter(category),
-          status: filter(status),
-          search: search.trim() || undefined,
-        }),
+        await http.get<unknown>(
+          BASE,
+          {
+            category: filter(category),
+            status: filter(status),
+            search: search.trim() || undefined,
+          },
+          signal,
+        ),
       ),
     placeholderData: keepPreviousData,
   });
@@ -38,7 +42,7 @@ export function useKnowledgeList(category: string, status: string, search: strin
 export function useKnowledgeStats() {
   return useQuery({
     queryKey: kbKeys.stats,
-    queryFn: async () => mapStats(await http.get<unknown>(`${BASE}/stats`)),
+    queryFn: async ({ signal }) => mapStats(await http.get<unknown>(`${BASE}/stats`, undefined, signal)),
   });
 }
 
@@ -46,7 +50,7 @@ export function useKnowledgeStats() {
 export function useKnowledgeEntry(id: string | null) {
   return useQuery({
     queryKey: kbKeys.detail(id ?? ''),
-    queryFn: async () => mapEntry(await http.get<unknown>(`${BASE}/get/${id}`)),
+    queryFn: async ({ signal }) => mapEntry(await http.get<unknown>(`${BASE}/get/${id}`, undefined, signal)),
     enabled: Boolean(id),
   });
 }

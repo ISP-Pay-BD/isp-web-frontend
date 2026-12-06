@@ -178,6 +178,7 @@ function BrandingEditor({ initial, onRefresh, refreshing }: { initial: GeneralSe
                   <div key={kind} className="rounded-lg border border-border/60 bg-background/60 p-3 space-y-3">
                     <div className="h-20 rounded-md bg-muted/40 flex items-center justify-center overflow-hidden">
                       {url ? (
+                        // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={url} alt={kind === 'logo' ? t('admin.ops.branding.logo', 'Logo') : t('admin.ops.branding.icon', 'Icon')} className="max-h-full max-w-full object-contain" />
                       ) : (
@@ -223,6 +224,7 @@ function BrandingEditor({ initial, onRefresh, refreshing }: { initial: GeneralSe
               <div className="rounded-xl border border-border/60 bg-background/90 p-5 space-y-4 shadow-inner">
                 <div className="flex items-center gap-2 pb-3 border-b border-border/50">
                   {b.logoUrl ? (
+                    // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={b.logoUrl} alt="" className="h-7 w-7 rounded-lg object-contain" />
                   ) : (

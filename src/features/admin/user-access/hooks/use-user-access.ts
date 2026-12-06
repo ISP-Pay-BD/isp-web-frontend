@@ -20,10 +20,10 @@ const ACCESS = ['admin', 'user-access'] as const;
 export function useAccessCatalog(role: AccessRole) {
   return useQuery({
     queryKey: [...ACCESS, 'catalog', role],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const raw = await http.get<{ sections?: PermissionSectionDef[]; roles?: unknown[] }>(
         '/v1/reseller/access-catalog',
-        { role },
+        { role }, signal,
       );
       // Section/action keys are permission identifiers — never camelize them.
       return { sections: raw.sections ?? [], roles: camelizeKeys<RoleSummary[]>(raw.roles ?? []) };
@@ -61,7 +61,7 @@ export function useRolePermissions(role: AccessRole) {
   const tenant = usesTenantDefaults(viewerRole, role);
   return useQuery({
     queryKey: [...ACCESS, 'role', role, tenant ? 'tenant' : 'platform'],
-    queryFn: async (): Promise<RolePermissions> => {
+    queryFn: async ({ signal }): Promise<RolePermissions> => {
       if (tenant) {
         const row = await fetchTenantDefault(role);
         if (row?.id) {
@@ -76,7 +76,7 @@ export function useRolePermissions(role: AccessRole) {
         }
       }
       // GET /v1/reseller/role-permissions/{role} — platform-wide row, editable by the super admin only.
-      const raw = await http.get<Record<string, unknown>>(`/v1/reseller/role-permissions/${role}`);
+      const raw = await http.get<Record<string, unknown>>(`/v1/reseller/role-permissions/${role}`, undefined, signal);
       return {
         role,
         permissions: toPermissionMap(raw.permissions),
@@ -141,13 +141,13 @@ export function useCustomAccessList(params: {
 }) {
   return useQuery({
     queryKey: [...ACCESS, 'custom', params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await http.getPage<Record<string, unknown>>('/v1/access', {
         page: params.page,
         per_page: params.pageSize,
         search: params.search || undefined,
         role: params.role && params.role !== 'all' ? params.role : undefined,
-      });
+      }, { signal });
       return { items: res.items.map(toRecord), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -158,8 +158,8 @@ export function useCustomAccessList(params: {
 export function useAccessCandidates(enabled: boolean) {
   return useQuery({
     queryKey: [...ACCESS, 'candidates'],
-    queryFn: async () =>
-      (await http.get<{ items: AccessCandidate[] }>('/v1/access/candidates')).items ?? [],
+    queryFn: async ({ signal }) =>
+      (await http.get<{ items: AccessCandidate[] }>('/v1/access/candidates', undefined, signal)).items ?? [],
     enabled,
   });
 }

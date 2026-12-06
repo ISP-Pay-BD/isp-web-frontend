@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Save } from 'lucide-react';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -18,10 +19,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { LoadErrorState } from '@/features/platform/shared/components/LoadErrorState';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { cn } from '@/lib/utils';
 import type { SettingValues, SettingsSection } from '../api/system-settings.api';
 import { useSaveSettingsSection, useSettingsSection } from '../hooks/use-system-settings';
+import { settingsSectionSchema } from '../schemas/system-settings.schema';
 
 export interface FieldDef {
   key: string;
@@ -59,10 +61,11 @@ function initial(groups: FieldGroup[], data: SettingValues): SettingValues {
 }
 
 export function SettingsSectionForm({ section, groups, footer }: Props) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { data, isLoading, error, refetch } = useSettingsSection(section);
   const save = useSaveSettingsSection(section);
-  const form = useForm<SettingValues>();
+  const schema = useMemo(() => settingsSectionSchema(groups.flatMap((g) => g.fields)), [groups]);
+  const form = useForm<SettingValues>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
     if (data) form.reset(initial(groups, data));
@@ -97,7 +100,7 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
   const secretSet = (key: string) => data[`has_${key}`] === 'true';
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
       {groups.map((g) => (
         <Card key={g.title} className="border-border/60">
           <CardHeader>
@@ -110,9 +113,7 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
             {g.fields.map((f) => {
               const id = `${section}-${f.key}`;
               const err = form.formState.errors[f.key]?.message;
-              const rules = f.required
-                ? { required: t('platform.systemSettings.required', 'This field is required') }
-                : undefined;
+              const invalid = Boolean(err) || undefined;
               return (
                 <div
                   key={f.key}
@@ -124,7 +125,8 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
                       id={id}
                       rows={4}
                       placeholder={f.placeholder}
-                      {...form.register(f.key, rules)}
+                      aria-invalid={invalid}
+                      {...form.register(f.key)}
                     />
                   ) : f.type === 'select' && f.options ? (
                     <Controller
@@ -136,7 +138,7 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
                           items={f.options}
                           onValueChange={(v) => field.onChange(v)}
                         >
-                          <SelectTrigger id={id} className="w-full">
+                          <SelectTrigger id={id} className="w-full" aria-invalid={invalid}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -172,11 +174,14 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
                       className={
                         f.type === 'url' || f.type === 'secret' ? 'font-mono text-xs' : undefined
                       }
-                      {...form.register(f.key, rules)}
+                      aria-invalid={invalid}
+                      {...form.register(f.key)}
                     />
                   )}
                   {f.hint ? <p className="text-muted-foreground text-xs">{f.hint}</p> : null}
-                  {err ? <p className="text-destructive text-xs">{err}</p> : null}
+                  {typeof err === 'string' ? (
+                    <p className="text-destructive text-xs">{te(err)}</p>
+                  ) : null}
                 </div>
               );
             })}

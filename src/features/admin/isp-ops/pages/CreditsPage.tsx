@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import {
   FileBadge,
@@ -40,7 +42,7 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatBdtWithSymbol, formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { BillingCustomerPicker } from '../components/BillingCustomerPicker';
 import {
@@ -50,10 +52,10 @@ import {
   useCreditMutations,
   useCreditNotes,
   useCreditSummary,
-  type BillingCustomerOption,
   type CreditBalance,
   type CreditNote,
 } from '../hooks/use-billing-config';
+import { creditNoteEditSchema, issueCreditSchema, type CreditNoteEditValues, type IssueCreditValues } from '../schemas/billing-ops.schema';
 
 type View = 'notes' | 'balances';
 
@@ -397,12 +399,20 @@ function Kpi({ label, value, hint, icon, tone }: { label: string; value: string;
 }
 
 function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { update, remove } = useCreditMutations();
   const [editing, setEditing] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CreditNoteEditValues>({ resolver: zodResolver(creditNoteEditSchema), defaultValues: { amount: '', reason: '' } });
+  const errorOf = (key: keyof CreditNoteEditValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   const close = () => {
     setEditing(false);
@@ -410,8 +420,7 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
     onClose();
   };
 
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = ({ amount, reason }: CreditNoteEditValues) => {
     if (!credit) return;
     update.mutate(
       { id: credit.id, amount: Number(amount), reason },
@@ -460,7 +469,7 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
             </div>
 
             {editing ? (
-              <form onSubmit={save} className="space-y-3 text-xs">
+              <form onSubmit={handleSubmit(save)} noValidate className="space-y-3 text-xs">
                 <div className="space-y-1.5">
                   <label htmlFor="cn-edit-amount" className="font-semibold">{t('admin.ops.credits.amountTaka', 'Amount (৳)')}</label>
                   <Input
@@ -468,22 +477,22 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
                     type="number"
                     min={0.01}
                     step="0.01"
-                    required
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    {...register('amount')}
+                    aria-invalid={Boolean(errors.amount) || undefined}
                     className="h-9 text-xs font-mono"
                   />
+                  {errorOf('amount')}
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="cn-edit-reason" className="font-semibold">{t('admin.ops.credits.colReason', 'Reason')}</label>
                   <Textarea
                     id="cn-edit-reason"
-                    required
                     maxLength={255}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
+                    {...register('reason')}
+                    aria-invalid={Boolean(errors.reason) || undefined}
                     className="text-xs min-h-16"
                   />
+                  {errorOf('reason')}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Button type="button" variant="outline" className="text-xs h-9" onClick={() => setEditing(false)}>
@@ -506,8 +515,7 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
                       variant="outline"
                       className="text-xs h-9 gap-1.5"
                       onClick={() => {
-                        setAmount(String(credit.amount));
-                        setReason(credit.reason);
+                        reset({ amount: String(credit.amount), reason: credit.reason });
                         setEditing(true);
                       }}
                     >
@@ -549,18 +557,21 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
 }
 
 function IssueCreditForm({ onDone }: { onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const { create } = useCreditMutations();
-  const [customer, setCustomer] = useState<BillingCustomerOption | null>(null);
-  const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('');
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<IssueCreditValues>({ resolver: zodResolver(issueCreditSchema), defaultValues: { customer: null, amount: '', reason: '' } });
+  const errorOf = (key: keyof IssueCreditValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customer) {
-      toast.error(t('admin.ops.credits.chooseCustomer', 'Choose a customer'));
-      return;
-    }
+  const submit = ({ customer, amount, reason }: IssueCreditValues) => {
+    if (!customer) return;
     create.mutate(
       { customerId: customer.id, amount: Number(amount), reason },
       {
@@ -584,10 +595,11 @@ function IssueCreditForm({ onDone }: { onDone: () => void }) {
         <DialogDescription className="text-xs">{t('admin.ops.credits.issueDesc', 'Record a credit owed to a customer (goodwill, outage, billing correction).')}</DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="space-y-4 pt-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4 pt-2">
         <div className="space-y-1.5">
           <label htmlFor="cn-customer" className="text-xs font-semibold">{t('admin.ops.credits.colCustomer', 'Customer')} *</label>
-          <BillingCustomerPicker id="cn-customer" value={customer} onChange={setCustomer} />
+          <Controller control={control} name="customer" render={({ field }) => <BillingCustomerPicker id="cn-customer" value={field.value} onChange={field.onChange} />} />
+          {errorOf('customer')}
         </div>
 
         <div className="space-y-1.5">
@@ -597,24 +609,24 @@ function IssueCreditForm({ onDone }: { onDone: () => void }) {
             type="number"
             min={0.01}
             step="0.01"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            {...register('amount')}
+            aria-invalid={Boolean(errors.amount) || undefined}
             className="text-xs h-9 font-mono"
           />
+          {errorOf('amount')}
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="cn-reason" className="text-xs font-semibold">{t('admin.ops.credits.colReason', 'Reason')} *</label>
           <Textarea
             id="cn-reason"
-            required
             maxLength={255}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            {...register('reason')}
+            aria-invalid={Boolean(errors.reason) || undefined}
             className="text-xs min-h-16"
             placeholder={t('admin.ops.credits.reasonPlaceholder', 'Why the customer is credited')}
           />
+          {errorOf('reason')}
         </div>
 
         <div className="pt-2">

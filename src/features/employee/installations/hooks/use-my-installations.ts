@@ -9,12 +9,12 @@ import { mapInstallation } from '@/features/employee/shared/lib/mappers';
 export function useMyInstallations(page: number, perPage: number, status: string) {
   return useQuery({
     queryKey: [...employeeKeys.installations, { page, perPage, status }],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const res = await employeeService.installations({
         page,
         per_page: perPage,
         status: status !== 'all' ? status : undefined,
-      });
+      }, signal);
       return { items: res.items.map(mapInstallation), meta: res.meta };
     },
     placeholderData: keepPreviousData,

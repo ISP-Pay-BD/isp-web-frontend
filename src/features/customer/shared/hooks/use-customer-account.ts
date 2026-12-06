@@ -31,7 +31,7 @@ export const customerKeys = {
 export function useCustomerDashboard() {
   return useQuery({
     queryKey: customerKeys.dashboard,
-    queryFn: () => customerService.getDashboard(),
+    queryFn: ({ signal }) => customerService.getDashboard(signal),
   });
 }
 
@@ -39,7 +39,7 @@ export function useCustomerDashboard() {
 export function useCustomerSubscription() {
   return useQuery({
     queryKey: customerKeys.subscription,
-    queryFn: () => customerService.getSubscription(),
+    queryFn: ({ signal }) => customerService.getSubscription(signal),
   });
 }
 
@@ -47,7 +47,7 @@ export function useCustomerSubscription() {
 export function useSupportContact() {
   return useQuery({
     queryKey: customerKeys.supportContact,
-    queryFn: () => customerService.getSupportContact(),
+    queryFn: ({ signal }) => customerService.getSupportContact(signal),
     staleTime: 10 * 60_000,
   });
 }

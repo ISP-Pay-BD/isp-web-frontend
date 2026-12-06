@@ -20,8 +20,8 @@ export function useRouters({ page, pageSize, search }: RouterListParams) {
   const params = { page, limit: pageSize, search: search || undefined, status: 'all' };
   return useQuery({
     queryKey: routerKeys.list(params),
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/routers', params);
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/routers', params, { signal });
       return { items: res.items.map(mapRouter), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -39,8 +39,8 @@ export function useRouters({ page, pageSize, search }: RouterListParams) {
 export function useRouterOptions({ ownedOnly = false }: { ownedOnly?: boolean } = {}) {
   return useQuery({
     queryKey: ownedOnly ? [...routerKeys.options, 'owned'] : routerKeys.options,
-    queryFn: async () => {
-      const res = await http.getPage<unknown>('/v1/routers', { limit: 100, ...(ownedOnly ? { status: 'all' } : {}) });
+    queryFn: async ({ signal }) => {
+      const res = await http.getPage<unknown>('/v1/routers', { limit: 100, ...(ownedOnly ? { status: 'all' } : {}) }, { signal });
       const rows = res.items.map(mapRouter);
       return ownedOnly ? rows.filter((r) => r.status === 'active') : rows;
     },

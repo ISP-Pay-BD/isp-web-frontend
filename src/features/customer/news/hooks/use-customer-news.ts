@@ -8,7 +8,7 @@ import { customerKeys } from '@/features/customer/shared/hooks/use-customer-acco
 export function useCustomerNews(params: PageParams) {
   return useQuery({
     queryKey: customerKeys.news(params),
-    queryFn: () => customerService.getNews(params),
+    queryFn: ({ signal }) => customerService.getNews(params, signal),
     placeholderData: keepPreviousData,
   });
 }

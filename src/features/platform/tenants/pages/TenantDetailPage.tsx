@@ -30,7 +30,7 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
   const t = useTranslations();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'tenants', tenantId],
-    queryFn: () => platformService.getTenantById(tenantId),
+    queryFn: ({ signal }) => platformService.getTenantById(tenantId, signal),
   });
 
   if (isLoading) return <PageSkeleton variant="detail" rows={5} />;
@@ -88,6 +88,7 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
             {tenant.logoUrl ? (
+              // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={tenant.logoUrl} alt={t('platform.tenants.detail.logoAlt', '{name} logo', { name: tenant.name })} className="mx-auto mb-4 h-16 w-16 rounded-xl object-contain" />
             ) : (

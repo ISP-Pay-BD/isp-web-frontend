@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Puzzle, Search, Plus, Pencil, Trash2 } from 'lucide-react';
 import { platformService } from '@/lib/api/services/platform.service';
@@ -22,17 +23,16 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { formatBdt, formatCount } from '@/lib/format';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import type { PlatformPluginItem, PluginInput } from '@/features/platform/types';
+import { pluginFormSchema, type PluginFormValues } from '../schemas/plugin.schema';
 
 const PER_PAGE = 30;
 
-type PluginForm = Omit<PluginInput, 'status'> & { published: boolean };
-
-const EMPTY: PluginForm = {
+const EMPTY: PluginFormValues = {
   name: '',
   slug: '',
   category: '',
   description: '',
-  price: 0,
+  price: '0',
   price_type: '',
   billing_cycle: '',
   image: '',
@@ -52,7 +52,7 @@ function PluginDialog({
 }) {
   const { t, te } = useLocale();
   const qc = useQueryClient();
-  const form = useForm<PluginForm>({ defaultValues: EMPTY });
+  const form = useForm<PluginFormValues>({ resolver: zodResolver(pluginFormSchema), defaultValues: EMPTY });
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +63,7 @@ function PluginDialog({
             slug: editing.slug,
             category: editing.category,
             description: editing.description,
-            price: editing.priceBdt,
+            price: String(editing.priceBdt),
             price_type: editing.priceType ?? '',
             billing_cycle: editing.billingCycle ?? '',
             image: '',
@@ -74,7 +74,7 @@ function PluginDialog({
   }, [open, editing, form]);
 
   const save = useMutation({
-    mutationFn: (v: PluginForm) => {
+    mutationFn: (v: PluginFormValues) => {
       const payload: Partial<PluginInput> = {
         name: v.name,
         slug: v.slug || undefined,
@@ -99,6 +99,10 @@ function PluginDialog({
   });
 
   const err = form.formState.errors;
+  const errorOf = (key: keyof PluginFormValues) => {
+    const message = err[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -106,16 +110,16 @@ function PluginDialog({
         <DialogHeader>
           <DialogTitle>{editing ? t('platform.plugins.page.editTitle', 'Edit {name}', { name: editing.name }) : t('platform.plugins.page.newTitle', 'New plugin')}</DialogTitle>
         </DialogHeader>
-        <form id="plugin-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
+        <form id="plugin-form" onSubmit={form.handleSubmit((v) => save.mutate(v))} noValidate className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="pl-name">{t('platform.plugins.page.fieldName', 'Name')}</Label>
-            <Input id="pl-name" {...form.register('name', { required: 'Plugin name is required' })} />
-            {err.name ? <p className="text-xs text-destructive">{te(err.name.message ?? '')}</p> : null}
+            <Input id="pl-name" aria-invalid={Boolean(err.name) || undefined} {...form.register('name')} />
+            {errorOf('name')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pl-slug">{t('platform.plugins.page.fieldSlug', 'Slug (engine key)')}</Label>
             <Input id="pl-slug" placeholder={t('platform.plugins.page.slugPlaceholder', 'derived from the name')} {...form.register('slug')} className="font-mono text-xs" />
-            {err.slug ? <p className="text-xs text-destructive">{te(err.slug.message ?? '')}</p> : null}
+            {errorOf('slug')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pl-category">{t('platform.plugins.page.fieldCategory', 'Category')}</Label>
@@ -132,8 +136,8 @@ function PluginDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pl-price">{t('platform.plugins.page.fieldPrice', 'Price (৳, 0 = free)')}</Label>
-            <Input id="pl-price" type="number" step="0.01" min={0} {...form.register('price')} />
-            {err.price ? <p className="text-xs text-destructive">{te(err.price.message ?? '')}</p> : null}
+            <Input id="pl-price" type="number" step="0.01" min={0} aria-invalid={Boolean(err.price) || undefined} {...form.register('price')} />
+            {errorOf('price')}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pl-cycle">{t('platform.plugins.page.fieldCycle', 'Billing cycle')}</Label>
@@ -148,7 +152,7 @@ function PluginDialog({
               {t('platform.plugins.page.fieldImage', 'Image path or URL')} {editing ? t('platform.plugins.page.keepImage', '(leave empty to keep)') : ''}
             </Label>
             <Input id="pl-image" {...form.register('image')} className="font-mono text-xs" />
-            {err.image ? <p className="text-xs text-destructive">{te(err.image.message ?? '')}</p> : null}
+            {errorOf('image')}
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/40 p-3 sm:col-span-2">
             <div>
@@ -192,7 +196,7 @@ export function PluginsPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'plugins', { category, search, page }],
-    queryFn: () => platformService.getPluginsCatalog({ category, search, page, perPage: PER_PAGE }),
+    queryFn: ({ signal }) => platformService.getPluginsCatalog({ category, search, page, perPage: PER_PAGE }, signal),
     placeholderData: keepPreviousData,
   });
 
@@ -426,6 +430,7 @@ export function PluginsPage() {
 function PluginIcon({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return <Puzzle className="h-5 w-5" />;
+  // User-uploaded / remote image on an arbitrary host; next/image needs a remotePatterns entry, so keep <img>.
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt="" className="h-5 w-5 object-contain" onError={() => setFailed(true)} />;
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,11 +11,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatBdtWithSymbol } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import { useBandwidthItems, useBandwidthProviderOptions } from '../hooks/useBandwidthCatalog';
 import { useCreateBandwidthBill, useUpdateBandwidthBill, type BillInput } from '../hooks/useBandwidthBills';
 import { PURCHASE_PAYMENT_METHODS, type BandwidthPurchaseBill } from '../types';
-import { fieldErrorsOf, isoDay, paidDueLabel, paymentMethodLabel } from '../utils';
+import { applyServerErrors, isoDay, paidDueLabel, paymentMethodLabel } from '../utils';
+import { billHeaderSchema, type BillHeaderValues } from '../schemas';
 import { LineItemsEditor, lineTotal, newLine, type LineDraft } from './LineItemsEditor';
 import { FieldError, OptionSelect } from './OptionSelect';
 
@@ -35,15 +38,35 @@ export function BillFormDialog({ open, bill, onOpenChange }: BillFormDialogProps
   );
 }
 
-type HeaderState = Omit<BillInput, 'lines'>;
+const API_FIELDS: Record<string, keyof BillHeaderValues> = {
+  provider_id: 'providerId',
+  invoice_number: 'invoiceNumber',
+  billing_date: 'billingDate',
+  payment_status: 'paymentStatus',
+  discount: 'discount',
+  paid_number: 'paidNumber',
+  payment_method: 'paymentMethod',
+  paid_by: 'paidBy',
+  received_by: 'receivedBy',
+  remarks: 'remarks',
+};
 
 function BillForm({ bill, onDone }: { bill: BandwidthPurchaseBill | null; onDone: () => void }) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const providers = useBandwidthProviderOptions();
   const catalog = useBandwidthItems();
   const create = useCreateBandwidthBill();
   const update = useUpdateBandwidthBill();
-  const [header, setHeader] = useState<HeaderState>({
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    watch,
+    formState: { errors },
+  } = useForm<BillHeaderValues>({
+    resolver: zodResolver(billHeaderSchema),
+    defaultValues: {
     providerId: bill ? String(bill.providerId) : '',
     invoiceNumber: bill?.invoiceNumber ?? '',
     billingDate: bill?.billingDate.slice(0, 10) || isoDay(),
@@ -54,6 +77,7 @@ function BillForm({ bill, onDone }: { bill: BandwidthPurchaseBill | null; onDone
     paidBy: bill?.paidBy ?? '',
     receivedBy: bill?.receivedBy ?? '',
     remarks: bill?.remarks ?? '',
+    },
   });
   const [lines, setLines] = useState<LineDraft[]>(() =>
     bill?.items.length
@@ -72,12 +96,18 @@ function BillForm({ bill, onDone }: { bill: BandwidthPurchaseBill | null; onDone
         )
       : [newLine()],
   );
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<HeaderState>) => setHeader((h) => ({ ...h, ...patch }));
+  /** Server errors of the line items (`items.{i}.{field}`) — the header fields live in the form. */
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const errorOf = (key: keyof BillHeaderValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? te(message) : undefined;
+  };
+  const paidNumber = watch('paidNumber');
+  const discount = watch('discount');
   const pending = create.isPending || update.isPending;
 
   const grand = lines.reduce((s, l) => s + lineTotal(l, true), 0);
-  const due = Math.max(0, grand - (Number(header.paidNumber) || 0) - (Number(header.discount) || 0));
+  const due = Math.max(0, grand - (Number(paidNumber) || 0) - (Number(discount) || 0));
 
   const providerOptions = (providers.data ?? []).map((p) => ({ value: String(p.id), label: p.companyName }));
   // Keep the bill's provider selectable even if it is beyond the first options page.
@@ -85,20 +115,15 @@ function BillForm({ bill, onDone }: { bill: BandwidthPurchaseBill | null; onDone
     providerOptions.unshift({ value: String(bill.providerId), label: bill.providerName || `#${bill.providerId}` });
   }
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!header.providerId) {
-      setErrors({ provider_id: t('admin.bandwidth.billForm.selectProviderError', 'Select a provider') });
-      return;
-    }
-    setErrors({});
+  const submit = (header: BillHeaderValues) => {
+    setLineErrors({});
     const input: BillInput = { ...header, lines };
     const callbacks = {
       onSuccess: () => {
         toast.success(bill ? t('admin.bandwidth.billForm.updated', 'Bill updated') : t('admin.bandwidth.billForm.saved', 'Bill saved'));
         onDone();
       },
-      onError: (err: unknown) => setErrors(fieldErrorsOf(err)),
+      onError: (err: unknown) => setLineErrors(applyServerErrors(err, API_FIELDS, setError)),
     };
     if (bill) update.mutate({ ...input, id: bill.id }, callbacks);
     else create.mutate(input, callbacks);
@@ -115,78 +140,98 @@ function BillForm({ bill, onDone }: { bill: BandwidthPurchaseBill | null; onDone
         </DialogDescription>
       </DialogHeader>
 
-      <form onSubmit={submit} className="space-y-4 pt-2">
+      <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4 pt-2">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="col-span-2 space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.billForm.provider', 'Provider *')}</Label>
-            <OptionSelect
-              value={header.providerId}
-              onChange={(v) => set({ providerId: v })}
-              options={providerOptions}
-              placeholder={providers.isLoading ? t('admin.bandwidth.billForm.loadingProviders', 'Loading providers…') : t('admin.bandwidth.billForm.selectProvider', 'Select provider')}
-              invalid={Boolean(errors.provider_id)}
+            <Controller
+              control={control}
+              name="providerId"
+              render={({ field: f }) => (
+                <OptionSelect
+                  value={f.value}
+                  onChange={f.onChange}
+                  options={providerOptions}
+                  placeholder={providers.isLoading ? t('admin.bandwidth.billForm.loadingProviders', 'Loading providers…') : t('admin.bandwidth.billForm.selectProvider', 'Select provider')}
+                  invalid={Boolean(errors.providerId)}
+                />
+              )}
             />
-            <FieldError message={errors.provider_id} />
+            <FieldError message={errorOf('providerId')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bill-no" className="text-xs font-semibold">{t('admin.bandwidth.shared.invoiceNo', 'Invoice #')}</Label>
-            <Input id="bill-no" value={header.invoiceNumber} onChange={(e) => set({ invoiceNumber: e.target.value })} className="text-xs h-9 font-mono" placeholder={t('admin.bandwidth.billForm.auto', 'Auto')} />
-            <FieldError message={errors.invoice_number} />
+            <Input id="bill-no" {...register('invoiceNumber')} className="text-xs h-9 font-mono" placeholder={t('admin.bandwidth.billForm.auto', 'Auto')} />
+            <FieldError message={errorOf('invoiceNumber')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bill-date" className="text-xs font-semibold">{t('admin.bandwidth.billForm.billingDate', 'Billing date')}</Label>
-            <Input id="bill-date" type="date" value={header.billingDate} onChange={(e) => set({ billingDate: e.target.value })} className="text-xs h-9" />
-            <FieldError message={errors.billing_date} />
+            <Input id="bill-date" type="date" {...register('billingDate')} className="text-xs h-9" />
+            <FieldError message={errorOf('billingDate')} />
           </div>
         </div>
 
-        <LineItemsEditor lines={lines} onChange={setLines} catalog={catalog.data ?? []} catalogLoading={catalog.isLoading} withVat errors={errors} />
+        <LineItemsEditor lines={lines} onChange={setLines} catalog={catalog.data ?? []} catalogLoading={catalog.isLoading} withVat errors={lineErrors} />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.billForm.paymentStatus', 'Payment status *')}</Label>
-            <OptionSelect
-              value={header.paymentStatus}
-              onChange={(v) => set({ paymentStatus: v === 'Paid' ? 'Paid' : 'Due' })}
-              options={[
-                { value: 'Due', label: paidDueLabel(t, false) },
-                { value: 'Paid', label: paidDueLabel(t, true) },
-              ]}
+            <Controller
+              control={control}
+              name="paymentStatus"
+              render={({ field: f }) => (
+                <OptionSelect
+                  value={f.value}
+                  onChange={(v) => f.onChange(v === 'Paid' ? 'Paid' : 'Due')}
+                  options={[
+                    { value: 'Due', label: paidDueLabel(t, false) },
+                    { value: 'Paid', label: paidDueLabel(t, true) },
+                  ]}
+                />
+              )}
             />
-            <FieldError message={errors.payment_status} />
+            <FieldError message={errorOf('paymentStatus')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bill-paid" className="text-xs font-semibold">{t('admin.bandwidth.billForm.paidAmount', 'Paid amount')}</Label>
-            <Input id="bill-paid" type="number" min="0" step="any" value={header.paidNumber} onChange={(e) => set({ paidNumber: e.target.value })} className="text-xs h-9 font-mono" />
-            <FieldError message={errors.paid_number} />
+            <Input id="bill-paid" type="number" min="0" step="any" {...register('paidNumber')} className="text-xs h-9 font-mono" />
+            <FieldError message={errorOf('paidNumber')} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bill-discount" className="text-xs font-semibold">{t('admin.bandwidth.shared.discount', 'Discount')}</Label>
-            <Input id="bill-discount" type="number" min="0" step="any" value={header.discount} onChange={(e) => set({ discount: e.target.value })} className="text-xs h-9 font-mono" />
-            <FieldError message={errors.discount} />
+            <Input id="bill-discount" type="number" min="0" step="any" {...register('discount')} className="text-xs h-9 font-mono" />
+            <FieldError message={errorOf('discount')} />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold">{t('admin.bandwidth.shared.paymentMethod', 'Payment method')}</Label>
-            <OptionSelect
-              value={header.paymentMethod}
-              onChange={(v) => set({ paymentMethod: v })}
-              emptyLabel="—"
-              options={PURCHASE_PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabel(t, m) }))}
+            <Controller
+              control={control}
+              name="paymentMethod"
+              render={({ field: f }) => (
+                <OptionSelect
+                  value={f.value}
+                  onChange={f.onChange}
+                  emptyLabel="—"
+                  options={PURCHASE_PAYMENT_METHODS.map((m) => ({ value: m, label: paymentMethodLabel(t, m) }))}
+                />
+              )}
             />
-            <FieldError message={errors.payment_method} />
+            <FieldError message={errorOf('paymentMethod')} />
           </div>
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="bill-paid-by" className="text-xs font-semibold">{t('admin.bandwidth.shared.paidBy', 'Paid by')}</Label>
-            <Input id="bill-paid-by" value={header.paidBy} onChange={(e) => set({ paidBy: e.target.value })} className="text-xs h-9" />
-            <FieldError message={errors.paid_by} />
+            <Input id="bill-paid-by" {...register('paidBy')} className="text-xs h-9" />
+            <FieldError message={errorOf('paidBy')} />
           </div>
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="bill-recv-by" className="text-xs font-semibold">{t('admin.bandwidth.shared.receivedBy', 'Received by')}</Label>
-            <Input id="bill-recv-by" value={header.receivedBy} onChange={(e) => set({ receivedBy: e.target.value })} className="text-xs h-9" />
+            <Input id="bill-recv-by" {...register('receivedBy')} className="text-xs h-9" />
+            <FieldError message={errorOf('receivedBy')} />
           </div>
           <div className="col-span-2 sm:col-span-4 space-y-1.5">
             <Label htmlFor="bill-remarks" className="text-xs font-semibold">{t('admin.bandwidth.shared.remarks', 'Remarks')}</Label>
-            <Textarea id="bill-remarks" rows={2} value={header.remarks} onChange={(e) => set({ remarks: e.target.value })} className="text-xs" />
+            <Textarea id="bill-remarks" rows={2} {...register('remarks')} className="text-xs" />
+            <FieldError message={errorOf('remarks')} />
           </div>
         </div>
 

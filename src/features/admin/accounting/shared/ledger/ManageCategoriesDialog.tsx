@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -15,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Can, ConfirmDialog, EmptyState } from '@/components/shared';
 import type { ApiError } from '@/lib/api/client';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale } from '@/i18n/locale-context';
 import {
   useCategoryMutation,
   useLedgerCategories,
@@ -23,6 +25,7 @@ import {
   type LedgerKind,
 } from './api';
 import { ledgerCopy } from './copy';
+import { ledgerCategorySchema, type LedgerCategoryValues } from './schemas/ledger-category.schema';
 
 interface ManageCategoriesDialogProps {
   kind: LedgerKind;
@@ -41,46 +44,51 @@ export function ManageCategoriesDialog({
   open,
   onOpenChange,
 }: ManageCategoriesDialogProps) {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const copy = ledgerCopy(t, kind);
   const categories = useLedgerCategories(kind);
-  const [newName, setNewName] = useState('');
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const addForm = useForm<LedgerCategoryValues>({ resolver: zodResolver(ledgerCategorySchema), defaultValues: { name: '' } });
+  const renameForm = useForm<LedgerCategoryValues>({ resolver: zodResolver(ledgerCategorySchema), defaultValues: { name: '' } });
+  const newName = addForm.watch('name');
+  const renameName = renameForm.watch('name');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<LedgerCategory | null>(null);
   const [error, setError] = useState('');
   const mutation = useCategoryMutation(kind, (e) => setError(categoryError(e)));
 
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name) return;
+  const add = ({ name }: LedgerCategoryValues) => {
     setError('');
     mutation.mutate(
       { type: 'create', name },
       {
         onSuccess: () => {
-          setNewName('');
+          addForm.reset({ name: '' });
           toast.success(t('admin.accounting.ledger.categories.added', 'Category "{name}" added', { name }));
         },
       },
     );
   };
 
-  const rename = () => {
-    if (!editing) return;
-    const name = editing.name.trim();
-    if (!name) return;
+  const startEditing = (c: LedgerCategory) => {
+    setError('');
+    renameForm.reset({ name: c.name });
+    setEditingId(c.id);
+  };
+
+  const rename = renameForm.handleSubmit(({ name }) => {
+    if (!editingId) return;
+    const id = editingId;
     setError('');
     mutation.mutate(
-      { type: 'rename', id: editing.id, name },
+      { type: 'rename', id, name },
       {
         onSuccess: () => {
-          setEditing(null);
+          setEditingId(null);
           toast.success(t('admin.accounting.ledger.categories.renamed', 'Category renamed'));
         },
       },
     );
-  };
+  });
 
   const remove = () => {
     if (!toDelete) return;
@@ -107,23 +115,28 @@ export function ManageCategoriesDialog({
         </DialogHeader>
 
         <Can menu="accounting" action="create">
-          <form onSubmit={add} className="flex items-center gap-2">
-            <Input
-              placeholder={t('admin.accounting.ledger.categories.newName', 'New category name')}
-              aria-label={t('admin.accounting.ledger.categories.newName', 'New category name')}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="h-9 text-xs"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 gap-1.5 text-xs"
-              disabled={!newName.trim() || mutation.isPending}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t('admin.accounting.ledger.categories.add', 'Add')}
-            </Button>
+          <form onSubmit={addForm.handleSubmit(add)} noValidate className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder={t('admin.accounting.ledger.categories.newName', 'New category name')}
+                aria-label={t('admin.accounting.ledger.categories.newName', 'New category name')}
+                aria-invalid={Boolean(addForm.formState.errors.name) || undefined}
+                {...addForm.register('name')}
+                className="h-9 text-xs"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 gap-1.5 text-xs"
+                disabled={!newName.trim() || mutation.isPending}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t('admin.accounting.ledger.categories.add', 'Add')}
+              </Button>
+            </div>
+            {addForm.formState.errors.name?.message ? (
+              <p className="text-xs text-destructive">{te(addForm.formState.errors.name.message)}</p>
+            ) : null}
           </form>
         </Can>
 
@@ -151,30 +164,35 @@ export function ManageCategoriesDialog({
           ) : (
             list.map((c) => (
               <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                {editing?.id === c.id ? (
+                {editingId === c.id ? (
                   <>
-                    <Input
-                      autoFocus
-                      aria-label={t('admin.accounting.ledger.categories.name', 'Category name')}
-                      value={editing.name}
-                      onChange={(e) => setEditing({ id: c.id, name: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          rename();
-                        }
-                        if (e.key === 'Escape') setEditing(null);
-                      }}
-                      className="h-8 text-xs"
-                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Input
+                        autoFocus
+                        aria-label={t('admin.accounting.ledger.categories.name', 'Category name')}
+                        aria-invalid={Boolean(renameForm.formState.errors.name) || undefined}
+                        {...renameForm.register('name')}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void rename();
+                          }
+                          if (e.key === 'Escape') setEditingId(null);
+                        }}
+                        className="h-8 text-xs"
+                      />
+                      {renameForm.formState.errors.name?.message ? (
+                        <p className="text-xs text-destructive">{te(renameForm.formState.errors.name.message)}</p>
+                      ) : null}
+                    </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-emerald-400"
                         aria-label={t('admin.accounting.ledger.categories.saveName', 'Save name')}
-                        disabled={!editing.name.trim() || mutation.isPending}
-                        onClick={rename}
+                        disabled={!renameName.trim() || mutation.isPending}
+                        onClick={() => void rename()}
                       >
                         <Check className="h-3.5 w-3.5" />
                       </Button>
@@ -183,7 +201,7 @@ export function ManageCategoriesDialog({
                         size="icon"
                         className="h-7 w-7"
                         aria-label={t('common.cancel', 'Cancel')}
-                        onClick={() => setEditing(null)}
+                        onClick={() => setEditingId(null)}
                       >
                         <X className="h-3.5 w-3.5" />
                       </Button>
@@ -199,10 +217,7 @@ export function ManageCategoriesDialog({
                           size="icon"
                           className="text-muted-foreground hover:text-foreground h-7 w-7"
                           aria-label={t('admin.accounting.ledger.categories.rename', 'Rename {name}', { name: c.name })}
-                          onClick={() => {
-                            setError('');
-                            setEditing({ id: c.id, name: c.name });
-                          }}
+                          onClick={() => startEditing(c)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>

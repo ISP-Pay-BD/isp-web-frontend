@@ -52,7 +52,15 @@ import {
 } from '../hooks/use-admin-profile';
 
 import { dateLocale, formatDateTime } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
+import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  changePasswordSchema,
+  profileDetailsSchema,
+  type ChangePasswordValues,
+  type ProfileDetailsValues,
+} from '../schemas/profile.schema';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
 const tabs = [
@@ -257,34 +265,54 @@ function OverviewTab({ profile, roleLabel }: { profile: AdminProfile; roleLabel:
   );
 }
 
+const detailsOf = (p: AdminProfile): ProfileDetailsValues => ({
+  name: p.name,
+  email: p.email,
+  mobile: p.mobile,
+  organizationName: p.organizationName,
+  nationalId: p.nationalId,
+  division: p.division,
+  district: p.district,
+  address: p.address,
+});
+
 function EditTab({ profile }: { profile: AdminProfile }) {
-  const t = useTranslations();
-  const [draft, setDraft] = useState<AdminProfile>(profile);
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<ProfileDetailsValues>({ resolver: zodResolver(profileDetailsSchema), defaultValues: detailsOf(profile) });
   const update = useUpdateAdminProfile();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(profile);
+  const dirty = isDirty;
 
-  const input = (key: keyof AdminProfile, label: string, opts: { type?: string; mono?: boolean } = {}) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`profile-${key}`} className="text-xs font-semibold">{label}</Label>
-      <Input id={`profile-${key}`}
-        type={opts.type ?? 'text'}
-        value={String(draft[key] ?? '')}
-        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-        className={`text-xs h-10 bg-muted/30 border-border/60 focus:border-primary ${opts.mono ? 'font-mono' : ''}`}
-      />
-    </div>
-  );
+  const input = (key: keyof ProfileDetailsValues, label: string, opts: { type?: string; mono?: boolean } = {}) => {
+    const message = errors[key]?.message;
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={`profile-${key}`} className="text-xs font-semibold">{label}</Label>
+        <Input id={`profile-${key}`}
+          type={opts.type ?? 'text'}
+          {...register(key)}
+          aria-invalid={Boolean(message) || undefined}
+          className={`text-xs h-10 bg-muted/30 border-border/60 focus:border-primary ${opts.mono ? 'font-mono' : ''}`}
+        />
+        {message ? <p className="text-xs text-destructive">{te(message)}</p> : null}
+      </div>
+    );
+  };
 
-  const handleSave = () => {
-    if (!draft.name.trim()) {
-      toast.error(t('admin.profile.nameRequired', 'Name is required'));
-      return;
-    }
-    if (draft.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email)) {
-      toast.error(t('admin.profile.emailInvalid', 'Enter a valid email address'));
-      return;
-    }
-    update.mutate({ next: draft, prev: profile }, { onSuccess: () => toast.success(t('admin.profile.updated', 'Profile updated')) });
+  const onSave = (values: ProfileDetailsValues) => {
+    update.mutate(
+      { next: { ...profile, ...values }, prev: profile },
+      {
+        onSuccess: () => {
+          reset(values);
+          toast.success(t('admin.profile.updated', 'Profile updated'));
+        },
+      },
+    );
   };
 
   return (
@@ -298,70 +326,67 @@ function EditTab({ profile }: { profile: AdminProfile }) {
         </CardTitle>
         <CardDescription className="text-xs">{t('admin.profile.editDesc', 'Changes to your email or mobile also change how you sign in.')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {input('name', t('admin.profile.fullName', 'Full Name'))}
-          {input('email', t('admin.profile.emailAddress', 'Email Address'), { type: 'email', mono: true })}
-          {input('mobile', t('admin.profile.mobile', 'Mobile'), { mono: true })}
-        </div>
-        <div className="pt-4 border-t border-border/60 grid grid-cols-1 md:grid-cols-2 gap-4">
-          {input('organizationName', t('admin.profile.orgName', 'Organization / ISP Name'))}
-          {input('nationalId', t('admin.profile.nid', 'National ID (NID)'), { mono: true })}
-          {input('division', t('admin.profile.division', 'Division'))}
-          {input('district', t('admin.profile.district', 'District'))}
-          <div className="md:col-span-2">{input('address', t('admin.profile.address', 'Address'))}</div>
-        </div>
-        <div className="pt-4 flex justify-end gap-2">
-          <Button variant="outline" disabled={!dirty || update.isPending} onClick={() => setDraft(profile)} className="text-xs">
-            {t('admin.profile.discard', 'Discard')}
-          </Button>
-          <Button onClick={handleSave} disabled={!dirty || update.isPending} className="text-xs font-semibold px-8">
-            {update.isPending ? t('admin.profile.saving', 'Saving…') : t('admin.profile.saveChanges', 'Save Changes')}
-          </Button>
-        </div>
+      <CardContent>
+        <form onSubmit={handleSubmit(onSave)} noValidate className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {input('name', t('admin.profile.fullName', 'Full Name'))}
+            {input('email', t('admin.profile.emailAddress', 'Email Address'), { type: 'email', mono: true })}
+            {input('mobile', t('admin.profile.mobile', 'Mobile'), { mono: true })}
+          </div>
+          <div className="pt-4 border-t border-border/60 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {input('organizationName', t('admin.profile.orgName', 'Organization / ISP Name'))}
+            {input('nationalId', t('admin.profile.nid', 'National ID (NID)'), { mono: true })}
+            {input('division', t('admin.profile.division', 'Division'))}
+            {input('district', t('admin.profile.district', 'District'))}
+            <div className="md:col-span-2">{input('address', t('admin.profile.address', 'Address'))}</div>
+          </div>
+          <div className="pt-4 flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={!dirty || update.isPending} onClick={() => reset()} className="text-xs">
+              {t('admin.profile.discard', 'Discard')}
+            </Button>
+            <Button type="submit" disabled={!dirty || update.isPending} className="text-xs font-semibold px-8">
+              {update.isPending ? t('admin.profile.saving', 'Saving…') : t('admin.profile.saveChanges', 'Save Changes')}
+            </Button>
+          </div>
+        </form>
       </CardContent>
     </Card>
   );
 }
 
 function PasswordTab() {
-  const t = useTranslations();
-  const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
+  const { t, te } = useLocale();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<ChangePasswordValues>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { current: '', next: '', confirm: '' },
+  });
   const [show, setShow] = useState({ current: false, next: false, confirm: false });
   const change = useChangePassword();
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!passwords.current || !passwords.next) {
-      toast.error(t('admin.profile.enterBoth', 'Enter your current and new password'));
-      return;
-    }
-    if (passwords.next.length < 8) {
-      toast.error(t('admin.profile.minLength', 'New password must be at least 8 characters'));
-      return;
-    }
-    if (passwords.next !== passwords.confirm) {
-      toast.error(t('admin.profile.mismatch', 'New passwords do not match'));
-      return;
-    }
+  const onSave = (passwords: ChangePasswordValues) => {
     change.mutate(passwords, {
       onSuccess: () => {
         toast.success(t('admin.profile.passwordUpdated', 'Password updated'));
-        setPasswords({ current: '', next: '', confirm: '' });
+        reset({ current: '', next: '', confirm: '' });
       },
       onError: (err) => toast.error(firstErrorDetail(err, t('admin.profile.genericError', 'Something went wrong. Please try again.'))),
     });
   };
 
-  const field = (key: 'current' | 'next' | 'confirm', label: string, placeholder: string) => (
+  const field = (key: keyof ChangePasswordValues, label: string, placeholder: string) => (
     <div className="space-y-1.5">
       <Label htmlFor={`password-${key}`} className="text-xs font-semibold">{label}</Label>
       <div className="relative">
         <Input id={`password-${key}`}
           type={show[key] ? 'text' : 'password'}
-          value={passwords[key]}
           autoComplete={key === 'current' ? 'current-password' : 'new-password'}
-          onChange={(e) => setPasswords({ ...passwords, [key]: e.target.value })}
+          {...register(key)}
+          aria-invalid={Boolean(errors[key]) || undefined}
           className="text-xs h-11 pr-10 font-mono bg-muted/30 border-border/60 focus:border-amber-500"
           placeholder={placeholder}
         />
@@ -374,6 +399,7 @@ function PasswordTab() {
           {show[key] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
+      {errors[key]?.message ? <p className="text-xs text-destructive">{te(errors[key].message)}</p> : null}
     </div>
   );
 
@@ -389,7 +415,7 @@ function PasswordTab() {
         <CardDescription className="text-xs">{t('admin.profile.passwordDesc', 'Use at least 8 characters.')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit(onSave)} noValidate className="space-y-5">
           {field('current', t('admin.profile.currentPassword', 'Current Password'), t('admin.profile.currentPlaceholder', 'Enter current password'))}
           {field('next', t('admin.profile.newPassword', 'New Password'), t('admin.profile.newPlaceholder', 'Minimum 8 characters'))}
           {field('confirm', t('admin.profile.confirmPassword', 'Confirm New Password'), t('admin.profile.confirmPlaceholder', 'Repeat new password'))}

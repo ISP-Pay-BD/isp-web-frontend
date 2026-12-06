@@ -56,7 +56,7 @@ function toProfile(raw: { profile?: Record<string, unknown>; organization?: Reco
 export function useAdminProfile() {
   return useQuery({
     queryKey: PROFILE_KEY,
-    queryFn: async () => toProfile(await http.get<{ profile?: Record<string, unknown>; organization?: Record<string, unknown> }>(`/v1/reseller/profile/${getAuthUserId()}`)),
+    queryFn: async ({ signal }) => toProfile(await http.get<{ profile?: Record<string, unknown>; organization?: Record<string, unknown> }>(`/v1/reseller/profile/${getAuthUserId()}`, undefined, signal)),
   });
 }
 
@@ -121,7 +121,7 @@ export function useChangePassword() {
 export function useSecurityOverview(enabled = true) {
   return useQuery({
     queryKey: SECURITY_KEY,
-    queryFn: async () => camelizeKeys<SecurityOverview>(await http.get<unknown>('/v1/users/me/security')),
+    queryFn: async ({ signal }) => camelizeKeys<SecurityOverview>(await http.get<unknown>('/v1/users/me/security', undefined, signal)),
     enabled,
   });
 }

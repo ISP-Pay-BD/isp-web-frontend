@@ -8,7 +8,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { ArrowLeft, Save } from 'lucide-react';
-import { customerEditSchema, type CustomerEditValues } from '../schemas/customer.schema';
+import {
+  customerEditSchema,
+  toCustomerEditPayload,
+  type CustomerEditValues,
+} from '../schemas/customer.schema';
 import { useCustomer, useUpdateCustomer } from '../hooks/use-customers';
 import { ProfileSection, PppoeSection, ServiceSection } from '../components/CustomerFormSections';
 import type { CustomerDetail } from '../types';
@@ -56,9 +60,13 @@ export function EditCustomerPage({ id }: { id: string }) {
   if (isLoading) return <PageSkeleton variant="form" rows={6} />;
   if (isError || !customer) {
     return (
-      <EmptyState variant="error"
+      <EmptyState
+        variant="error"
         title={t('admin.customers.form.loadFailed', 'Could not load this customer')}
-        description={errorMessage(error, t('admin.customers.form.notFound', 'The customer was not found.'))}
+        description={errorMessage(
+          error,
+          t('admin.customers.form.notFound', 'The customer was not found.'),
+        )}
         actionLabel={t('admin.customers.form.retry', 'Retry')}
         onAction={() => refetch()}
       />
@@ -68,18 +76,7 @@ export function EditCustomerPage({ id }: { id: string }) {
   const onSubmit = async (values: CustomerEditValues) => {
     // Only what changed: unchanged PPPoE/status values never trigger router writes.
     const dirty = form.formState.dirtyFields as Partial<Record<keyof CustomerEditValues, boolean>>;
-    const payload: Record<string, unknown> = {};
-    for (const key of Object.keys(dirty) as (keyof CustomerEditValues)[]) {
-      if (!dirty[key]) continue;
-      const v = values[key];
-      if (key === 'will_expire') {
-        if (v) payload.will_expire = `${v} 23:59:59`;
-      } else if (key === 'pppoe_profile') {
-        if (v) payload.pppoe_profile = v;
-      } else {
-        payload[key] = v ?? '';
-      }
-    }
+    const payload = toCustomerEditPayload(values, dirty);
     if (Object.keys(payload).length === 0) {
       toast.info(t('admin.customers.form.nothingChanged', 'Nothing changed'));
       return;
@@ -95,12 +92,19 @@ export function EditCustomerPage({ id }: { id: string }) {
   return (
     <div className="w-full space-y-6 pb-16">
       <PageHero className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" aria-label={t('admin.customers.form.backToCustomer', 'Back to customer')} render={<Link href={`/admin/customers/${id}`} />}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('admin.customers.form.backToCustomer', 'Back to customer')}
+          render={<Link href={`/admin/customers/${id}`} />}
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('admin.customers.form.editTitle', 'Edit Customer: {name}', { name: customer.name })}</h1>
-          <p className="text-muted-foreground text-sm font-mono">
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t('admin.customers.form.editTitle', 'Edit Customer: {name}', { name: customer.name })}
+          </h1>
+          <p className="text-muted-foreground font-mono text-sm">
             {customer.username || '—'} • {t('admin.customers.form.id', 'ID')}: {customer.id}
           </p>
         </div>
@@ -113,11 +117,22 @@ export function EditCustomerPage({ id }: { id: string }) {
             <PppoeSection mode="edit" />
 
             <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" render={<Link href={`/admin/customers/${id}`} />}>
-                  {t('admin.customers.form.cancel', 'Cancel')}
-                </Button>
-              <Button type="submit" disabled={form.formState.isSubmitting || updateMutation.isPending} className="bg-primary hover:bg-primary/90">
-                <Save className="mr-1.5 h-4 w-4" /> {updateMutation.isPending ? t('admin.customers.form.saving', 'Saving…') : t('admin.customers.form.updateCustomer', 'Update Customer')}
+              <Button
+                type="button"
+                variant="outline"
+                render={<Link href={`/admin/customers/${id}`} />}
+              >
+                {t('admin.customers.form.cancel', 'Cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={form.formState.isSubmitting || updateMutation.isPending}
+                className="bg-primary hover:bg-primary/90"
+              >
+                <Save className="mr-1.5 h-4 w-4" />{' '}
+                {updateMutation.isPending
+                  ? t('admin.customers.form.saving', 'Saving…')
+                  : t('admin.customers.form.updateCustomer', 'Update Customer')}
               </Button>
             </div>
           </form>

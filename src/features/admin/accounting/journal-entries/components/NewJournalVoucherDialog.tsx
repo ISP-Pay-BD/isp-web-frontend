@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Plus, Scale, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -30,21 +31,15 @@ import { money } from '../../shared/format';
 import { todayYmd } from '../../shared/table-utils';
 import { useLocale } from '@/i18n/locale-context';
 import { useCreateJournalEntry } from '../hooks/use-journal-entries';
-
-/** Snake_case names so the backend's 422 details (`lines.N.account_id`, …) map straight onto fields. */
-interface VoucherForm {
-  entry_date: string;
-  description: string;
-  lines: Array<{ account_id: string; debit: string; credit: string }>;
-}
+import { journalVoucherSchema, voucherCents as cents, type JournalVoucherValues } from '../schemas/journal-voucher.schema';
 
 const emptyLine = { account_id: '', debit: '', credit: '' };
-const cents = (v: string) => Math.round(num(v) * 100);
 
 export function NewJournalVoucherDialog({ onClose }: { onClose: () => void }) {
   const { t, te } = useLocale();
   const { accounts, isLoading: accountsLoading, isError: accountsError } = useChartOfAccounts();
-  const form = useForm<VoucherForm>({
+  const form = useForm<JournalVoucherValues>({
+    resolver: zodResolver(journalVoucherSchema),
     defaultValues: { entry_date: todayYmd(), description: '', lines: [emptyLine, emptyLine] },
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
@@ -115,7 +110,7 @@ export function NewJournalVoucherDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} noValidate className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
             <div className="space-y-1.5">
               <Label htmlFor="jv-date" className="text-muted-foreground text-xs font-semibold">
@@ -228,7 +223,7 @@ export function NewJournalVoucherDialog({ onClose }: { onClose: () => void }) {
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                    {lineMsg && <p className="text-destructive text-xs">{lineMsg}</p>}
+                    {lineMsg && <p className="text-destructive text-xs">{te(lineMsg)}</p>}
                   </div>
                 );
               })}
@@ -257,7 +252,7 @@ export function NewJournalVoucherDialog({ onClose }: { onClose: () => void }) {
           {accountsError && (
             <p className="text-destructive text-xs">{t('admin.accounting.journal.dialog.accountsFailed', 'Could not load the chart of accounts.')}</p>
           )}
-          {linesError && <p className="text-destructive text-xs">{linesError}</p>}
+          {linesError && <p className="text-destructive text-xs">{te(linesError)}</p>}
 
           <div
             className={cn(

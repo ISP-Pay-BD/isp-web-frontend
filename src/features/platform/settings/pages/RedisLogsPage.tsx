@@ -10,6 +10,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
+import { SystemLogsPanel } from '../components/SystemLogsPanel';
+import { DatabaseBackupsPanel } from '../components/DatabaseBackupsPanel';
 
 const LEVEL_STYLES: Record<string, string> = {
   info: 'border-blue-500/30 text-blue-600 bg-blue-500/10',
@@ -26,18 +28,22 @@ export function RedisLogsPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'redis-logs', level],
-    queryFn: () => platformService.getPlatformLogs(level),
+    queryFn: ({ signal }) => platformService.getPlatformLogs(level, signal),
   });
 
   if (isLoading) return <PageSkeleton variant="table" rows={5} />;
   if (error || !data) {
     return (
-      <EmptyState variant="error"
-        title={t('platform.settings.redis.loadFailed', 'Failed to load logs')}
-        description={error instanceof Error ? error.message : t('platform.settings.redis.loadFailedHint', 'Could not retrieve Redis and system logs.')}
-        actionLabel={t('common.retry', 'Retry')}
-        onAction={() => refetch()}
-      />
+      <div className="space-y-6">
+        <EmptyState variant="error"
+          title={t('platform.settings.redis.loadFailed', 'Failed to load logs')}
+          description={error instanceof Error ? error.message : t('platform.settings.redis.loadFailedHint', 'Could not retrieve Redis and system logs.')}
+          actionLabel={t('common.retry', 'Retry')}
+          onAction={() => refetch()}
+        />
+        <SystemLogsPanel />
+        <DatabaseBackupsPanel />
+      </div>
     );
   }
 
@@ -127,6 +133,9 @@ export function RedisLogsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <SystemLogsPanel />
+      <DatabaseBackupsPanel />
     </div>
   );
 }

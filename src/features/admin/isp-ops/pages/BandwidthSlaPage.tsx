@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -16,49 +18,51 @@ import { Textarea } from '@/components/ui/textarea';
 import { Gauge, Plus, Activity, CheckCircle2, Info, Pencil, Trash2 } from 'lucide-react';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useDeleteSla, useSaveSla, useSlas, type BandwidthSla, type SlaScope } from '../hooks/use-sla';
-import { useNetOpsOptions, type CustomerOption } from '../hooks/use-network-ops';
+import { useNetOpsOptions } from '../hooks/use-network-ops';
 import { useServerTable } from '../hooks/use-server-table';
 import { CustomerPicker, OptionSelect } from '../components/NetOpsControls';
 
 import { formatCount } from '@/lib/format';
-import { useTranslations } from '@/i18n/locale-context';
-interface SlaForm {
-  name: string;
-  scope: SlaScope;
-  packageId: string;
-  customer: CustomerOption | null;
-  committedMbps: string;
-  uptimeTargetPct: string;
-  status: 'active' | 'inactive';
-  notes: string;
-}
+import { useLocale } from '@/i18n/locale-context';
+import { slaFormSchema, type SlaFormValues } from '../schemas/billing-ops.schema';
 
-const emptyForm: SlaForm = { name: '', scope: 'package', packageId: '', customer: null, committedMbps: '', uptimeTargetPct: '', status: 'active', notes: '' };
+const emptyForm: SlaFormValues = { name: '', scope: 'package', packageId: '', customer: null, committedMbps: '', uptimeTargetPct: '', status: 'active', notes: '' };
 
 /** SLA definitions (committed Mbps + uptime target) per package or customer. */
 export function BandwidthSlaPage() {
-  const t = useTranslations();
+  const { t, te } = useLocale();
   const table = useServerTable();
   const { data, isLoading, isError, error, refetch } = useSlas({ page: table.page, pageSize: table.pageSize, search: table.search });
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<BandwidthSla | null>(null);
-  const [form, setForm] = useState<SlaForm>(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState<BandwidthSla | null>(null);
   const options = useNetOpsOptions(modalOpen);
   const save = useSaveSla();
   const remove = useDeleteSla();
 
-  const set = (patch: Partial<SlaForm>) => setForm((f) => ({ ...f, ...patch }));
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<SlaFormValues>({ resolver: zodResolver(slaFormSchema), defaultValues: emptyForm });
+  const errorOf = (key: keyof SlaFormValues) => {
+    const message = errors[key]?.message;
+    return typeof message === 'string' ? <p className="text-xs text-destructive">{te(message)}</p> : null;
+  };
+  const scope = watch('scope');
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm);
+    reset(emptyForm);
     setModalOpen(true);
   };
 
   const openEdit = (s: BandwidthSla) => {
     setEditing(s);
-    setForm({
+    reset({
       name: s.name,
       scope: s.scope,
       packageId: s.packageId ?? '',
@@ -71,8 +75,7 @@ export function BandwidthSlaPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = (form: SlaFormValues) => {
     save.mutate(
       {
         id: editing?.id,
@@ -238,69 +241,92 @@ export function BandwidthSlaPage() {
             <DialogTitle>{editing ? t('admin.ops.bandwidthSla.editTitle', 'Edit SLA') : t('admin.ops.bandwidthSla.newTitle', 'New Bandwidth SLA')}</DialogTitle>
             <DialogDescription>{t('admin.ops.bandwidthSla.dialogDesc', 'Define the committed rate and uptime target for a package or a single customer.')}</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit(handleSave)} noValidate className="space-y-4 py-2">
             <div className="space-y-1.5">
               <Label htmlFor="sla-name">{t('admin.ops.bandwidthSla.fieldName', 'Name *')}</Label>
-              <Input id="sla-name" value={form.name} onChange={(e) => set({ name: e.target.value })} required />
+              <Input id="sla-name" {...register('name')} aria-invalid={Boolean(errors.name) || undefined} />
+              {errorOf('name')}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="sla-scope">{t('admin.ops.bandwidthSla.fieldScope', 'Applies to')}</Label>
-                <OptionSelect
-                  id="sla-scope"
-                  value={form.scope}
-                  onChange={(v) => set({ scope: (v || 'package') as SlaScope })}
-                  options={[
-                    { value: 'package', label: t('admin.ops.bandwidthSla.optPackage', 'Package') },
-                    { value: 'customer', label: t('admin.ops.bandwidthSla.optCustomer', 'Customer') },
-                  ]}
-                  placeholder={t('admin.ops.bandwidthSla.scopePlaceholder', 'Scope')}
+                <Controller
+                  control={control}
+                  name="scope"
+                  render={({ field }) => (
+                    <OptionSelect
+                      id="sla-scope"
+                      value={field.value}
+                      onChange={(v) => field.onChange((v || 'package') as SlaScope)}
+                      options={[
+                        { value: 'package', label: t('admin.ops.bandwidthSla.optPackage', 'Package') },
+                        { value: 'customer', label: t('admin.ops.bandwidthSla.optCustomer', 'Customer') },
+                      ]}
+                      placeholder={t('admin.ops.bandwidthSla.scopePlaceholder', 'Scope')}
+                    />
+                  )}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sla-status">{t('common.status', 'Status')}</Label>
-                <OptionSelect
-                  id="sla-status"
-                  value={form.status}
-                  onChange={(v) => set({ status: v === 'inactive' ? 'inactive' : 'active' })}
-                  options={[
-                    { value: 'active', label: t('status.active', 'Active') },
-                    { value: 'inactive', label: t('status.inactive', 'Inactive') },
-                  ]}
-                  placeholder={t('common.status', 'Status')}
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <OptionSelect
+                      id="sla-status"
+                      value={field.value}
+                      onChange={(v) => field.onChange(v === 'inactive' ? 'inactive' : 'active')}
+                      options={[
+                        { value: 'active', label: t('status.active', 'Active') },
+                        { value: 'inactive', label: t('status.inactive', 'Inactive') },
+                      ]}
+                      placeholder={t('common.status', 'Status')}
+                    />
+                  )}
                 />
               </div>
             </div>
-            {form.scope === 'package' ? (
+            {scope === 'package' ? (
               <div className="space-y-1.5">
                 <Label htmlFor="sla-package">{t('admin.ops.bandwidthSla.fieldPackage', 'Package *')}</Label>
-                <OptionSelect
-                  id="sla-package"
-                  value={form.packageId}
-                  onChange={(v) => set({ packageId: v })}
-                  options={packageOptions}
-                  placeholder={t('admin.customers.list.selectPackage', 'Select package')}
+                <Controller
+                  control={control}
+                  name="packageId"
+                  render={({ field }) => (
+                    <OptionSelect
+                      id="sla-package"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={packageOptions}
+                      placeholder={t('admin.customers.list.selectPackage', 'Select package')}
+                    />
+                  )}
                 />
+                {errorOf('packageId')}
               </div>
             ) : (
               <div className="space-y-1.5">
                 <Label htmlFor="sla-customer">{t('admin.ops.bandwidthSla.fieldCustomer', 'Customer *')}</Label>
-                <CustomerPicker id="sla-customer" value={form.customer} onChange={(c) => set({ customer: c })} />
+                <Controller control={control} name="customer" render={({ field }) => <CustomerPicker id="sla-customer" value={field.value} onChange={field.onChange} />} />
+                {errorOf('customer')}
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="sla-mbps">{t('admin.ops.bandwidthSla.fieldMbps', 'Committed (Mbps) *')}</Label>
-                <Input id="sla-mbps" type="number" min={0.01} step="0.01" value={form.committedMbps} onChange={(e) => set({ committedMbps: e.target.value })} required />
+                <Input id="sla-mbps" type="number" min={0.01} step="0.01" {...register('committedMbps')} aria-invalid={Boolean(errors.committedMbps) || undefined} />
+                {errorOf('committedMbps')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sla-uptime">{t('admin.ops.bandwidthSla.fieldUptime', 'Uptime target (%) *')}</Label>
-                <Input id="sla-uptime" type="number" min={0.01} max={100} step="0.01" value={form.uptimeTargetPct} onChange={(e) => set({ uptimeTargetPct: e.target.value })} required />
+                <Input id="sla-uptime" type="number" min={0.01} max={100} step="0.01" {...register('uptimeTargetPct')} aria-invalid={Boolean(errors.uptimeTargetPct) || undefined} />
+                {errorOf('uptimeTargetPct')}
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sla-notes">{t('admin.ops.bandwidthSla.fieldNotes', 'Notes')}</Label>
-              <Textarea id="sla-notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} />
+              <Textarea id="sla-notes" {...register('notes')} rows={2} />
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>

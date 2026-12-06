@@ -7,7 +7,7 @@ import type { HierarchyScope } from '../types';
 export function useHierarchyTree(scope: HierarchyScope, resellerId?: string) {
   return useQuery({
     queryKey: ['hierarchy', scope, resellerId ?? 'default'],
-    queryFn: () => adminService.getHierarchyTree(scope, resellerId),
+    queryFn: ({ signal }) => adminService.getHierarchyTree(scope, resellerId, signal),
   });
 }
 
@@ -17,7 +17,7 @@ export function useResellerSubscribers(
 ) {
   return useQuery({
     queryKey: ['hierarchy', 'reseller-subscribers', resellerId, params],
-    queryFn: () => adminService.getResellerSubscribers(resellerId!, params),
+    queryFn: ({ signal }) => adminService.getResellerSubscribers(resellerId!, params, signal),
     enabled: Boolean(resellerId),
   });
 }
