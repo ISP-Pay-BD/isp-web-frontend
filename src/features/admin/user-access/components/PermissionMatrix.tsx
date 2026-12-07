@@ -44,7 +44,7 @@ export const PERMISSION_CATEGORIES = [
   },
   {
     id: 'network',
-    keys: ['network', 'routers', 'olt', 'hotspot'],
+    keys: ['network', 'routers', 'olt', 'hotspot', 'network_control', 'network_watch'],
   },
   {
     id: 'hr',

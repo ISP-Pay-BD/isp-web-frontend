@@ -91,6 +91,7 @@ export function CustomerFixWifiPage() {
     provider: t('supportAssist.fix.verdict.provider', 'Problem on our side'),
     line_down: t('supportAssist.fix.verdict.line_down', 'Router offline'),
     unstable: t('supportAssist.fix.verdict.unstable', 'Unstable connection'),
+    unknown: t('supportAssist.fix.verdict.unknown', 'Could not check the line'),
     ok: t('supportAssist.fix.verdict.ok', 'Line is healthy'),
   };
 
@@ -398,6 +399,19 @@ export function CustomerFixWifiPage() {
               </CardContent>
             </Card>
           )}
+
+          {runs.isError ? (
+            <Card>
+              <CardContent className="flex items-center justify-between gap-3 py-4 text-sm">
+                <span className="text-muted-foreground">
+                  {t('supportAssist.fix.recentError', 'Could not load your earlier checks.')}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => void runs.refetch()}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
 
           {recent.length > 0 ? (
             <Card>

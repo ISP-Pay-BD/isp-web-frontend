@@ -41,7 +41,7 @@ export function ForgotPasswordPage() {
     try {
       await http.post('/common/forgot-password', { email: values.email });
       setSuccessMessage(
-        t('auth.forgot.sent', 'If that email address is registered, a password reset link has been sent to it.'),
+        t('auth.forgot.sentEmailOrPhone', 'If that account is registered, a password reset link has been sent to its email or phone.'),
       );
       toast.success(t('auth.forgot.sentToast', 'Reset link sent'));
     } catch (err) {
@@ -96,7 +96,7 @@ export function ForgotPasswordPage() {
                 <div className="space-y-2">
                   <h2 className="text-2xl font-semibold tracking-tight">{t('auth.forgot.title', 'Reset your password')}</h2>
                   <p className="text-muted-foreground text-sm leading-relaxed">
-                    {t('auth.forgot.intro', "Enter your account email and we'll send you a secure reset link.")}
+                    {t('auth.forgot.introEmailOrPhone', "Enter your account email or phone number and we'll send you a secure reset link.")}
                   </p>
                 </div>
               </div>
@@ -109,12 +109,12 @@ export function ForgotPasswordPage() {
 
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="forgot-email">{t('auth.forgot.emailLabel', 'Email address')}</Label>
+                  <Label htmlFor="forgot-email">{t('auth.forgot.identifierLabel', 'Email or phone number')}</Label>
                   <Input
                     id="forgot-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@company.com"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="you@company.com / 01XXXXXXXXX"
                     {...register('email')}
                   />
                   {errors.email ? (

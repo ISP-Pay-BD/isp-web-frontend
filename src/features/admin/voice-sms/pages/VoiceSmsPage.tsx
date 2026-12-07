@@ -63,6 +63,7 @@ export function VoiceSmsPage() {
   const [editing, setEditing] = useState<VoiceTemplate | null>(null);
   const [clip, setClip] = useState({ name: '', messageId: '' });
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const templates = useVoiceTemplates({ page, pageSize, search });
   const allTemplates = useVoiceTemplates({ page: 1, pageSize: 100 });
@@ -240,6 +241,12 @@ export function VoiceSmsPage() {
       toast.error(t('admin.voiceSms.page.errAudience', 'No active subscribers in the selected area'));
       return;
     }
+    // Every call is charged: confirm the audience size first.
+    setConfirmOpen(true);
+  };
+
+  const doBroadcast = () => {
+    setConfirmOpen(false);
     sendBroadcast.mutate(
       { templateId: selectedVoiceId, areaId: selectedArea },
       {
@@ -564,6 +571,18 @@ export function VoiceSmsPage() {
             },
           });
         }}
+      />
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={t('admin.voiceSms.page.confirmTitle', 'Start this voice broadcast?')}
+        description={t(
+          'admin.voiceSms.page.confirmBody',
+          '{n} subscriber(s) will each get a paid voice call. This cannot be undone.',
+          { n: audience },
+        )}
+        confirmLabel={t('admin.voiceSms.page.confirmSend', 'Start calls')}
+        onConfirm={doBroadcast}
       />
     </div>
   );

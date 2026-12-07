@@ -46,11 +46,11 @@ export function FileManagerPage() {
   return (
     <div className="space-y-6">
       <PlatformPageHeader
-        title={t('platform.fileManager.title', 'Platform File Manager')}
-        subtitle={t('platform.fileManager.subtitle', 'Tenant static assets, branding logos, firmware bin files, automated database backups, and invoice PDFs')}
+        title={t('platform.fileManager.title', 'Platform File Viewer')}
+        subtitle={t('platform.fileManager.subtitle', 'Read-only view of tenant static assets, branding logos, firmware bin files, automated database backups, and invoice PDFs')}
         breadcrumb={[
           { label: t('common.crumb.platform', 'Platform'), href: '/platform/dashboard' },
-          { label: t('nav.platform-file-manager', 'File Manager') },
+          { label: t('nav.platform-file-manager', 'File Viewer') },
         ]}
       />
 

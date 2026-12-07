@@ -34,7 +34,7 @@ import {
 } from '../hooks/useFixWifiRuns';
 
 const ALL = '__all';
-const VERDICTS: Verdict[] = ['account', 'outage', 'provider', 'line_down', 'unstable', 'ok'];
+const VERDICTS: Verdict[] = ['account', 'outage', 'provider', 'line_down', 'unstable', 'unknown', 'ok'];
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -151,6 +151,7 @@ export function FixWifiRunsPage() {
       provider: t('supportAssist.fix.verdict.provider', 'Problem on our side'),
       line_down: t('supportAssist.fix.verdict.line_down', 'Router offline'),
       unstable: t('supportAssist.fix.verdict.unstable', 'Unstable connection'),
+      unknown: t('supportAssist.fix.verdict.unknown', 'Could not check the line'),
       ok: t('supportAssist.fix.verdict.ok', 'Line is healthy'),
     })[v] ?? v;
 

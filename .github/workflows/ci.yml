@@ -16,10 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Version comes from package.json "packageManager" (pnpm@11); a second
+      # `version:` here makes action-setup fail with "Multiple versions".
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -33,21 +33,39 @@ jobs:
       - name: Run Typecheck
         run: pnpm typecheck
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Run Unit Tests
         run: pnpm test:unit
 
+      - name: Run Architecture & Auth Tests
+        run: pnpm exec vitest run tests/architecture tests/auth
+
       - name: Install Playwright Browsers
+        if: ${{ vars.E2E_API_URL != '' }}
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Build Next.js Application
         run: pnpm build
 
+      # E2E needs a real backend with seeded accounts. Without one the specs
+      # can only check an empty shell, so they run only when the repo
+      # variable E2E_API_URL points at a throwaway backend (and the
+      # E2E_*_PASSWORD secrets are set). The debug-accounts spec is local-only.
       - name: Run Playwright E2E Tests
+        if: ${{ vars.E2E_API_URL != '' }}
+        env:
+          E2E_API_URL: ${{ vars.E2E_API_URL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+          E2E_SUPER_ADMIN_PASSWORD: ${{ secrets.E2E_SUPER_ADMIN_PASSWORD }}
+          E2E_EMPLOYEE_PASSWORD: ${{ secrets.E2E_EMPLOYEE_PASSWORD }}
         run: pnpm test:e2e
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && vars.E2E_API_URL != '' }}
         with:
           name: playwright-report
           path: playwright-report/

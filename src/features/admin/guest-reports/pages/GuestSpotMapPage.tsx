@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
   SelectContent,
@@ -139,6 +140,8 @@ export function GuestSpotMapPage() {
           actionLabel={t('common.retry', 'Retry')}
           onAction={() => map.refetch()}
         />
+      ) : map.isLoading ? (
+        <Skeleton className="h-[560px] w-full rounded-xl" />
       ) : (
         <div className="relative h-[560px] overflow-hidden rounded-xl">
           <GeoMap

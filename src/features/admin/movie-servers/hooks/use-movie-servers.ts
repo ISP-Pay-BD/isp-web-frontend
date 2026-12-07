@@ -65,7 +65,7 @@ export function useUpdateMovieServer() {
 export function useDeleteMovieServer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => http.get(`/common/movieservers/delete/${id}`),
+    mutationFn: (id: string) => http.post(`/common/movieservers/delete/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }

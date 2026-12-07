@@ -25,8 +25,10 @@ function toInvoice(value: unknown): PublicInvoice {
   };
 }
 
-const path = (id: string, sig?: string) => {
-  const base = `/v1/public/payments/make-payment/${encodeURIComponent(id)}`;
+/** `/v1/public/payments/make-payment/{id}[/{gateway}]?sig=` — the signature always goes last, after the gateway. */
+export const makePaymentPath = (id: string, sig?: string, gateway?: string) => {
+  let base = `/v1/public/payments/make-payment/${encodeURIComponent(id)}`;
+  if (gateway) base += `/${encodeURIComponent(gateway)}`;
   return sig ? `${base}?sig=${encodeURIComponent(sig)}` : base;
 };
 
@@ -34,7 +36,7 @@ const path = (id: string, sig?: string) => {
 export function usePublicInvoice(id: string, sig?: string) {
   return useQuery({
     queryKey: ['public', 'make-payment', id, sig],
-    queryFn: async ({ signal }) => toInvoice(await http.get<unknown>(path(id, sig), undefined, signal)),
+    queryFn: async ({ signal }) => toInvoice(await http.get<unknown>(makePaymentPath(id, sig), undefined, signal)),
     enabled: /^\d+$/.test(id),
     retry: false,
     staleTime: 0,
@@ -45,9 +47,7 @@ export function usePublicInvoice(id: string, sig?: string) {
 export function useStartPayment(id: string, sig?: string) {
   return useMutation({
     mutationFn: async (gateway: string) => {
-      const base = `${path(id, sig)}/${encodeURIComponent(gateway)}`;
-      const url = sig ? `${base}?sig=${encodeURIComponent(sig)}` : base;
-      const r = (await http.post<Raw>(url)) ?? {};
+      const r = (await http.post<Raw>(makePaymentPath(id, sig, gateway))) ?? {};
       return str(r.redirect_url);
     },
   });

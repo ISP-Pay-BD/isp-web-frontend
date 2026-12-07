@@ -783,7 +783,7 @@ export const adminNavigation: NavItem[] = [
   },
   {
     id: 'ai-chat',
-    label: 'AI Chat',
+    label: 'Operations Assistant',
     href: '/admin/ai-chat',
     icon: 'Bot',
     roles: ['admin'],

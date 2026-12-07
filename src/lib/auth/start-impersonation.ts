@@ -1,5 +1,6 @@
 import type { User } from '@/types/auth';
 import { authService } from '@/lib/api/services/auth.service';
+import { setMemoryAccessToken } from '@/lib/api/client';
 import { setAuthCookie } from '@/lib/auth/session-cookie';
 import { parkImpersonatorSession } from '@/lib/auth/impersonation';
 import { queryClient } from '@/lib/query-client';
@@ -28,13 +29,10 @@ export async function startImpersonation({ accessToken, displayName, returnTo, u
   const original = useAuthStore.getState();
   if (!original.user || !original.token) throw new Error('Not signed in');
 
-  let refreshToken: string | null = null;
-  try {
-    refreshToken = localStorage.getItem(REFRESH_STORAGE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
-  parkImpersonatorSession({ user: original.user, token: original.token, refreshToken, impersonatedName: displayName, returnTo });
+  // L1-16: park only the identity needed to draw the banner — never the
+  // admin's access/refresh token (sessionStorage is readable by any XSS).
+  // "Return" gets fresh admin tokens from `/v1/auth/impersonation/end`.
+  parkImpersonatorSession({ user: original.user, impersonatedName: displayName, returnTo });
   try {
     localStorage.removeItem(REFRESH_STORAGE_KEY);
   } catch {
@@ -42,6 +40,8 @@ export async function startImpersonation({ accessToken, displayName, returnTo, u
   }
 
   queryClient.clear();
+  // Requests read the in-memory token, so the swap must happen there too.
+  setMemoryAccessToken(accessToken);
   useAuthStore.setState({ token: accessToken });
   const next = user ?? (await authService.me());
   useAuthStore.setState({ user: next, token: accessToken, isAuthenticated: true });

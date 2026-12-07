@@ -24,6 +24,15 @@ export function DatabaseBackupsPanel() {
   const exportNow = useMutation({
     mutationFn: () => systemApi.exportDatabase(),
     onSuccess: (r) => {
+      if (r.status === 'running') {
+        // The dump runs in the background on the server; refresh the list
+        // a few times so the new file shows up when it is written.
+        toast.success(t('platform.system.db.started', 'Backup started. It will appear in the list when it is finished.'));
+        for (const ms of [15_000, 60_000, 180_000]) {
+          setTimeout(() => qc.invalidateQueries({ queryKey: KEY }), ms);
+        }
+        return;
+      }
       toast.success(t('platform.system.db.exported', 'Backup {file} created', { file: String(r.file_name ?? '') }));
       qc.invalidateQueries({ queryKey: KEY });
     },

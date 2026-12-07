@@ -139,8 +139,8 @@ export function useSaveNews() {
 export function useDeleteNews() {
   const qc = useQueryClient();
   return useMutation({
-    // The backend exposes delete as GET /common/news/delete/{id}.
-    mutationFn: (id: string) => http.get(`/common/news/delete/${id}`),
+    // POST /common/news/delete/{id} (GET deletes were removed, L8-42).
+    mutationFn: (id: string) => http.post(`/common/news/delete/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'news'] }),
   });
 }

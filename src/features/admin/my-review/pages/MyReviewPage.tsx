@@ -115,7 +115,7 @@ export function MyReviewPage() {
       },
       {
         onSuccess: () =>
-          toast.success(t('admin.myReview.saved', 'Your review has been saved and published')),
+          toast.success(t('admin.myReview.savedPending', 'Your review has been saved. It will appear on the website after approval.')),
         onError: (e) => handleApiError(e, form.setError),
       },
     ),
@@ -144,8 +144,8 @@ export function MyReviewPage() {
             </div>
             <CardDescription>
               {t(
-                'admin.myReview.intro',
-                'Tell other ISPs how ISP Pay BD helps with billing, MikroTik sync and daily operations. Your review is published on the website right away; your email and phone are never shown.',
+                'admin.myReview.introModerated',
+                'Tell other ISPs how ISP Pay BD helps with billing, MikroTik sync and daily operations. Your review appears on the website after the ISP Pay BD team approves it; your email and phone are never shown.',
               )}
             </CardDescription>
           </CardHeader>

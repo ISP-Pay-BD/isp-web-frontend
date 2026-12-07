@@ -8,8 +8,10 @@ const KEY = 'isp-impersonator-session';
 
 export interface ParkedSession {
   user: User;
-  token: string;
-  refreshToken: string | null;
+  /** L1-16: no longer written (tokens are not parked); kept for sessions parked by an older build. */
+  token?: string;
+  /** L1-16: no longer written; see `token`. */
+  refreshToken?: string | null;
   impersonatedName: string;
   /** Where "Return" lands (defaults to the super-admin admins list). */
   returnTo?: string;

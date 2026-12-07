@@ -24,10 +24,10 @@ const deviceSearchFilter = (row: LegacyRow<RouterDevice>, _columnId: string, fil
 
 /**
  * GET /v1/customer/router-control/devices. The provider router only sees the
- * PPPoE session; home devices are listed when the CPE is TR-069 managed.
- * Block / unblock (POST /v1/customer/device/{block|unblock}) shows the real
- * outcome: `queued` with the ACS job id when the router is remotely managed,
- * otherwise `pending` with router-admin steps.
+ * PPPoE session, so the backend returns no home devices
+ * (`home_devices_supported: false`) until a TR-069 host table is wired.
+ * Block / unblock (POST /v1/customer/device/{block|unblock}) returns `pending`
+ * with router-admin steps, which the result panel shows.
  */
 export function CustomerDevicesPage() {
   const { t } = useLocale();

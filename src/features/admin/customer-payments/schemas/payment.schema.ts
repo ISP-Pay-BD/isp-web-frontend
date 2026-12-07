@@ -22,6 +22,8 @@ export interface RecordPaymentInput {
   method: string;
   trxId?: string;
   note?: string;
+  /** L2-16: one key per intended payment; a retried POST with the same key records nothing new. */
+  idempotencyKey?: string;
 }
 
 /** Submit mapping: optional trx id / note are trimmed and only sent when non-blank. */
@@ -35,5 +37,6 @@ export function toPaymentCreateBody(input: RecordPaymentInput): Record<string, u
   };
   if (input.trxId?.trim()) body.method_trx = input.trxId.trim();
   if (input.note?.trim()) body.comment = input.note.trim();
+  if (input.idempotencyKey) body.idempotency_key = input.idempotencyKey;
   return body;
 }

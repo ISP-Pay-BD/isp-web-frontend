@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/lib/api/client';
 import { camelizeKeys, str } from '@/lib/api/case';
 import { getAuthUserId } from '@/lib/api/auth-utils';
-import { useAuthStore } from '@/stores/auth-store';
+import { adoptFreshTokens, useAuthStore } from '@/stores/auth-store';
 
 export interface AdminProfile {
   userId: string;
@@ -113,7 +113,10 @@ export function useChangePassword() {
         new_password: input.next,
         confirm_password: input.confirm,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: SECURITY_KEY }),
+    onSuccess: (data) => {
+      adoptFreshTokens(data);
+      return qc.invalidateQueries({ queryKey: SECURITY_KEY });
+    },
   });
 }
 
@@ -135,7 +138,7 @@ export function useSignOutOtherDevices() {
   return useMutation({
     mutationFn: async () => http.post<{ access_token: string; refresh_token: string }>('/v1/users/me/sessions/revoke-others'),
     onSuccess: (tokens) => {
-      useAuthStore.setState({ token: tokens.access_token });
+      adoptFreshTokens(tokens);
       try {
         localStorage.setItem('isp_refresh_token', tokens.refresh_token);
       } catch {

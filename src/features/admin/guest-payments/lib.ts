@@ -323,6 +323,6 @@ export function moneyStatusTone(s: string): Tone {
   if (s === 'active' || s === 'paid' || s === 'sent') return 'success';
   if (s === 'pending' || s === 'queued' || s === 'requested') return 'warning';
   if (s === 'failed') return 'info';
-  if (s === 'manual' || s === 'cancelled' || s === 'rejected') return 'danger';
+  if (s === 'manual' || s === 'unknown' || s === 'cancelled' || s === 'rejected') return 'danger';
   return 'neutral';
 }

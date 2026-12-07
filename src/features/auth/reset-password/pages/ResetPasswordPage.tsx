@@ -34,8 +34,11 @@ type Values = z.infer<typeof schema>;
 function ResetPasswordForm() {
   const { t, te } = useLocale();
   const params = useSearchParams();
+  // L1-3: the emailed link carries `email`, `code` (older links: `token`) and
+  // `tenant` (the ISP slug, needed when resetting from the apex host).
   const linkEmail = params.get('email') ?? '';
-  const linkCode = params.get('code') ?? '';
+  const linkCode = params.get('code') ?? params.get('token') ?? '';
+  const linkTenant = params.get('tenant') ?? undefined;
   const fromLink = Boolean(linkEmail && linkCode);
   const [done, setDone] = useState(false);
   const [resettingBefore, resettingAfter] = t('auth.reset.resettingFor', 'Resetting the password for {email}', { email: '\n' }).split('\n');
@@ -51,7 +54,12 @@ function ResetPasswordForm() {
 
   const onSubmit = async (values: Values) => {
     try {
-      await authService.resetPassword({ email: values.email, code: values.code, newPassword: values.password });
+      await authService.resetPassword({
+        email: values.email,
+        code: values.code,
+        newPassword: values.password,
+        tenantSlug: linkTenant,
+      });
       setDone(true);
       toast.success(t('auth.reset.updatedToast', 'Password updated'));
     } catch (err) {

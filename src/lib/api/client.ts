@@ -142,6 +142,19 @@ function refreshAccessTokenSingleFlight(): Promise<string> {
 }
 
 /**
+ * L1-10: a refresh that failed because of rate limiting (429), a server error
+ * (5xx) or the network says nothing about the session — the refresh cookie may
+ * still be valid. Only a real rejection (401/403/400 or a missing token) should
+ * end the session.
+ */
+export function isTransientRefreshFailure(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  const status = err.response?.status;
+  if (status === undefined) return true;
+  return status === 429 || status >= 500;
+}
+
+/**
  * Ensures an in-memory access token exists, calling the single-flight refresh
  * endpoint at most once if no token is currently in memory.
  */
@@ -193,7 +206,8 @@ apiClient.interceptors.request.use(
     if (!token && hasPersistedSession && !isPublicRequest(config)) {
       try {
         token = await ensureAccessToken();
-      } catch {
+      } catch (err) {
+        if (isTransientRefreshFailure(err)) return Promise.reject(toApiError(err));
         onSessionExpired?.();
         return Promise.reject(new ApiError('Your session has expired. Please sign in again.', 401, 'UNAUTHORIZED'));
       }
@@ -231,7 +245,8 @@ apiClient.interceptors.response.use(
         const token = await refreshAccessTokenSingleFlight();
         originalRequest.headers.Authorization = `Bearer ${token}`;
         return apiClient(originalRequest);
-      } catch {
+      } catch (err) {
+        if (isTransientRefreshFailure(err)) return Promise.reject(toApiError(err));
         onSessionExpired?.();
         return Promise.reject(new ApiError('Your session has expired. Please sign in again.', 401, 'UNAUTHORIZED'));
       }

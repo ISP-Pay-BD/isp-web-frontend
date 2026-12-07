@@ -103,9 +103,9 @@ export const systemApi = {
   },
   database: async (signal?: AbortSignal): Promise<DatabaseStatus> =>
     mapDatabaseStatus(await http.get<unknown>('/v1/platform/system/database', undefined, signal)),
-  /** Runs the dump synchronously on the server — allow it far longer than the 15 s default. */
+  /** Starts the dump on the server; it answers at once with `status: 'running'`. */
   exportDatabase: async () => {
-    const res = await apiClient.post<{ data?: Raw }>('/v1/platform/system/database/export', {}, { timeout: 10 * 60_000 });
+    const res = await apiClient.post<{ data?: Raw }>('/v1/platform/system/database/export', {});
     return (res.data?.data ?? {}) as Raw;
   },
   deleteBackup: (file: string) => http.post<unknown>('/v1/platform/system/database/delete', { file }),

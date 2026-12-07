@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { OpsSummaryStrip } from '@/components/shared/OpsSummaryStrip';
 import { DataTable } from '@/features/shared/data-table';
 import { formatCount, formatDateTime } from '@/lib/format';
@@ -69,6 +70,7 @@ export function SmsPage() {
   const [selected, setSelected] = useState<Record<string, SmsRecipient>>({});
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [smsContent, setSmsContent] = useState<string>('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [customerSearch, setCustomerSearch] = useState<string>('');
   const [recipientPage, setRecipientPage] = useState(1);
   const [selectedLog, setSelectedLog] = useState<SmsLogRow | null>(null);
@@ -154,6 +156,12 @@ export function SmsPage() {
       toast.error(t('admin.sms.page.pickRecipient', 'Please select at least one recipient customer'));
       return;
     }
+    // A broadcast spends money on every recipient: confirm first.
+    setConfirmOpen(true);
+  };
+
+  const doSend = () => {
+    setConfirmOpen(false);
     sendSms.mutate(
       { content: smsContent, sendTo: targetType === 'all' ? ['all'] : selectedIds, areaId: selectedArea },
       {
@@ -867,6 +875,18 @@ export function SmsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={t('admin.sms.page.confirmTitle', 'Send this broadcast?')}
+        description={t(
+          'admin.sms.page.confirmBody',
+          '{n} recipient(s) × {parts} = {units} SMS units will be charged. This cannot be undone.',
+          { n: formatCount(targetCount), parts: partsLabel(partsCount), units: formatCount(targetCount * partsCount) },
+        )}
+        confirmLabel={t('admin.sms.page.confirmSend', 'Send')}
+        onConfirm={doSend}
+      />
     </div>
   );
 }

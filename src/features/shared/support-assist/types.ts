@@ -41,7 +41,7 @@ export interface CustomerRemoteSession {
   unread: number;
 }
 
-export type Verdict = 'account' | 'outage' | 'provider' | 'line_down' | 'unstable' | 'ok';
+export type Verdict = 'account' | 'outage' | 'provider' | 'line_down' | 'unstable' | 'unknown' | 'ok';
 export type StepStatus = 'ok' | 'warn' | 'fail' | 'skip';
 export type FixAction =
   'pppoe_reconnect' | 'router_reboot' | 'flush_dns' | 'pay_bill' | 'open_ticket';
@@ -154,6 +154,7 @@ export function verdictTone(v: Verdict): Tone {
     case 'ok':
       return 'success';
     case 'unstable':
+    case 'unknown':
       return 'warning';
     case 'account':
     case 'outage':

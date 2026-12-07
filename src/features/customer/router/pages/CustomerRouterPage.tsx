@@ -66,7 +66,7 @@ export function CustomerRouterPage() {
   const toolTitles: Record<RouterTool, string> = {
     'reset-session': t('customer.router.reset.title', 'Reset connection'),
     'flush-dns': t('customer.router.dns.title', 'Flush DNS'),
-    reboot: t('customer.router.reboot.title', 'Restart router'),
+    reboot: t('customer.router.reboot.title', 'Reconnect session'),
   };
 
   const runTool = (tool: RouterTool) => {
@@ -206,9 +206,9 @@ export function CustomerRouterPage() {
               'reboot',
               iconBox(<Power className="h-5 w-5" />),
               toolTitles.reboot,
-              t('customer.router.reboot.desc', 'Restarts your router remotely when supported, otherwise shows the steps.'),
-              t('customer.router.reboot.cta', 'Restart'),
-              t('customer.router.reboot.busy', 'Restarting…'),
+              t('customer.router.reboot.desc', 'Restarts your internet session (PPPoE). It does not reboot the router itself.'),
+              t('customer.router.reboot.cta', 'Reconnect'),
+              t('customer.router.reboot.busy', 'Reconnecting…'),
             )}
 
             <Card className="hover:border-primary/50 transition-colors">
@@ -290,10 +290,14 @@ export function CustomerRouterPage() {
         open={confirmTool !== null}
         onOpenChange={(open) => !open && setConfirmTool(null)}
         title={confirmTool ? t('customer.router.confirm.title', 'Run “{tool}”?', { tool: toolTitles[confirmTool] }) : ''}
-        description={t(
-          'customer.router.confirm.desc',
-          'Your internet will drop for a short while and then reconnect by itself. Anyone using your connection will be interrupted.',
-        )}
+        description={
+          confirmTool === 'reboot'
+            ? t('customer.router.confirm.reconnectDesc', 'Your internet session will restart in a few seconds.')
+            : t(
+                'customer.router.confirm.desc',
+                'Your internet will drop for a short while and then reconnect by itself. Anyone using your connection will be interrupted.',
+              )
+        }
         confirmLabel={t('customer.router.confirm.yes', 'Yes, continue')}
         cancelLabel={t('common.cancel', 'Cancel')}
         onConfirm={() => {

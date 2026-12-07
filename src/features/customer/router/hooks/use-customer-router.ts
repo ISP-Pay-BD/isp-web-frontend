@@ -56,10 +56,9 @@ export function useChangeWifi() {
 }
 
 /**
- * POST /v1/customer/device/{block|unblock} `{mac_address}`. With an
- * ACS-managed router the backend queues a real TR-069 job (`queued` + job id,
- * applied at the router's next check-in); otherwise it returns `pending` with
- * router-admin guidance. The page shows whichever came back.
+ * POST /v1/customer/device/{block|unblock} `{mac_address}`. No remote path to
+ * home devices is wired yet (no TR-069 host table / ACS job), so the backend
+ * answers `pending` with router-admin steps; the page shows what came back.
  */
 export function useDeviceAccess() {
   return useMutation({

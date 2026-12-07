@@ -23,7 +23,8 @@ export function useAccessCatalog(role: AccessRole) {
     queryFn: async ({ signal }) => {
       const raw = await http.get<{ sections?: PermissionSectionDef[]; roles?: unknown[] }>(
         '/v1/reseller/access-catalog',
-        { role }, signal,
+        { role },
+        signal,
       );
       // Section/action keys are permission identifiers — never camelize them.
       return { sections: raw.sections ?? [], roles: camelizeKeys<RoleSummary[]>(raw.roles ?? []) };
@@ -76,7 +77,11 @@ export function useRolePermissions(role: AccessRole) {
         }
       }
       // GET /v1/reseller/role-permissions/{role} — platform-wide row, editable by the super admin only.
-      const raw = await http.get<Record<string, unknown>>(`/v1/reseller/role-permissions/${role}`, undefined, signal);
+      const raw = await http.get<Record<string, unknown>>(
+        `/v1/reseller/role-permissions/${role}`,
+        undefined,
+        signal,
+      );
       return {
         role,
         permissions: toPermissionMap(raw.permissions),
@@ -110,7 +115,9 @@ export function fetchPlatformDefaults(role: string): Promise<PermissionMap> {
 /** What a new custom-access row starts from: the tenant default for the role, else the platform default. */
 export async function fetchTenantRoleDefaults(role: string): Promise<PermissionMap> {
   if (useAuthStore.getState().user?.role === 'admin' && role !== 'admin') {
-    const row = await fetchTenantDefault(role).catch(() => null);
+    // fetchTenantDefault already returns null when the tenant has no row; a
+    // network/5xx error must surface instead of silently loading platform defaults.
+    const row = await fetchTenantDefault(role);
     if (row) return row.permissions;
   }
   return http
@@ -142,12 +149,16 @@ export function useCustomAccessList(params: {
   return useQuery({
     queryKey: [...ACCESS, 'custom', params],
     queryFn: async ({ signal }) => {
-      const res = await http.getPage<Record<string, unknown>>('/v1/access', {
-        page: params.page,
-        per_page: params.pageSize,
-        search: params.search || undefined,
-        role: params.role && params.role !== 'all' ? params.role : undefined,
-      }, { signal });
+      const res = await http.getPage<Record<string, unknown>>(
+        '/v1/access',
+        {
+          page: params.page,
+          per_page: params.pageSize,
+          search: params.search || undefined,
+          role: params.role && params.role !== 'all' ? params.role : undefined,
+        },
+        { signal },
+      );
       return { items: res.items.map(toRecord), meta: res.meta };
     },
     placeholderData: keepPreviousData,
@@ -159,7 +170,8 @@ export function useAccessCandidates(enabled: boolean) {
   return useQuery({
     queryKey: [...ACCESS, 'candidates'],
     queryFn: async ({ signal }) =>
-      (await http.get<{ items: AccessCandidate[] }>('/v1/access/candidates', undefined, signal)).items ?? [],
+      (await http.get<{ items: AccessCandidate[] }>('/v1/access/candidates', undefined, signal))
+        .items ?? [],
     enabled,
   });
 }

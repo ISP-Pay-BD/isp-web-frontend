@@ -18,6 +18,14 @@ export const platformNavigation: NavItem[] = [
     section: 'System',
   },
   {
+    id: 'platform-registrations',
+    label: 'Registrations',
+    href: '/platform/registrations',
+    icon: 'UserPlus',
+    roles: ['super_admin'],
+    section: 'System',
+  },
+  {
     id: 'platform-hierarchy',
     label: 'Hierarchy',
     href: '/platform/hierarchy',
@@ -132,7 +140,7 @@ export const platformNavigation: NavItem[] = [
   },
   {
     id: 'platform-file-manager',
-    label: 'File Manager',
+    label: 'File Viewer',
     href: '/platform/file-manager',
     icon: 'FolderTree',
     roles: ['super_admin'],

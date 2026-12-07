@@ -49,7 +49,7 @@ export function useMyReview() {
   });
 }
 
-/** POST /v1/user/review — create or update; published immediately. */
+/** POST /v1/user/review — create or update; hidden until the platform owner approves it. */
 export function useSaveMyReview() {
   const qc = useQueryClient();
   return useMutation({

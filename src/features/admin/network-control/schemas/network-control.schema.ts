@@ -27,7 +27,7 @@ export const imageSchema = z.object({
   url: z
     .string()
     .trim()
-    .refine((v) => /^https?:\/\/[^\s/]+\.[^\s]+$/.test(v), 'Enter an http(s) download link'),
+    .refine((v) => /^https:\/\/[^\s/]+\.[^\s]+$/.test(v), 'Enter an https download link'),
   sha256: z
     .string()
     .trim()

@@ -97,12 +97,13 @@ export function useAreaOptions() {
   });
 }
 
-/** BTRC exports through the backend: PDF / Excel binaries, CSV text. */
+/** BTRC exports through the backend: PDF / Excel / CSV are all file downloads. */
 export async function downloadBtrc(kind: 'pdf' | 'excel' | 'csv', filters: Omit<BtrcFilters, 'page' | 'pageSize'>) {
   const params = cleanParams(toParams(filters));
   if (kind === 'csv') {
-    const res = await http.get<{ csv?: string; filename?: string }>('/v1/reports/btrc/export', params);
-    saveBlob(new Blob([str(res?.csv)], { type: 'text/csv;charset=utf-8' }), str(res?.filename) || 'BTRC_Report.csv');
+    // The backend answers CSV bytes with Content-Disposition, not JSON.
+    const { blob, filename } = await http.download('/v1/reports/btrc/export', { ...params, format: 'csv' });
+    saveBlob(blob, filename ?? 'BTRC_Report.csv');
     return;
   }
   const { blob, filename } = await http.download(`/v1/reports/btrc/${kind}`, params);

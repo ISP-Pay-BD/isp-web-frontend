@@ -29,7 +29,8 @@ export function PaymentReturnPage({ outcome }: { outcome: PaymentReturnOutcome }
       title: t('marketing.makePayment.return.successTitle', 'Payment successful'),
       body: t(
         'marketing.makePayment.return.successBody',
-        'Your payment was received and your connection has been renewed.',
+        // L2-40: this page is reachable by URL alone, so it must not claim a renewal it never checked.
+        'Your payment was submitted. Your connection is renewed as soon as the gateway confirms it — see My payments for the status.',
       ),
     },
     failed: {

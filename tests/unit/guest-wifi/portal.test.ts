@@ -3,6 +3,7 @@ import {
   cleanPhone,
   clock,
   guestToken,
+  isLocalNasHost,
   loginBody,
   nasMemory,
   readNasParams,
@@ -72,6 +73,34 @@ describe('captive page: router redirect params', () => {
       link_login_only: 'http://r/login',
       dst: null,
     });
+  });
+});
+
+describe('captive page: NAS host guard (L6-1)', () => {
+  afterEach(() => window.localStorage.clear());
+
+  it('refuses a router link that points to the internet', () => {
+    expect(
+      readNasParams(new URLSearchParams('link-login-only=https%3A%2F%2Fevil.example%2Fx')),
+    ).toBeNull();
+    expect(readNasParams(new URLSearchParams('link-login-only=http%3A%2F%2F8.8.8.8%2Flogin'))).toBeNull();
+    expect(readNasParams(new URLSearchParams('uamip=8.8.8.8&challenge=x'))).toBeNull();
+  });
+
+  it('accepts LAN and local-name routers', () => {
+    expect(isLocalNasHost('10.5.50.1')).toBe(true);
+    expect(isLocalNasHost('192.168.88.1')).toBe(true);
+    expect(isLocalNasHost('hotspot.lan')).toBe(true);
+    expect(isLocalNasHost('172.32.0.1')).toBe(false);
+    expect(isLocalNasHost('evil.com')).toBe(false);
+  });
+
+  it('drops a poisoned value that is already stored', () => {
+    window.localStorage.setItem(
+      'guest-wifi:nas:ABC',
+      JSON.stringify({ kind: 'mikrotik', linkLoginOnly: 'https://evil.example/x', dst: null }),
+    );
+    expect(nasMemory.load('ABC')).toBeNull();
   });
 });
 

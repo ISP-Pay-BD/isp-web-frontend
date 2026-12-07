@@ -120,7 +120,8 @@ export interface PayoutSettings {
   mock: boolean;
 }
 
-export type TransferStatus = 'queued' | 'sent' | 'failed' | 'manual';
+/** `unknown` = the last try may have reached bKash: check the panel, never re-send by one click. */
+export type TransferStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'manual' | 'unknown';
 
 export interface PayoutTransfer {
   id: number;

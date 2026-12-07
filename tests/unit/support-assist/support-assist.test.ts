@@ -121,6 +121,7 @@ describe('fix my wi-fi helpers', () => {
   it('maps verdicts, steps and severities to tones', () => {
     expect(verdictTone('ok')).toBe('success');
     expect(verdictTone('unstable')).toBe('warning');
+    expect(verdictTone('unknown')).toBe('warning');
     expect(verdictTone('outage')).toBe('danger');
     expect(stepTone('skip')).toBe('neutral');
     expect(stepTone('fail')).toBe('danger');

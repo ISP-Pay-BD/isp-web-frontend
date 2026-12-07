@@ -102,11 +102,44 @@ export const guestToken = {
   clear: (code: string) => store()?.removeItem(tokenKey(code)),
 };
 
+/**
+ * Is `host` an address the hotspot router can have on the guest LAN?
+ * Mirrors the backend check: a crafted `/wifi/CODE?link-login-only=https://evil/`
+ * link must never be stored or used (L6-1).
+ */
+export function isLocalNasHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
+  }
+  if (h.includes(':')) return /^f[cd]/.test(h) || /^fe[89ab]/.test(h);
+  if (!h.includes('.')) return h.length > 0;
+  return ['.lan', '.local', '.home', '.home.arpa', '.internal', '.localdomain'].some((s) => h.endsWith(s));
+}
+
+function isLocalNasUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && isLocalNasHost(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Reads CoovaChilli (`uamip`, `challenge`…) or MikroTik (`link-login-only`, `dst`) redirect params. */
 export function readNasParams(search: URLSearchParams): NasParams | null {
   const uamip = search.get('uamip');
   const challenge = search.get('challenge');
   if (uamip && challenge) {
+    if (!isLocalNasHost(uamip)) return null;
     const port = Number(search.get('uamport'));
     return {
       kind: 'chilli',
@@ -117,7 +150,7 @@ export function readNasParams(search: URLSearchParams): NasParams | null {
     };
   }
   const link = search.get('link-login-only') ?? search.get('link_login_only');
-  if (link) {
+  if (link && isLocalNasUrl(link)) {
     return { kind: 'mikrotik', linkLoginOnly: link, dst: search.get('dst') };
   }
   return null;
@@ -131,7 +164,9 @@ export const nasMemory = {
     if (!raw) return null;
     try {
       const p = JSON.parse(raw) as NasParams;
-      return p && (p.kind === 'chilli' || p.kind === 'mikrotik') ? p : null;
+      if (p?.kind === 'chilli') return isLocalNasHost(p.uamip) ? p : null;
+      if (p?.kind === 'mikrotik') return isLocalNasUrl(p.linkLoginOnly) ? p : null;
+      return null;
     } catch {
       return null;
     }

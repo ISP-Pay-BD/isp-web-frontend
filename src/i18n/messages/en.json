@@ -27,7 +27,12 @@
     "email": "Email",
     "password": "Password",
     "forgotPassword": "Forgot password?",
-    "demoAccounts": "Demo accounts"
+    "demoAccounts": "Demo accounts",
+    "forgot": {
+      "introEmailOrPhone": "Enter your account email or phone number and we'll send you a secure reset link.",
+      "identifierLabel": "Email or phone number",
+      "sentEmailOrPhone": "If that account is registered, a password reset link has been sent to its email or phone."
+    }
   },
   "marketing": {
     "nav": {
@@ -308,6 +313,22 @@
     },
     "revenue": {
       "title": "Platform revenue"
+    },
+    "registrations": {
+      "title": "ISP Registration Requests",
+      "subtitle": "Sign-ups from the public \"Register your ISP\" page waiting for approval",
+      "crumb": "Registrations",
+      "empty": "No pending requests",
+      "emptyHint": "New ISP sign-ups will appear here.",
+      "loadFailed": "Failed to load registration requests",
+      "approve": "Approve",
+      "reject": "Reject",
+      "confirmReject": "Reject this registration request?",
+      "approved": "Approved as {slug}. The owner was emailed.",
+      "approvedWithPassword": "Approved as {slug}. One-time owner password: {password}",
+      "rejected": "Request rejected",
+      "slugLabel": "Tenant slug (optional)",
+      "slugPlaceholder": "slug (auto if empty)"
     }
   },
   "status": {

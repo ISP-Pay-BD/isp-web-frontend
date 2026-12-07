@@ -14,6 +14,7 @@ import { CustomerPageShell, changePasswordSchema, type ChangePasswordInput } fro
 import { customerService } from '@/lib/api/services/customer.service';
 import { ApiError } from '@/lib/api/client';
 import { useLocale } from '@/i18n/locale-context';
+import { adoptFreshTokens } from '@/stores/auth-store';
 import { toast } from 'sonner';
 
 /** ProfileService::changePassword field keys → form fields. */
@@ -31,6 +32,8 @@ export function CustomerChangePasswordPage() {
     meta: { silent: true },
     mutationFn: (values: ChangePasswordInput) =>
       customerService.changePassword({ currentPassword: values.currentPassword, newPassword: values.newPassword }),
+    // L1-7: other sessions were ended server-side; keep this tab on the new token.
+    onSuccess: (data) => adoptFreshTokens(data),
   });
 
   const {

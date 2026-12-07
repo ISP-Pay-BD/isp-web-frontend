@@ -1,4 +1,4 @@
-import { http } from '../client';
+import { ApiError, http } from '../client';
 import { getResellerId } from '../auth-utils';
 
 /**
@@ -75,15 +75,16 @@ export const employeeService = {
   /** Self profile write (name / email / mobile / address) — target is the JWT subject. */
   updateProfile: (body: RawRow) => http.patch<RawRow>('/v1/users/me', body),
 
+  /** My salary payments. Falls back to the `/my-salaries` alias only when the route is
+   *  missing (404); auth / server errors surface instead of showing an empty list (L4-15). */
   salaries: async (params: Params, signal?: AbortSignal) => {
     try {
       return await http.getPage<RawRow>('/v1/employee-portal/salaries', params, { signal });
-    } catch {
-      try {
-        return await http.getPage<RawRow>('/v1/employee-portal/my-salaries', params, { signal });
-      } catch {
-        return { items: [], meta: { total: 0, page: 1, perPage: 20, totalPages: 1 }, raw: {} };
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return http.getPage<RawRow>('/v1/employee-portal/my-salaries', params, { signal });
       }
+      throw err;
     }
   },
   advances: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/advances', params, { signal }),

@@ -3,7 +3,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Loader2, UserRoundCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { http } from '@/lib/api/client';
+import { toast } from 'sonner';
+import { http, setMemoryAccessToken } from '@/lib/api/client';
 import { setAuthCookie } from '@/lib/auth/session-cookie';
 import { clearParkedSession, readParkedSession, subscribeImpersonation } from '@/lib/auth/impersonation';
 import { queryClient } from '@/lib/query-client';
@@ -20,20 +21,40 @@ export function ImpersonationBanner() {
 
   const returnToSuperAdmin = async () => {
     setReturning(true);
-    // Ends the server-side impersonation session (audit-logged). Best effort:
-    // the local session is restored even if the short-lived token already expired.
-    await http.post('/v1/auth/impersonation/end', {}).catch(() => undefined);
+    // L1-35: the end call ends the server-side impersonation session and
+    // answers with fresh tokens for the original account (refresh cookie set
+    // by the server). Use those; never fall back silently.
+    let fresh: string | undefined;
     try {
-      if (parked.refreshToken) localStorage.setItem('isp_refresh_token', parked.refreshToken);
+      // LoginData flattens the token bundle: `data.access_token`.
+      const data = await http.post<{ access_token?: string; tokens?: { access_token?: string } }>(
+        '/v1/auth/impersonation/end',
+        {},
+      );
+      fresh = data?.access_token ?? data?.tokens?.access_token;
     } catch {
-      /* ignore */
+      fresh = undefined;
     }
     clearParkedSession();
     queryClient.clear();
-    useAuthStore.setState({ user: parked.user, token: parked.token, isAuthenticated: true });
+    if (!fresh) {
+      // The session could not be handed back (e.g. the impersonation already
+      // expired). Say so and make the admin sign in again rather than restoring
+      // a parked token.
+      toast.error(
+        t(
+          'shared.permission.impersonation.returnFailed',
+          'Could not return to your account. Please sign in again.',
+        ),
+      );
+      useAuthStore.getState().logout();
+      window.location.href = '/login';
+      return;
+    }
+    setMemoryAccessToken(fresh);
+    useAuthStore.setState({ user: parked.user, token: fresh, isAuthenticated: true, authReady: true });
     setAuthCookie({ userId: parked.user.id, role: parked.user.role, status: parked.user.status });
-    const target = parked.returnTo ?? '/platform/admins';
-    window.location.href = target;
+    window.location.href = parked.returnTo ?? '/platform/admins';
   };
 
   const [signedInBefore, signedInAfter = ''] = t(

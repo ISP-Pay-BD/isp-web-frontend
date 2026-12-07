@@ -1,4 +1,4 @@
-import { getTenantSlugFromHost, http } from '../client';
+import { apiClient, getTenantSlugFromHost, http } from '../client';
 import { BackendAuthData, transformBackendAuthUser } from '../adapters/auth.adapter';
 import type { User } from '@/types/auth';
 
@@ -35,6 +35,7 @@ export function detectIdentifierType(raw: string): IdentifierType {
 const AUTH_LOGIN = '/v1/auth/login';
 const AUTH_REFRESH = '/v1/auth/refresh';
 const AUTH_ME = '/v1/auth/me';
+const AUTH_LOGOUT = '/v1/auth/logout';
 const AUTH_RESET_PASSWORD = '/v1/auth/reset-password';
 const AUTH_DEBUG_ACCOUNTS = '/v1/auth/debug-accounts';
 
@@ -77,10 +78,8 @@ export const authService = {
       ...(tenantSlug ? { tenant_slug: tenantSlug } : {}),
     });
 
-    if (rawData.refresh_token && typeof window !== 'undefined') {
-      localStorage.setItem('isp_refresh_token', rawData.refresh_token);
-    }
-
+    // L1-16: the refresh token lives only in the HttpOnly `isp_refresh` cookie
+    // the API sets — never in JS-readable storage (any XSS could steal it).
     const user = transformBackendAuthUser(rawData);
     const token = rawData.access_token || '';
 
@@ -96,22 +95,28 @@ export const authService = {
       refresh_token: refreshToken,
     });
 
-    if (rawData.refresh_token && typeof window !== 'undefined') {
-      localStorage.setItem('isp_refresh_token', rawData.refresh_token);
-    }
-
     return {
       token: rawData.access_token || '',
       refreshToken: rawData.refresh_token,
     };
   },
 
-  /** POST /api/v1/auth/reset-password — consumes the emailed code. */
-  resetPassword: async (payload: { email: string; code: string; newPassword: string }): Promise<void> => {
+  /**
+   * POST /api/v1/auth/reset-password — consumes the emailed code. `tenantSlug`
+   * comes from the emailed link (L1-3) so a reset from the apex host reaches
+   * the right ISP.
+   */
+  resetPassword: async (payload: {
+    email: string;
+    code: string;
+    newPassword: string;
+    tenantSlug?: string;
+  }): Promise<void> => {
     await http.post(AUTH_RESET_PASSWORD, {
       email: payload.email,
       code: payload.code,
       new_password: payload.newPassword,
+      ...(payload.tenantSlug ? { tenant_slug: payload.tenantSlug } : {}),
     });
   },
 
@@ -120,10 +125,22 @@ export const authService = {
     return transformBackendAuthUser(rawData);
   },
 
-  logout: async (): Promise<void> => {
+  /**
+   * L1-1: server-side logout. `POST /v1/auth/logout` is the only thing that
+   * revokes the refresh `jti` and clears the HttpOnly `isp_refresh` cookie —
+   * without it the 30-day session survived "logout" on a shared PC.
+   * `accessToken` is passed explicitly because the caller clears the
+   * in-memory token right after starting this request.
+   */
+  logout: async (accessToken?: string | null): Promise<void> => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('isp_refresh_token');
     }
+    await apiClient.post(
+      AUTH_LOGOUT,
+      {},
+      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
+    );
   },
 
   getDebugAccounts: async (): Promise<DebugAccountItem[]> => {

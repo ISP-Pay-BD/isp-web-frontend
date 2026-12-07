@@ -23,6 +23,9 @@ import { RouterActionResultPanel } from '../components/RouterActionResultPanel';
 import { useLocale } from '@/i18n/locale-context';
 import type { RouterActionResult } from '@/lib/api/adapters/customer.adapter';
 
+/** Flip on once the backend can change Wi-Fi (it answers 422 today). */
+const WIFI_CHANGE_SUPPORTED = false;
+
 export function CustomerWifiSettingsPage() {
   const { t, te } = useLocale();
   const targets = useRouterTargets();
@@ -62,6 +65,33 @@ export function CustomerWifiSettingsPage() {
     { label: t('customer.router.crumb', 'Router'), href: '/customer/router' },
     { label: title },
   ];
+
+  // L5 (lane 05 #6): the API answers 422 (WIFI_UNSUPPORTED_MSG) for every
+  // Wi-Fi change today, so show that instead of a form that cannot succeed.
+  if (!WIFI_CHANGE_SUPPORTED) {
+    return (
+      <CustomerPageShell
+        title={title}
+        breadcrumbs={crumbs}
+        actions={
+          <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" render={<Link href="/customer/router" />}>
+            <ArrowLeft className="h-4 w-4" />
+            {t('customer.wifi.back', 'Back to router tools')}
+          </Button>
+        }
+      >
+        <div className="bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-xl border p-4 text-sm">
+          <Info className="text-primary mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            {t(
+              'customer.wifi.unsupported',
+              'Changing Wi-Fi settings from here is not supported yet. Please contact your ISP.',
+            )}
+          </p>
+        </div>
+      </CustomerPageShell>
+    );
+  }
 
   if (targets.isLoading) {
     return (

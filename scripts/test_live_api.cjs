@@ -29,7 +29,12 @@ async function run() {
   console.log('   (Strictly Read-Only Queries: No MikroTik modifications)     ');
   console.log('================================================================\n');
 
-  // 1. Authenticate to get live JWT
+  // 1. Authenticate to get live JWT (credentials from the environment only)
+  if (!process.env.LIVE_API_EMAIL || !process.env.LIVE_API_PASSWORD) {
+    console.error('Set LIVE_API_EMAIL and LIVE_API_PASSWORD (never commit them).');
+    process.exitCode = 1;
+    return;
+  }
   const loginRes = await request({
     hostname: 'localhost',
     port: 8080,
@@ -37,8 +42,8 @@ async function run() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' }
   }, {
-    email: 'demo@isppaybd.com',
-    password: 'password'
+    email: process.env.LIVE_API_EMAIL,
+    password: process.env.LIVE_API_PASSWORD
   });
 
   const token = loginRes.data?.data?.access_token || loginRes.data?.access_token || loginRes.data?.data?.token;

@@ -111,7 +111,7 @@ function takaToCents(value: string | number): number {
 export function useRecordSalaryPayment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: SalaryPaymentFormData) =>
+    mutationFn: (v: SalaryPaymentFormData & { idempotencyKey?: string }) =>
       hrService.createPayment({
         employee_id: Number(v.employeeId),
         amount_cents: takaToCents(v.amount),
@@ -122,6 +122,7 @@ export function useRecordSalaryPayment() {
         paid_via: v.paidVia || undefined,
         method_trx: v.methodTrx.trim() || undefined,
         deduct_advances: v.deductAdvances ? 1 : 0,
+        idempotency_key: v.idempotencyKey,
       }),
     meta: { silent: true },
     onSuccess: () => {

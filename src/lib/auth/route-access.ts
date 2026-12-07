@@ -50,6 +50,16 @@ export const RESELLER_BLOCKED_PREFIXES = [
   '/admin/reports/btrc',
   '/admin/reports/usage',
   '/admin/collections/cashbook',
+  // L4: tenant-wide billing config, dunning / usage-alert rules and general
+  // settings now return 403 to resellers on the API.
+  '/admin/billing/policies',
+  '/admin/billing/tax',
+  '/admin/billing/deposits',
+  '/admin/billing/dunning',
+  '/admin/payments/credits',
+  '/admin/contracts',
+  '/admin/notifications/usage-alerts',
+  '/admin/settings',
 ];
 
 export function isResellerBlockedPath(pathname: string): boolean {

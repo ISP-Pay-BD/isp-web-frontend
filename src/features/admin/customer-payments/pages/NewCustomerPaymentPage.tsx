@@ -23,6 +23,12 @@ import { Badge } from '@/components/ui/badge';
 import { formatBdtWithSymbol, formatRelativeDays } from '@/lib/format';
 import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
 
+function newIdempotencyKey(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 /** Billing month names in the backend's `month` format (PHP date('F')). */
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString('en', { month: 'long' }));
 
@@ -122,9 +128,15 @@ export function NewCustomerPaymentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset.data]);
 
+  // L2-16: one idempotency key per payment being recorded. A network retry or a
+  // second submit of the same form reuses it, so the server records it once;
+  // it is renewed only after a successful save.
+  const idempotencyKey = useRef<string>(newIdempotencyKey());
+
   const onSubmit = async (values: PaymentFormValues) => {
     try {
       const res = await createMutation.mutateAsync({
+        idempotencyKey: idempotencyKey.current,
         customerId: values.customerId,
         amountBdt: values.amountBdt,
         billingMonth: values.billingMonth,
@@ -133,6 +145,7 @@ export function NewCustomerPaymentPage() {
         trxId: values.trxId,
         note: values.note,
       });
+      idempotencyKey.current = newIdempotencyKey();
       router.push(res?.id ? `${paymentsBase}/${res.id}/pos` : paymentsBase);
     } catch (err) {
       // The global mutation handler already toasts the message; map the

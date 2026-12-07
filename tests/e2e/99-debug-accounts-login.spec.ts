@@ -1,6 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Debug Accounts Quick Login', () => {
+  // Local-only: needs a frontend built with APP_ENV=debug and a backend seeded
+  // with the debug accounts. Opt in with E2E_DEBUG_ACCOUNTS=1.
+  test.skip(
+    process.env.E2E_DEBUG_ACCOUNTS !== '1',
+    'local-only: set E2E_DEBUG_ACCOUNTS=1 with APP_ENV=debug and seeded debug accounts',
+  );
+
   test('renders debug accounts panel and allows 1-click login', async ({ page }) => {
     await page.goto('/login');
 

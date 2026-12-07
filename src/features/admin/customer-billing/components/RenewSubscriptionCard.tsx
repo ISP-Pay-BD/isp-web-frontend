@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { OptionSelect } from '@/features/admin/customers/components/OptionSelect';
 import { handleApiError } from '@/lib/api/utils/error-handler';
+import { formatDhakaDate } from '@/lib/format/date';
 import { useTranslations } from '@/i18n/locale-context';
 import type { CustomerSubscription } from '../api/customer-billing.api';
 import { MONTH_NAMES, PAID_VIA_OPTIONS } from '../lib/billing-months';
@@ -26,16 +27,18 @@ import { renewSchema, type RenewValues } from '../schemas/renew.schema';
 import { useRenewSubscription } from '../hooks/use-customer-subscription';
 import { monthNameLabel } from './BillingMonthsTable';
 
-/** New expiry: package validity added to the later of today and the current expiry (`YYYY-MM-DD`). */
+/**
+ * New expiry: package validity added to the later of today and the current expiry (`YYYY-MM-DD`).
+ * L2-42: "today" is the Asia/Dhaka calendar day (the backend's business date), and the arithmetic is
+ * done on UTC calendar dates, so the browser's own time zone never shifts the result by a day.
+ */
 export function extendExpiry(expiresAt: string, validityDays: number, now = new Date()): string {
-  const current = /^\d{4}-\d{2}-\d{2}/.test(expiresAt)
-    ? new Date(`${expiresAt.slice(0, 10)}T00:00:00`)
-    : null;
-  const base =
-    current && current > now ? current : new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  base.setDate(base.getDate() + (validityDays > 0 ? validityDays : 30));
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${base.getFullYear()}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}`;
+  const today = formatDhakaDate(now);
+  const current = /^\d{4}-\d{2}-\d{2}/.test(expiresAt) ? expiresAt.slice(0, 10) : null;
+  const baseIso = current && current > today ? current : today;
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d + (validityDays > 0 ? validityDays : 30)));
+  return base.toISOString().slice(0, 10);
 }
 
 const newKey = () =>
@@ -56,7 +59,7 @@ export function RenewSubscriptionCard({ sub }: { sub: CustomerSubscription }) {
     defaultValues: {
       package_id: sub.packageId,
       will_expire: extendExpiry(sub.expiresAt, pkg?.validityDays ?? 30),
-      month: MONTH_NAMES[now.getMonth()],
+      month: MONTH_NAMES[Number(formatDhakaDate(now).slice(5, 7)) - 1],
       status: 'successful',
       paid_via: 'Cash',
       method_trx: '',

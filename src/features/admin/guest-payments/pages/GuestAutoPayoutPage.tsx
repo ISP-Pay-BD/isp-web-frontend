@@ -46,6 +46,8 @@ function transferLabel(t: Translate, s: TransferStatus): string {
   if (s === 'sent') return t('admin.guestPay.auto.sent', 'Sent');
   if (s === 'queued') return t('admin.guestPay.auto.queued', 'Queued');
   if (s === 'failed') return t('admin.guestPay.auto.failed', 'Will retry');
+  if (s === 'sending') return t('admin.guestPay.auto.sending', 'Sending');
+  if (s === 'unknown') return t('admin.guestPay.auto.unknown', 'Check the bKash panel');
   return t('admin.guestPay.auto.manual', 'Needs a person');
 }
 
@@ -172,7 +174,7 @@ export function GuestAutoPayoutPage() {
 
   const statusItems = [
     { value: ALL, label: t('admin.guestPay.all', 'All') },
-    ...(['queued', 'failed', 'manual', 'sent'] as const).map((s) => ({
+    ...(['queued', 'sending', 'failed', 'manual', 'unknown', 'sent'] as const).map((s) => ({
       value: s,
       label: transferLabel(t, s),
     })),

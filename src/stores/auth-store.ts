@@ -7,6 +7,7 @@ import { clearAuthCookie, setAuthCookie } from '@/lib/auth/session-cookie';
 import {
   ensureAccessToken,
   getMemoryAccessToken,
+  isTransientRefreshFailure,
   registerAuthHandlers,
   setMemoryAccessToken,
 } from '@/lib/api/client';
@@ -25,7 +26,12 @@ interface AuthState {
   setHasHydrated: (value: boolean) => void;
   restoreSession: () => Promise<boolean>;
   login: (email: string, password?: string, otp?: string, tenantSlug?: string) => Promise<User>;
-  logout: () => void;
+  /**
+   * Clears the session. `server: false` skips the API logout call — used when
+   * the session is already dead (failed refresh), where a call could revoke a
+   * cookie another tab has just rotated.
+   */
+  logout: (opts?: { server?: boolean }) => void;
   syncSessionCookie: () => void;
   role: () => UserRole | null;
 }
@@ -60,17 +66,26 @@ export const useAuthStore = create<AuthState>()(
           set({ token: existing, authReady: true });
           return true;
         }
-        try {
-          const token = await ensureAccessToken();
-          set({ token, authReady: true });
-          return true;
-        } catch {
-          get().logout();
-          if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-            hardRedirectToExpiredLogin();
+        // L1-10: a 429/5xx/network failure is not a dead session — retry a
+        // couple of times before treating it as one.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const token = await ensureAccessToken();
+            set({ token, authReady: true });
+            return true;
+          } catch (err) {
+            if (attempt < 2 && isTransientRefreshFailure(err)) {
+              await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+              continue;
+            }
+            break;
           }
-          return false;
         }
+        get().logout({ server: false });
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+          hardRedirectToExpiredLogin();
+        }
+        return false;
       },
 
       login: async (email, password = '', otp, tenantSlug) => {
@@ -97,8 +112,14 @@ export const useAuthStore = create<AuthState>()(
         return response.user;
       },
 
-      logout: () => {
-        authService.logout().catch(() => {});
+      logout: (opts) => {
+        if (opts?.server === false) {
+          if (typeof window !== 'undefined') localStorage.removeItem('isp_refresh_token');
+        } else {
+          // L1-1: revoke the refresh token server-side (fire before clearing state;
+          // the request carries the cookie + the current access token).
+          authService.logout(getMemoryAccessToken() ?? get().token).catch(() => {});
+        }
         setMemoryAccessToken(null);
         set({ user: null, token: null, isAuthenticated: false, authReady: false });
         queryClient.clear();
@@ -139,12 +160,25 @@ export const useAuthStore = create<AuthState>()(
   ),
 );
 
+/**
+ * L1-7: a password change ends every other session server-side and answers
+ * with a fresh pair (`data.tokens`, refresh also set as the HttpOnly cookie).
+ * Adopt the new access token so this tab keeps working.
+ */
+export function adoptFreshTokens(data: unknown): void {
+  const d = (data ?? {}) as { tokens?: { access_token?: string }; access_token?: string };
+  const access = d.tokens?.access_token ?? d.access_token;
+  if (!access) return;
+  setMemoryAccessToken(access);
+  useAuthStore.setState({ token: access });
+}
+
 // The HTTP client refreshes tokens and detects dead sessions; keep the store in sync.
 registerAuthHandlers({
   isAuthenticated: () => useAuthStore.getState().isAuthenticated,
   onTokenRefreshed: (token) => useAuthStore.setState({ token }),
   onSessionExpired: () => {
-    useAuthStore.getState().logout();
+    useAuthStore.getState().logout({ server: false });
     if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
       hardRedirectToExpiredLogin();
     }

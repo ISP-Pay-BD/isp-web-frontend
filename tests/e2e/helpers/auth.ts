@@ -68,24 +68,29 @@ export const EMPLOYEE_SESSION: TestUserSession = {
 
 const tokenCache = new Map<string, string>();
 
+/** Backend the E2E logs in against. A real login is required: there is no synthetic-token fallback. */
+const E2E_API_URL = (process.env.E2E_API_URL || 'http://localhost:8080').replace(/\/$/, '');
+
 async function getRealToken(email: string, password: string): Promise<string> {
-  if (tokenCache.has(email)) return tokenCache.get(email)!;
+  const cached = tokenCache.get(email);
+  if (cached) return cached;
+  let res: Response;
   try {
-    const res = await fetch('http://localhost:8080/api/v1/auth/login', {
+    res = await fetch(`${E2E_API_URL}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: email, password }),
     });
-    const d = await res.json();
-    const token = d?.data?.access_token;
-    if (token) {
-      tokenCache.set(email, token);
-      return token;
-    }
-  } catch {
-    // fallback
+  } catch (e) {
+    throw new Error(`E2E login for ${email} could not reach ${E2E_API_URL}: ${String(e)}`);
   }
-  return 'e2e-synthetic-test-jwt-token';
+  const d = await res.json().catch(() => null);
+  const token: unknown = d?.data?.access_token;
+  if (!res.ok || typeof token !== 'string' || !token) {
+    throw new Error(`E2E login for ${email} failed against ${E2E_API_URL} (HTTP ${res.status})`);
+  }
+  tokenCache.set(email, token);
+  return token;
 }
 
 export async function loginAs(context: BrowserContext, page: Page, session: TestUserSession) {

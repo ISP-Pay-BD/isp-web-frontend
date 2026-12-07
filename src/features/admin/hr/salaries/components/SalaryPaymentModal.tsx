@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -38,6 +38,9 @@ export function SalaryPaymentModal({ open, onOpenChange, meta }: SalaryPaymentMo
   const { t, te } = useLocale();
   const period = currentPayPeriod();
   const record = useRecordSalaryPayment();
+  // One idempotency key per payment attempt: a double click or a retry of the same
+  // submit is recorded once (srs-scan L4-13); a new key after each success.
+  const idempotencyKey = useRef(crypto.randomUUID());
   const {
     register,
     handleSubmit,
@@ -77,7 +80,8 @@ export function SalaryPaymentModal({ open, onOpenChange, meta }: SalaryPaymentMo
 
   const onSubmit = async (values: SalaryPaymentFormValues) => {
     try {
-      await record.mutateAsync(values);
+      await record.mutateAsync({ ...values, idempotencyKey: idempotencyKey.current });
+      idempotencyKey.current = crypto.randomUUID();
       toast.success(t('admin.hr.salaryForm.recorded', 'Salary payment recorded successfully'));
       reset();
       onOpenChange(false);

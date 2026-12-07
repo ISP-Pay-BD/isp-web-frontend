@@ -53,6 +53,8 @@ export interface PnlRow {
   grossCents: number;
   gatewayFeeCents: number;
   ownerShareCents: number;
+  /** Reseller commission on vouchers redeemed here; already taken out of `ispNetCents`. */
+  resellerCommissionCents?: number;
   ispNetCents: number;
 }
 

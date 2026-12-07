@@ -22,7 +22,7 @@ import {
   useRenewSubscription,
   openPaymentPage,
 } from '@/features/customer/subscription/hooks/use-customer-subscription';
-import { useCustomerPayments, useSubmitManualPayment } from '../hooks/use-customer-payments';
+import { fetchSignedPayLink, useCustomerPayments, useSubmitManualPayment } from '../hooks/use-customer-payments';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { formatBdtWithSymbol, formatDate } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
@@ -72,13 +72,7 @@ export function CustomerPayPage() {
     (p) => p.status === 'pending' && !p.trxId && p.amountBdt > 0,
   );
 
-  const payOnline = () => {
-    if (openInvoice) {
-      toast.info(t('customer.pay.opening', 'Opening the payment page…'));
-      // The public pay page is this frontend's `/payment/make-payment/{id}` route.
-      openPaymentPage(`/payment/make-payment/${openInvoice.id}`);
-      return;
-    }
+  const startRenewCheckout = () => {
     const packageId = subscription.data?.packageId;
     if (!packageId || Date.now() - lastCheckoutAt.current < 10_000) return;
     lastCheckoutAt.current = Date.now();
@@ -103,6 +97,21 @@ export function CustomerPayPage() {
         },
       },
     );
+  };
+
+  const payOnline = async () => {
+    if (openInvoice) {
+      toast.info(t('customer.pay.opening', 'Opening the payment page…'));
+      try {
+        // The public pay page (`/payment/make-payment/{id}`) needs a signed link; the server signs it only for
+        // the customer's own payable invoice.
+        openPaymentPage(await fetchSignedPayLink(openInvoice.id));
+        return;
+      } catch {
+        // Not payable online (e.g. a submission awaiting staff) — start a fresh, server-priced checkout instead.
+      }
+    }
+    startRenewCheckout();
   };
 
   const onSubmit = async (values: ManualPaymentInput) => {

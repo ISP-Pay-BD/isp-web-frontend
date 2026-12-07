@@ -17,6 +17,9 @@ import {
 import { useTranslations } from '@/i18n/locale-context';
 import type { BulkModal, CustomerActions } from './list-helpers';
 
+/** L3-6: flip on once ImportCustomersPage drives the preview → commit flow. */
+const IMPORT_ENABLED = false;
+
 interface CustomerListHeaderActionsProps {
   listFilters: CustomerListFilters;
   exportMutation: ReturnType<typeof useExportCustomers>;
@@ -105,9 +108,14 @@ export function CustomerListHeaderActions({ listFilters, exportMutation, actions
 
       {/* Import & New Customer buttons */}
       <Can menu="customer" action="create">
-        <Button variant="outline" size="sm" className="text-xs h-9 border-border/80 hover:bg-accent" render={<Link href="/admin/customers/import" />}>
-          <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> {t('admin.customers.list.importExcel', 'Import Excel')}
-        </Button>
+        {/* L3-6: hidden until the page uses the two-step import
+            (POST /v1/customers/import/preview → mapping → commit); the
+            one-shot `import-excel` route it calls does not exist on the API. */}
+        {IMPORT_ENABLED && (
+          <Button variant="outline" size="sm" className="text-xs h-9 border-border/80 hover:bg-accent" render={<Link href="/admin/customers/import" />}>
+            <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> {t('admin.customers.list.importExcel', 'Import Excel')}
+          </Button>
+        )}
         <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 shadow-sm" render={<Link href="/admin/customers/new" />}>
           <Plus className="mr-1.5 h-3.5 w-3.5" /> {t('admin.customers.list.newCustomer', 'New Customer')}
         </Button>
