@@ -84,7 +84,7 @@ export function ProgressBar({
         <div className="bg-red-500" style={{ width: `${bad}%` }} />
         <div className="bg-slate-400/60" style={{ width: `${Math.max(0, done - ok - bad)}%` }} />
       </div>
-      <p className="text-muted-foreground font-mono text-[11px] tabular-nums">{done}%</p>
+      <p className="text-muted-foreground font-mono text-xs tabular-nums">{done}%</p>
     </div>
   );
 }

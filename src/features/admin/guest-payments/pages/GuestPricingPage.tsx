@@ -172,7 +172,7 @@ export function GuestPricingPage() {
                     </span>
                   ) : null}
                 </p>
-                <p className="text-muted-foreground text-[11px]">
+                <p className="text-muted-foreground text-xs">
                   {p.ruleName ?? t('admin.guestPay.rules.normalPrice', 'Normal price')}
                 </p>
               </div>

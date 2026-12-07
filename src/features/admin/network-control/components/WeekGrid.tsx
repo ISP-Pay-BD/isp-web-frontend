@@ -37,7 +37,7 @@ export function WeekGrid({
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-separate border-spacing-0.5 text-[10px]">
+        <table className="w-full min-w-[640px] border-separate border-spacing-0.5 text-xs">
           <thead>
             <tr>
               <th className="w-10" />

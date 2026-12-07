@@ -39,13 +39,13 @@ export function BrandingPreview({
           <p className="text-xs whitespace-pre-line text-white/75">{branding.welcomeText}</p>
         ) : null}
         <div className="space-y-0.5">
-          <p className="flex items-center gap-1.5 text-[10px] tracking-wide text-white/50 uppercase">
+          <p className="flex items-center gap-1.5 text-xs tracking-wide text-white/50 uppercase">
             <Wifi className="h-3 w-3" />
             {t('admin.guestExperience.branding.previewSsid', 'Guest Wi-Fi')}
           </p>
           <p className="text-lg font-semibold">{title}</p>
           <p className="text-xs text-white/55">{spotName}</p>
-          <p className="flex items-center gap-1 text-[10px] text-white/60">
+          <p className="flex items-center gap-1 text-xs text-white/60">
             <Star className="h-3 w-3 fill-amber-300 text-amber-300" /> 4.6
           </p>
         </div>
@@ -54,7 +54,7 @@ export function BrandingPreview({
           {t('admin.guestExperience.branding.previewButton', 'Send me a code')}
         </div>
         {branding.termsText ? (
-          <p className="text-[10px] text-white/45 underline">
+          <p className="text-xs text-white/45 underline">
             {t('admin.guestExperience.branding.previewTerms', 'Terms of use')}
           </p>
         ) : null}

@@ -215,7 +215,7 @@ export function DnsFilterPage() {
                 {
                   onSuccess: () =>
                     toast.success(t('admin.networkControl.dns.assigned', 'Filter updated')),
-                  onError: handleApiError,
+                  onError: (error) => handleApiError(error),
                 },
               );
             }}
@@ -324,7 +324,7 @@ export function DnsFilterPage() {
           remove.mutate(deleting.id, {
             onSuccess: () =>
               toast.success(t('admin.networkControl.dns.deleted', 'Profile deleted')),
-            onError: handleApiError,
+            onError: (error) => handleApiError(error),
           });
           setDeleting(null);
         }}

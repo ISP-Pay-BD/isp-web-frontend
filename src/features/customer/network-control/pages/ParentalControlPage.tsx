@@ -53,7 +53,7 @@ export function ParentalControlPage() {
       {
         onSuccess: () =>
           toast.success(t('customer.parental.settingsSaved', 'Filter settings saved')),
-        onError: handleApiError,
+        onError: (error) => handleApiError(error),
       },
     );
 
@@ -65,7 +65,7 @@ export function ParentalControlPage() {
           toast.success(
             t('customer.parental.pausedToast', 'Internet paused for {name}', { name: d.label }),
           ),
-        onError: handleApiError,
+        onError: (error) => handleApiError(error),
       },
     );
 
@@ -241,7 +241,7 @@ export function ParentalControlPage() {
                                   toast.success(
                                     t('customer.parental.resumedToast', 'Internet is back on'),
                                   ),
-                                onError: handleApiError,
+                                onError: (error) => handleApiError(error),
                               },
                             )
                           }
@@ -333,7 +333,7 @@ export function ParentalControlPage() {
           if (!deleting) return;
           remove.mutate(deleting.id, {
             onSuccess: () => toast.success(t('customer.parental.deleted', 'Device removed')),
-            onError: handleApiError,
+            onError: (error) => handleApiError(error),
           });
           setDeleting(null);
         }}

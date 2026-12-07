@@ -79,7 +79,7 @@ export function FirmwarePage() {
                 ? t('admin.networkControl.rollout.resumedToast', 'Rollout resumed')
                 : t('admin.networkControl.rollout.cancelledToast', 'Rollout cancelled'),
           ),
-        onError: handleApiError,
+        onError: (error) => handleApiError(error),
       },
     );
 
@@ -412,7 +412,7 @@ export function FirmwarePage() {
           removeImage.mutate(deleting.id, {
             onSuccess: () =>
               toast.success(t('admin.networkControl.firmware.deleted', 'Firmware deleted')),
-            onError: handleApiError,
+            onError: (error) => handleApiError(error),
           });
           setDeleting(null);
         }}

@@ -95,7 +95,7 @@ export function ChatThread({
                   )}
                 >
                   {!mine ? (
-                    <p className="mb-0.5 text-[11px] font-medium opacity-70">
+                    <p className="mb-0.5 text-xs font-medium opacity-70">
                       {m.senderName ?? peerLabel}
                     </p>
                   ) : null}
@@ -107,7 +107,7 @@ export function ChatThread({
                   ) : (
                     <p className="break-words whitespace-pre-wrap">{m.body}</p>
                   )}
-                  <p className="mt-0.5 text-right text-[10px] tabular-nums opacity-60">
+                  <p className="mt-0.5 text-right text-xs tabular-nums opacity-60">
                     {clock(m.createdAt)}
                     {mine && m.readAt ? ` · ${t('supportAssist.chat.seen', 'Seen')}` : ''}
                   </p>

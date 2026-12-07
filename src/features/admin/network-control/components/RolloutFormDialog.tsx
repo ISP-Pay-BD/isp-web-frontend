@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -85,16 +85,12 @@ export function RolloutFormDialog({
     setV((p) => ({ ...p, [k]: x }));
   const active = images.filter((i) => i.active);
   const image = active.find((i) => String(i.id) === v.imageId);
-  const targets = useMemo(() => eligible(image, inventory), [image, inventory]);
-  const sameVendor = useMemo(
-    () =>
-      image
-        ? inventory.filter(
-            (r) => r.deviceKind === image.vendor && r.firmwareVersion !== image.version,
-          )
-        : [],
-    [image, inventory],
-  );
+  // The React compiler memoises these; a manual useMemo keyed on the
+  // per-render `image` lookup could not be preserved and skipped compilation.
+  const targets = eligible(image, inventory);
+  const sameVendor = image
+    ? inventory.filter((r) => r.deviceKind === image.vendor && r.firmwareVersion !== image.version)
+    : [];
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -224,7 +220,9 @@ export function RolloutFormDialog({
                   ))}
                 </ul>
               ) : null}
-              {errors.spotIds ? <p className="text-destructive text-xs">{te(errors.spotIds)}</p> : null}
+              {errors.spotIds ? (
+                <p className="text-destructive text-xs">{te(errors.spotIds)}</p>
+              ) : null}
             </div>
           ) : null}
 

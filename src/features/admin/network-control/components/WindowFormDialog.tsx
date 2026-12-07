@@ -232,7 +232,7 @@ export function WindowFormDialog({
                       );
                       onOpenChange(false);
                     },
-                    onError: handleApiError,
+                    onError: (error) => handleApiError(error),
                   })
                 }
               >
