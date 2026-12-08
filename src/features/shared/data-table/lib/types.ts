@@ -37,6 +37,8 @@ export interface DataTableProps<TData extends RowData> {
   columnResizeMode?: 'onChange' | 'onEnd';
   onDeleteSelected?: (rows: TData[]) => void;
   toolbarActions?: ReactNode;
+  /** Keep the last column (row actions) in view while the table scrolls sideways. */
+  stickyLastColumn?: boolean;
   defaultPageSize?: number;
   pageSizeOptions?: readonly number[];
   getRowId?: (originalRow: TData, index: number) => string;

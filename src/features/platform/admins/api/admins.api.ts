@@ -13,6 +13,9 @@ export interface AdminDetails {
     name: string;
     email: string;
     mobile: string;
+    address: string;
+    areaId: string;
+    autoDisconnect: boolean;
     username: string;
     status: 'active' | 'inactive';
     tenantId: string | null;
@@ -29,9 +32,11 @@ export interface AdminDetails {
     createdAt: string | null;
   };
   customerStats: { total: number; active: number; inactive: number; routers: number };
-  payments: { id: string; amount: number; status: string; method: string; createdAt: string | null }[];
+  payments: { id: string; invoice: string; month: string; amount: number; status: string; method: string; createdAt: string | null }[];
   funding: { id: string; amount: number; type: string; note: string; createdAt: string | null }[];
-  auditLogs: { id: string; action: string; meta: string; createdAt: string | null }[];
+  auditLogs: { id: string; action: string; actor: string; ip: string; meta: string; createdAt: string | null }[];
+  areas: { id: string; name: string }[];
+  routers: { id: string; name: string; status: string; lastSeenAt: string | null }[];
 }
 
 /** Contract N3 — GET /v1/platform/admins/{id} (PHP `Admin::details`). */
@@ -45,6 +50,9 @@ export function mapAdminDetails(raw: unknown): AdminDetails {
       name: str(a.name),
       email: str(a.email),
       mobile: str(a.mobile ?? a.phone),
+      address: str(a.address),
+      areaId: str(a.area_id),
+      autoDisconnect: Boolean(a.auto_disconnect),
       username: str(a.username),
       status: str(a.status) === 'active' ? 'active' : 'inactive',
       tenantId: nullable(a.tenant_id),
@@ -63,6 +71,8 @@ export function mapAdminDetails(raw: unknown): AdminDetails {
     customerStats: { total: num(s.total), active: num(s.active), inactive: num(s.inactive), routers: num(s.routers) },
     payments: rows(d.payments).map((p) => ({
       id: str(p.id),
+      invoice: str(p.invoice),
+      month: str(p.month),
       amount: num(p.amount),
       status: str(p.status),
       method: str(p.method ?? p.paid_via),
@@ -75,9 +85,18 @@ export function mapAdminDetails(raw: unknown): AdminDetails {
       note: str(f.note),
       createdAt: nullable(f.created_at),
     })),
+    areas: rows(d.areas).map((x) => ({ id: str(x.id), name: str(x.name) })),
+    routers: rows(d.routers).map((x) => ({
+      id: str(x.id),
+      name: str(x.name),
+      status: str(x.status),
+      lastSeenAt: nullable(x.last_seen_at),
+    })),
     auditLogs: rows(d.audit_logs).map((l) => ({
       id: str(l.id),
       action: str(l.action),
+      actor: str(l.actor),
+      ip: str(l.ip_address),
       meta: l.meta && typeof l.meta === 'object' ? JSON.stringify(l.meta) : str(l.meta),
       createdAt: nullable(l.created_at),
     })),
@@ -105,6 +124,10 @@ export const adminsApi = {
       email: v.email.trim(),
       username: optional(v.username),
       password: v.password === '' ? undefined : v.password,
+      mobile: v.mobile.trim(),
+      address: v.address.trim(),
+      area_id: v.areaId,
+      auto_disconnect: v.autoDisconnect,
     }),
 
   setStatus: (id: string, status: 'active' | 'inactive') => http.patch<Raw>(`/v1/platform/admins/${id}`, { status }),
@@ -117,12 +140,16 @@ export const adminsApi = {
   updateSubscription: (id: string, body: Record<string, string>) =>
     http.put<Raw>(`/v1/platform/admins/${id}/subscription`, body),
 
-  /** Contract N4 — CSV of active connected customers across tenants (or one admin's tenant). */
-  exportActiveCustomers: async (adminId?: string) => {
-    const { blob, filename } = await http.download(
-      '/v1/platform/admins/export-active-customers',
-      adminId ? { admin_id: adminId } : undefined,
-    );
-    saveBlob(blob, filename ?? 'active_customers.csv');
+  /** PHP `Admin::walletAdjust` — a negative amount deducts. */
+  adjustWallet: (id: string, body: { amount: string; description: string }) =>
+    http.post<Raw>(`/v1/platform/admins/${id}/wallet-adjust`, body),
+
+  /** Contract N4 — active connected customers across tenants (or one admin's tenant). */
+  exportActiveCustomers: async (adminId?: string, format: 'csv' | 'xlsx' = 'csv') => {
+    const { blob, filename } = await http.download('/v1/platform/admins/export-active-customers', {
+      ...(adminId ? { admin_id: adminId } : {}),
+      format,
+    });
+    saveBlob(blob, filename ?? `active_customers.${format}`);
   },
 };

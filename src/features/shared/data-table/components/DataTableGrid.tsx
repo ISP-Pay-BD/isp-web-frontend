@@ -21,12 +21,14 @@ export function DataTableGrid<TData extends RowData>({
   table,
   columnCount,
   enableColumnResizing,
+  stickyLastColumn,
   emptyTitle,
   emptyDescription,
 }: {
   table: LegacyTable<TData>;
   columnCount: number;
   enableColumnResizing: boolean;
+  stickyLastColumn?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
 }) {
@@ -47,7 +49,7 @@ export function DataTableGrid<TData extends RowData>({
               key={headerGroup.id}
               className="border-border/80 bg-muted/40 hover:bg-muted/40 border-b"
             >
-              {headerGroup.headers.map((header) => (
+              {headerGroup.headers.map((header, index) => (
                 <TableHead
                   key={header.id}
                   aria-sort={
@@ -63,7 +65,10 @@ export function DataTableGrid<TData extends RowData>({
                     width: `${header.getSize()}px`,
                     minWidth: `${header.column.columnDef.minSize ?? 40}px`,
                   }}
-                  className="group/th text-muted-foreground relative h-10 overflow-hidden text-xs font-semibold tracking-wide uppercase select-none"
+                  className={cn(
+                    'group/th text-muted-foreground relative h-10 overflow-hidden text-xs font-semibold tracking-wide uppercase select-none',
+                    stickyLastColumn && index === headerGroup.headers.length - 1 && 'bg-muted sticky right-0 z-10',
+                  )}
                 >
                   {header.isPlaceholder ? null : header.column.getCanSort() ? (
                     <div
@@ -145,14 +150,17 @@ export function DataTableGrid<TData extends RowData>({
                 data-state={row.getIsSelected() && 'selected'}
                 className="hover:bg-muted/30 transition-colors duration-150 ease-out"
               >
-                {row.getVisibleCells().map((cell) => (
+                {row.getVisibleCells().map((cell, index, cells) => (
                   <TableCell
                     key={cell.id}
                     style={{
                       width: `${cell.column.getSize()}px`,
                       minWidth: `${cell.column.columnDef.minSize ?? 40}px`,
                     }}
-                    className="overflow-hidden px-3.5 py-3 text-xs"
+                    className={cn(
+                      'overflow-hidden px-3.5 py-3 text-xs',
+                      stickyLastColumn && index === cells.length - 1 && 'bg-card sticky right-0 shadow-[-1px_0_0_var(--border)]',
+                    )}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
@@ -185,6 +193,7 @@ export function DataTableView<TData extends RowData>({
   isMobile,
   columnCount,
   enableColumnResizing,
+  stickyLastColumn,
   emptyTitle,
   emptyDescription,
 }: {
@@ -192,6 +201,7 @@ export function DataTableView<TData extends RowData>({
   isMobile: boolean;
   columnCount: number;
   enableColumnResizing: boolean;
+  stickyLastColumn?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
 }) {
@@ -211,6 +221,7 @@ export function DataTableView<TData extends RowData>({
       table={table}
       columnCount={columnCount}
       enableColumnResizing={enableColumnResizing}
+      stickyLastColumn={stickyLastColumn}
       emptyTitle={emptyTitle}
       emptyDescription={emptyDescription}
     />

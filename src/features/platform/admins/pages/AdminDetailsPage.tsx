@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { CalendarClock, Download, Router, UserCheck, UserX, Users, Wallet } from 'lucide-react';
+import { CalendarClock, Download, LogIn, Pencil, Router, UserCheck, UserX, Users, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api/client';
 import { PlatformPageHeader, platformDate, platformDateTime } from '@/features/platform/shared';
@@ -19,6 +19,10 @@ import { useAdminDetails, useExportActiveCustomers } from '../hooks/use-admin-ma
 import { AdminSubscriptionDialog, type SubscriptionTarget } from '../components/AdminSubscriptionDialog';
 import { planTypeLabel, statusLabel } from '../lib/labels';
 import type { AdminDetails } from '../api/admins.api';
+import { AdminFormDialog } from '../components/AdminFormDialog';
+import { AdminRoutersDialog } from '../components/AdminRoutersDialog';
+import { LoginAsAdminDialog } from '../components/LoginAsAdminDialog';
+import { useLoginAsAdmin } from '../hooks/use-login-as-admin';
 
 /** PHP `Admin::details` (Admin.php:923) — profile, customer counts, payments, funding and subscription audit. */
 export function AdminDetailsPage() {
@@ -30,6 +34,10 @@ export function AdminDetailsPage() {
   const billing = useAdminBilling(notOnServer ? id : '');
   const exportCsv = useExportActiveCustomers();
   const [subTarget, setSubTarget] = useState<SubscriptionTarget | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [routersOpen, setRoutersOpen] = useState(false);
+  const login = useLoginAsAdmin(() => setLoginOpen(false));
 
   if (details.isLoading || (notOnServer && billing.isLoading)) return <PageSkeleton variant="dashboard" />;
 
@@ -61,7 +69,7 @@ export function AdminDetailsPage() {
   };
 
   const onExport = () =>
-    exportCsv.mutate(id, {
+    exportCsv.mutate({ adminId: id, format: 'csv' }, {
       onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')),
     });
 
@@ -77,6 +85,16 @@ export function AdminDetailsPage() {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
+            {d ? (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                  <Pencil className="mr-1.5 h-4 w-4" /> {t('common.edit', 'Edit')}
+                </Button>
+                <Button size="sm" variant="outline" disabled={d.admin.status !== 'active' || login.isPending} onClick={() => setLoginOpen(true)}>
+                  <LogIn className="mr-1.5 h-4 w-4" /> {t('platform.admins.list.loginAsAdmin', 'Login as admin')}
+                </Button>
+              </>
+            ) : null}
             <Button size="sm" variant="outline" render={<Link href={`/platform/admins/${id}/billing`} />}>
               <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.admins.list.billing', 'Billing')}
             </Button>
@@ -96,7 +114,7 @@ export function AdminDetailsPage() {
         </p>
       ) : null}
 
-      {d ? <DetailsBody d={d} /> : null}
+      {d ? <DetailsBody d={d} onShowRouters={() => setRoutersOpen(true)} /> : null}
 
       {!d && b ? (
         <Card className="border-border/60">
@@ -110,6 +128,12 @@ export function AdminDetailsPage() {
       ) : null}
 
       <AdminSubscriptionDialog target={subTarget} onClose={() => setSubTarget(null)} />
+      <AdminFormDialog open={editing} onOpenChange={setEditing} admin={{ id, name }} />
+      <LoginAsAdminDialog target={loginOpen ? { id, name } : null} login={login} onClose={() => setLoginOpen(false)} />
+      <AdminRoutersDialog
+        admin={routersOpen ? { id, name, organizationName: d?.admin.organizationName ?? name } : null}
+        onClose={() => setRoutersOpen(false)}
+      />
     </div>
   );
 }
@@ -137,7 +161,7 @@ function Kpi({ label, value, icon, tone }: { label: string; value: number; icon:
   );
 }
 
-function DetailsBody({ d }: { d: AdminDetails }) {
+function DetailsBody({ d, onShowRouters }: { d: AdminDetails; onShowRouters: () => void }) {
   const t = useTranslations();
   const a = d.admin;
   const empty = <p className="py-6 text-center text-xs text-muted-foreground">{t('platform.admins.details.none', 'Nothing recorded yet.')}</p>;
@@ -149,12 +173,19 @@ function DetailsBody({ d }: { d: AdminDetails }) {
         <Kpi label={t('platform.admins.details.inactive', 'Inactive / disconnected')} value={d.customerStats.inactive} icon={<UserX className="h-5 w-5" />} tone="text-red-500" />
         <Kpi label={t('platform.admins.details.routers', 'Routers')} value={d.customerStats.routers} icon={<Router className="h-5 w-5" />} tone="text-blue-500" />
       </div>
+      <div className="flex justify-end">
+        <Button size="sm" variant="link" onClick={onShowRouters}>
+          {t('platform.admins.details.viewRouters', 'View routers')}
+        </Button>
+      </div>
 
       <Card className="border-border/60">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{t('platform.admins.details.profile', 'Profile & subscription')}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Info label={t('platform.admins.details.adminId', 'Admin ID')} value={a.id} />
+          <Info label={t('platform.admins.details.address', 'Address')} value={a.address || '—'} />
           <Info label={t('platform.admins.details.email', 'Email')} value={a.email || '—'} />
           <Info label={t('platform.admins.details.mobile', 'Mobile')} value={a.mobile || '—'} />
           <Info
@@ -185,12 +216,22 @@ function DetailsBody({ d }: { d: AdminDetails }) {
               ? empty
               : d.payments.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border border-border/40 px-3 py-2 text-xs">
+                    <span className="truncate font-mono text-muted-foreground">{p.invoice || p.id}</span>
                     <span className="font-mono">{formatBdt(p.amount)}</span>
                     <span className="text-muted-foreground">{p.method || '—'}</span>
+                    <span className="text-muted-foreground">{p.month || '—'}</span>
                     <Badge variant="outline" className="text-xs">{statusLabel(t, p.status || 'pending')}</Badge>
                     <span className="text-muted-foreground">{p.createdAt ? platformDate(p.createdAt) : '—'}</span>
                   </div>
                 ))}
+            {d.payments.length > 0 ? (
+              <p className="pt-1 text-xs font-semibold">
+                {t('platform.admins.details.paymentTotal', 'Total ({count} payments): {amount}', {
+                  count: d.payments.length,
+                  amount: formatBdt(d.payments.reduce((sum, p) => sum + p.amount, 0)),
+                })}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
         <Card className="border-border/60">
@@ -208,6 +249,14 @@ function DetailsBody({ d }: { d: AdminDetails }) {
                     <span className="text-muted-foreground">{f.createdAt ? platformDate(f.createdAt) : '—'}</span>
                   </div>
                 ))}
+            {d.funding.length > 0 ? (
+              <p className="pt-1 text-xs font-semibold">
+                {t('platform.admins.details.fundingTotal', 'Total ({count} records): {amount}', {
+                  count: d.funding.length,
+                  amount: formatBdt(d.funding.reduce((sum, f) => sum + (f.type === 'debit' ? -f.amount : f.amount), 0)),
+                })}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -224,6 +273,7 @@ function DetailsBody({ d }: { d: AdminDetails }) {
                   <span className="w-36 shrink-0 text-muted-foreground">{l.createdAt ? platformDateTime(l.createdAt) : '—'}</span>
                   <Badge variant="secondary" className="w-fit font-mono text-xs">{l.action}</Badge>
                   <span className="flex-1 break-all font-mono text-muted-foreground">{l.meta}</span>
+                  <span className="shrink-0 text-muted-foreground">{[l.actor, l.ip].filter(Boolean).join(' · ')}</span>
                 </div>
               ))}
         </CardContent>

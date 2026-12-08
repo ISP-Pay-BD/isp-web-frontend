@@ -48,6 +48,7 @@ export function DataTable<TData extends RowData>({
   columnResizeMode = 'onChange',
   onDeleteSelected,
   toolbarActions,
+  stickyLastColumn = false,
   defaultPageSize = DEFAULT_PAGE_SIZE,
   pageSizeOptions = PAGE_SIZE_OPTIONS,
   getRowId,
@@ -216,6 +217,7 @@ export function DataTable<TData extends RowData>({
           isMobile={isMobile}
           columnCount={tableColumns.length}
           enableColumnResizing={enableColumnResizing}
+          stickyLastColumn={stickyLastColumn}
           emptyTitle={emptyTitle}
           emptyDescription={emptyDescription}
         />

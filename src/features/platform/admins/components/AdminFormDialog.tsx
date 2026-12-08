@@ -17,7 +17,8 @@ import {
   type AdminCreateValues,
   type AdminEditValues,
 } from '../schemas/admin.schema';
-import { useCreateAdmin, useTenantOptions, useUpdateAdmin } from '../hooks/use-admin-management';
+import { useAdminDetails, useCreateAdmin, useTenantOptions, useUpdateAdmin } from '../hooks/use-admin-management';
+import type { AdminDetails } from '../api/admins.api';
 
 const selectCls = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm';
 
@@ -25,7 +26,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** null = create */
-  admin: PlatformAdminUser | null;
+  admin: Pick<PlatformAdminUser, 'id' | 'name'> | null;
 }
 
 export function AdminFormDialog({ open, onOpenChange, admin }: Props) {
@@ -116,9 +117,21 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function EditForm({ admin, onDone }: { admin: PlatformAdminUser; onDone: () => void }) {
+function EditForm({ admin, onDone }: { admin: Pick<PlatformAdminUser, 'id'>; onDone: () => void }) {
+  const { t } = useLocale();
+  const details = useAdminDetails(admin.id);
+  // The list row has no address / area / auto-disconnect, so the form waits for the details.
+  if (details.isLoading) return <p className="text-muted-foreground py-4 text-sm">{t('common.loading', 'Loading...')}</p>;
+  if (!details.data) {
+    return <p className="text-destructive py-4 text-sm">{t('platform.admins.details.loadFailed', 'Failed to load admin details')}</p>;
+  }
+  return <EditFields details={details.data} onDone={onDone} />;
+}
+
+function EditFields({ details, onDone }: { details: AdminDetails; onDone: () => void }) {
   const { t } = useLocale();
   const update = useUpdateAdmin();
+  const a = details.admin;
   const {
     register,
     handleSubmit,
@@ -126,12 +139,22 @@ function EditForm({ admin, onDone }: { admin: PlatformAdminUser; onDone: () => v
     formState: { errors, isSubmitting },
   } = useForm<AdminEditValues>({
     resolver: zodResolver(adminEditSchema),
-    defaultValues: { name: admin.name, email: admin.email, username: '', password: '' },
+    defaultValues: {
+      name: a.name,
+      email: a.email,
+      username: a.username,
+      mobile: a.mobile,
+      address: a.address,
+      areaId: a.areaId,
+      autoDisconnect: a.autoDisconnect,
+      password: '',
+      confirmPassword: '',
+    },
   });
 
   const onSubmit = async (values: AdminEditValues) => {
     try {
-      await update.mutateAsync({ id: admin.id, values });
+      await update.mutateAsync({ id: a.id, values });
       toast.success(t('platform.admins.form.updated', 'Admin updated'));
       onDone();
     } catch (err) {
@@ -141,7 +164,39 @@ function EditForm({ admin, onDone }: { admin: PlatformAdminUser; onDone: () => v
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-2">
-      <CommonFields register={register} errors={errors} passwordHint />
+      <CommonFields register={register as unknown as UseFormRegister<CommonValues>} errors={errors} passwordHint />
+      <div className="space-y-1.5">
+        <Label htmlFor="adm-confirm">{t('platform.admins.form.confirmPassword', 'Confirm new password')}</Label>
+        <Input id="adm-confirm" type="password" autoComplete="new-password" {...register('confirmPassword')} />
+        <FieldError message={errors.confirmPassword?.message} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="adm-mobile">{t('platform.admins.form.mobile', 'Mobile *')}</Label>
+          <Input id="adm-mobile" inputMode="tel" {...register('mobile')} />
+          <FieldError message={errors.mobile?.message} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="adm-area">{t('platform.admins.form.area', 'Service area')}</Label>
+          <select id="adm-area" className={selectCls} {...register('areaId')}>
+            <option value="">{t('platform.admins.form.noArea', 'No area')}</option>
+            {details.areas.map((area) => (
+              <option key={area.id} value={area.id}>
+                {area.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="adm-address">{t('platform.admins.form.address', 'Address *')}</Label>
+        <Input id="adm-address" {...register('address')} />
+        <FieldError message={errors.address?.message} />
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="accent-primary h-4 w-4" {...register('autoDisconnect')} />
+        {t('platform.admins.form.autoDisconnect', 'Auto disconnect')}
+      </label>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
           {t('common.cancel', 'Cancel')}

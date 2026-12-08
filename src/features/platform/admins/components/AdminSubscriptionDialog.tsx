@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { useLocale } from '@/i18n/locale-context';
 import {
+  PAID_VIA_OPTIONS,
+  QUICK_EXPIRY,
   adminSubscriptionSchema,
   toDateTimeLocal,
   toSubscriptionPayload,
@@ -18,8 +20,7 @@ import {
 } from '../schemas/admin.schema';
 import { useAdminPackageOptions, useUpdateAdminSubscription } from '../hooks/use-admin-management';
 
-function localNow(): string {
-  const d = new Date();
+function localDateTime(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -57,11 +58,12 @@ function SubscriptionForm({ target, onDone }: { target: SubscriptionTarget; onDo
   const { t, te } = useLocale();
   const packages = useAdminPackageOptions();
   const save = useUpdateAdminSubscription();
-  const [now] = useState(localNow);
+  const [now] = useState(() => localDateTime(new Date()));
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<AdminSubscriptionValues>({
@@ -72,9 +74,21 @@ function SubscriptionForm({ target, onDone }: { target: SubscriptionTarget; onDo
       willExpire: toDateTimeLocal(target.willExpire),
       subscriptionMode: target.trialEndsAt ? 'trial' : 'fixed',
       trialEndsAt: toDateTimeLocal(target.trialEndsAt),
+      amount: '',
+      paidVia: 'Manual',
     },
   });
   const mode = watch('subscriptionMode');
+
+  const applyQuick = ({ days, mode: nextMode }: (typeof QUICK_EXPIRY)[number]) => {
+    const end = new Date(Date.now() + days * 86_400_000);
+    end.setHours(23, 59, 0, 0);
+    const value = localDateTime(end);
+    setValue('lastRenewed', localDateTime(new Date()));
+    setValue('willExpire', value);
+    setValue('subscriptionMode', nextMode);
+    if (nextMode === 'trial') setValue('trialEndsAt', value);
+  };
 
   const onSubmit = async (values: AdminSubscriptionValues) => {
     try {
@@ -101,6 +115,13 @@ function SubscriptionForm({ target, onDone }: { target: SubscriptionTarget; onDo
           ))}
         </select>
         {err(errors.packageId?.message)}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {QUICK_EXPIRY.map((q) => (
+          <Button key={q.key} type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applyQuick(q)}>
+            {t(`platform.admins.sub.quick.${q.key}`, q.label)}
+          </Button>
+        ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -130,6 +151,32 @@ function SubscriptionForm({ target, onDone }: { target: SubscriptionTarget; onDo
           </div>
         ) : null}
       </div>
+      {mode === 'fixed' ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="sub-amount">{t('platform.admins.sub.amount', 'Payment amount (৳)')}</Label>
+            <Input
+              id="sub-amount"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder={t('platform.admins.sub.amountHint', 'Blank = package price')}
+              {...register('amount')}
+            />
+            {err(errors.amount?.message)}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="sub-via">{t('platform.admins.sub.paidVia', 'Paid via')}</Label>
+            <select id="sub-via" className={selectCls} {...register('paidVia')}>
+              {PAID_VIA_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
           {t('common.cancel', 'Cancel')}

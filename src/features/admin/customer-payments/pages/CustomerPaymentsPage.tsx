@@ -282,11 +282,18 @@ export function CustomerPaymentsPage() {
       <PageHeader
         title={t('admin.customerPayments.list.title', 'Customer Payments')}
         subtitle={t('admin.customerPayments.list.subtitle', 'Subscriber collection ledger — mobile wallets, cash handovers and bank deposits')}
-        breadcrumb={[
-          { label: t('admin.customerPayments.list.breadcrumbAdmin', 'Admin'), url: '/admin/dashboard' },
-          { label: t('admin.customerPayments.list.breadcrumbPop', 'POP Suite') },
-          { label: t('admin.customerPayments.list.title', 'Customer Payments') },
-        ]}
+        breadcrumb={
+          paymentsBase.startsWith('/platform')
+            ? [
+                { label: t('platform.breadcrumb', 'Platform'), url: '/platform/dashboard' },
+                { label: t('admin.customerPayments.list.title', 'Customer Payments') },
+              ]
+            : [
+                { label: t('admin.customerPayments.list.breadcrumbAdmin', 'Admin'), url: '/admin/dashboard' },
+                { label: t('admin.customerPayments.list.breadcrumbPop', 'POP Suite') },
+                { label: t('admin.customerPayments.list.title', 'Customer Payments') },
+              ]
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Can menu="reports" action="read">

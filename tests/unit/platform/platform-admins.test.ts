@@ -1,3 +1,4 @@
+import { expiryInfo, paymentState, trialDaysLeft } from '@/features/platform/admins/lib/subscription-state';
 import { describe, expect, it } from 'vitest';
 import {
   adminCreateSchema,
@@ -22,9 +23,21 @@ describe('platform admin schemas', () => {
   });
 
   it('lets edit keep the password blank but rejects a short new one', () => {
-    const base = { name: 'Alpha Admin', email: 'a@b.co', username: '' };
-    expect(adminEditSchema.safeParse({ ...base, password: '' }).success).toBe(true);
-    expect(adminEditSchema.safeParse({ ...base, password: 'abc' }).success).toBe(false);
+    const base = {
+      name: 'Alpha Admin',
+      email: 'a@b.co',
+      username: '',
+      mobile: '01700000000',
+      address: 'Dhaka',
+      areaId: '',
+      autoDisconnect: false,
+    };
+    const parse = (password: string, confirmPassword = password) =>
+      adminEditSchema.safeParse({ ...base, password, confirmPassword }).success;
+    expect(parse('')).toBe(true);
+    expect(parse('abc')).toBe(false);
+    expect(parse('long-enough')).toBe(true);
+    expect(parse('long-enough', 'different-1')).toBe(false);
   });
 
   it('rejects an expiry before the renewal date', () => {
@@ -34,6 +47,8 @@ describe('platform admin schemas', () => {
       willExpire: '2026-11-01T10:00',
       subscriptionMode: 'fixed',
       trialEndsAt: '',
+      amount: '',
+      paidVia: 'Manual',
     });
     expect(r.success).toBe(false);
     expect(r.success ? null : r.error.issues[0].path).toEqual(['willExpire']);
@@ -46,26 +61,24 @@ describe('subscription payload', () => {
     expect(toDateTimeLocal('2026-12-01 09:30:00')).toBe('2026-12-01T09:30');
     expect(toDateTimeLocal('2026-12-01')).toBe('2026-12-01T00:00');
     expect(toDateTimeLocal(null)).toBe('');
-    const fixed = toSubscriptionPayload({
-      packageId: '2',
-      lastRenewed: '2026-12-01T00:00',
-      willExpire: '2027-01-01T23:59',
-      subscriptionMode: 'fixed',
-      trialEndsAt: '',
-    });
+    const fixed = toSubscriptionPayload(fixedValues());
     expect(fixed).toEqual({
       package_id: '2',
       last_renewed: '2026-12-01 00:00:00',
       will_expire: '2027-01-01 23:59:00',
       subscription_mode: 'fixed',
+      paid_via: 'Manual',
     });
-    const trial = toSubscriptionPayload({ ...fixedValues(), subscriptionMode: 'trial', trialEndsAt: '' });
+    expect(toSubscriptionPayload({ ...fixedValues(), amount: '750', paidVia: 'bKash' })).toMatchObject({ amount: '750', paid_via: 'bKash' });
+    const trial = toSubscriptionPayload({ ...fixedValues(), subscriptionMode: 'trial', amount: '750' });
     expect(trial.trial_ends_at).toBe('2027-01-01 23:59:00');
+    expect(trial).not.toHaveProperty('amount');
+    expect(trial).not.toHaveProperty('paid_via');
   });
 });
 
 function fixedValues() {
-  return { packageId: '2', lastRenewed: '2026-12-01T00:00', willExpire: '2027-01-01T23:59', subscriptionMode: 'fixed' as const, trialEndsAt: '' };
+  return { packageId: '2', lastRenewed: '2026-12-01T00:00', willExpire: '2027-01-01T23:59', subscriptionMode: 'fixed' as const, trialEndsAt: '', amount: '', paidVia: 'Manual' };
 }
 
 describe('mapAdminDetails (contract N3)', () => {
@@ -116,5 +129,28 @@ describe('system logs / database mappers', () => {
     expect(db).toMatchObject({ database: 'isp', totalTables: 2, totalRowsLabel: '1,000', totalSize: '5 MB' });
     expect(db.tables[0].rowsLabel).toBe('900');
     expect(db.backups[0].name).toBe('b.sql.gz');
+  });
+});
+
+describe('Second Admins subscription columns', () => {
+  const now = new Date('2026-06-15T12:00:00').getTime();
+  const row = (subscriptionStatus: string | null, willExpire: string | null, trialEndsAt: string | null) => ({
+    subscriptionStatus,
+    willExpire,
+    trialEndsAt,
+  });
+
+  it('labels the payment state the way the PHP list does', () => {
+    expect(paymentState(row('active', '2026-07-15 12:00:00', null), now)).toBe('paid');
+    expect(paymentState(row('trialing', '2026-07-15 12:00:00', '2026-06-20 12:00:00'), now)).toBe('trial');
+    expect(paymentState(row('suspended', null, '2026-06-01 12:00:00'), now)).toBe('trial_expired');
+    expect(paymentState(row('active', '2026-06-01 12:00:00', null), now)).toBe('expired');
+    expect(paymentState(row(null, null, null), now)).toBe('none');
+  });
+
+  it('counts the days left or since expiry', () => {
+    expect(expiryInfo(row('active', '2026-06-18 12:00:00', null), now)).toMatchObject({ expired: false, days: 3 });
+    expect(expiryInfo(row('active', '2026-06-13 12:00:00', null), now)).toMatchObject({ expired: true, days: 2 });
+    expect(trialDaysLeft(row('trialing', null, '2026-06-29 12:00:00'), now)).toBe(14);
   });
 });

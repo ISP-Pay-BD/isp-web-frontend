@@ -158,6 +158,12 @@ function mapTenant(r: Raw): PlatformTenantDetail {
 function mapAdmin(r: Raw): PlatformAdminUser {
   const a = camelizeKeys<Raw>(r);
   return {
+    totalCustomers: num(a.totalCustomers),
+    activeCustomers: num(a.activeCustomers),
+    inactiveCustomers: num(a.inactiveCustomers),
+    routerCount: num(a.routerCount),
+    connStatus: a.connStatus === 'conn' || a.connStatus === 'disconn' ? a.connStatus : null,
+    autoDisconnect: Boolean(a.autoDisconnect),
     id: str(a.id),
     name: str(a.name),
     email: str(a.email),
@@ -480,7 +486,7 @@ export const platformService = {
     page<PlatformAdminUser, AdminListSummary>('/v1/platform/admins', params, mapAdmin, (raw) => {
       const s = (raw.summary ?? {}) as Raw;
       return { total: num(s.total), active: num(s.active), superAdmins: num(s.super_admins), linked: num(s.linked) };
-    }),
+    }, signal),
 
   impersonateAdmin: (id: string) => http.post<ImpersonationResult>(`/v1/platform/admins/${id}/impersonate`, {}),
 

@@ -141,6 +141,12 @@ export interface TenantHealth {
 }
 
 export interface PlatformAdminUser {
+  totalCustomers: number;
+  activeCustomers: number;
+  inactiveCustomers: number;
+  routerCount: number;
+  connStatus: 'conn' | 'disconn' | null;
+  autoDisconnect: boolean;
   id: string;
   name: string;
   email: string;

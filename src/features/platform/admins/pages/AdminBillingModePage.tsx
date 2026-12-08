@@ -15,6 +15,7 @@ import { formatBdt, formatCount } from '@/lib/format';
 import { useAdminBilling, useUpdateAdminBilling } from '@/features/platform/shared/hooks/use-platform-catalog';
 import { useTranslations } from '@/i18n/locale-context';
 import { intervalUnit, planTypeLabel, statusLabel } from '../lib/labels';
+import { WalletAdjustCard } from '../components/WalletAdjustCard';
 
 export function AdminBillingModePage() {
   const t = useTranslations();
@@ -169,6 +170,8 @@ export function AdminBillingModePage() {
           </CardContent>
         </Card>
       </div>
+
+      <WalletAdjustCard adminId={id} />
 
       <ConfirmDialog
         open={Boolean(confirm)}

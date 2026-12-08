@@ -1,21 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { CalendarClock, Download, Eye, LogIn, MoreVertical, Pencil, Plus, Power, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
+import { CalendarClock, Download, Eye, Link2, LogIn, MoreVertical, Network, Pencil, Plus, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { platformService } from '@/lib/api/services/platform.service';
-import { transformBackendAuthUser } from '@/lib/api/adapters/auth.adapter';
-import { startImpersonation } from '@/lib/auth/start-impersonation';
-import { PlatformPageHeader, platformDate, platformDateTime } from '@/features/platform/shared';
+import { PlatformPageHeader, platformDateTime } from '@/features/platform/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   DropdownMenu,
@@ -28,20 +26,29 @@ import { DataTable } from '@/features/shared/data-table';
 import type { PlatformAdminUser } from '@/features/platform/types';
 import { useTranslations } from '@/i18n/locale-context';
 import { planTypeLabel, statusLabel } from '../lib/labels';
+import { expiryInfo, paymentState, trialDaysLeft } from '../lib/subscription-state';
+import { AdminListFilters, EMPTY_ADMIN_FILTERS, type AdminFilters } from '../components/AdminListFilters';
+import { AdminRoutersDialog } from '../components/AdminRoutersDialog';
+import { MaintenanceBanner } from '../components/MaintenanceBanner';
 import { AdminFormDialog } from '../components/AdminFormDialog';
+import { LoginAsAdminDialog } from '../components/LoginAsAdminDialog';
+import { useLoginAsAdmin } from '../hooks/use-login-as-admin';
 import { AdminSubscriptionDialog, type SubscriptionTarget } from '../components/AdminSubscriptionDialog';
 import { useDeleteAdmin, useExportActiveCustomers, useSetAdminStatus } from '../hooks/use-admin-management';
 
-const selectClass = 'h-9 rounded-md border border-input bg-background px-3 text-xs';
+const STICKY_KEY = 'ipb_admins_sticky_action';
 
 export function AdminsListPage() {
   const t = useTranslations();
-  const router = useRouter();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState('');
-  const [status, setStatus] = useState('');
+  const [filters, setFilters] = useState<AdminFilters>(EMPTY_ADMIN_FILTERS);
+  const [sticky, setSticky] = useState(true);
+  const [routersTarget, setRoutersTarget] = useState<PlatformAdminUser | null>(null);
+  useEffect(() => {
+    setSticky(window.localStorage.getItem(STICKY_KEY) !== 'false');
+  }, []);
   const [loginTarget, setLoginTarget] = useState<PlatformAdminUser | null>(null);
   const [formTarget, setFormTarget] = useState<PlatformAdminUser | 'new' | null>(null);
   const [subTarget, setSubTarget] = useState<SubscriptionTarget | null>(null);
@@ -52,186 +59,303 @@ export function AdminsListPage() {
   const exportCsv = useExportActiveCustomers();
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['platform', 'admins', 'list', { page, pageSize, search, role, status }],
-    queryFn: ({ signal }) => platformService.getAdmins({ page, perPage: pageSize, search, role, status }, signal),
+    queryKey: ['platform', 'admins', 'list', { page, pageSize, search, ...filters }],
+    queryFn: ({ signal }) => platformService.getAdmins({ page, perPage: pageSize, search, ...filters }, signal),
     placeholderData: keepPreviousData,
   });
 
-  const impersonate = useMutation({
-    mutationFn: async (admin: PlatformAdminUser) => {
-      const result = await platformService.impersonateAdmin(admin.id);
-      const user = transformBackendAuthUser({
-        user_id: result.user_id,
-        name: result.name,
-        email: result.email,
-        mobile: result.mobile,
-        role: result.role,
-        status: result.status,
-        tenant_id: result.tenant_id ?? undefined,
-        permissions: result.permissions,
-      });
-      return startImpersonation({ accessToken: result.access_token, displayName: user.name, returnTo: '/platform/admins', user });
-    },
-    onSuccess: (user) => {
-      toast.success(t('platform.admins.list.signedInAs', 'Signed in as {name}', { name: user.name }));
-      router.replace('/admin/dashboard');
-    },
-    onSettled: () => setLoginTarget(null),
-  });
+  const impersonate = useLoginAsAdmin(() => setLoginTarget(null));
 
-  const columns = useMemo<LegacyColumnDef<PlatformAdminUser, unknown>[]>(
-    () => [
+  const copySubscriptionLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/admin/subscription`);
+      toast.success(t('platform.admins.list.linkCopied', 'Subscription link copied'));
+    } catch {
+      toast.error(t('platform.admins.list.copyFailed', 'Could not copy the link'));
+    }
+  };
+
+  const exportCustomers = (format: 'csv' | 'xlsx', adminId?: string) =>
+    exportCsv.mutate(
+      { adminId, format },
+      { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) },
+    );
+
+  const deleteSelected = async (selected: PlatformAdminUser[]) => {
+    let deleted = 0;
+    let failed = 0;
+    for (const admin of selected.filter((a) => a.role === 'admin')) {
+      try {
+        await deleteAdmin.mutateAsync(admin.id);
+        deleted += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    if (deleted) toast.success(t('platform.admins.list.bulkDeleted', '{n} admin(s) deleted', { n: deleted }));
+    if (failed) toast.error(t('platform.admins.list.bulkFailed', '{n} admin(s) could not be deleted', { n: failed }));
+  };
+
+  const columns = useMemo<LegacyColumnDef<PlatformAdminUser, unknown>[]>(() => {
+    const tenantOnly = (a: PlatformAdminUser, node: ReactNode) =>
+      a.role === 'admin' ? node : <span className="text-muted-foreground">—</span>;
+    const pill = (ok: boolean, yes: string, no: string) => (
+      <Badge variant="outline" tone={ok ? 'success' : 'danger'}>
+        {ok ? yes : no}
+      </Badge>
+    );
+    const paymentLabel = {
+      paid: t('platform.admins.filters.paid', 'Paid'),
+      trial: t('platform.admins.filters.trial', 'Trial'),
+      trial_expired: t('platform.admins.list.trialExpired', 'Trial expired'),
+      expired: t('platform.admins.list.expired', 'Expired'),
+      none: '—',
+    };
+    const iconButton = 'h-8 w-8 p-0';
+
+    return [
+      {
+        id: 'serial',
+        header: '#',
+        size: 50,
+        enableSorting: false,
+        meta: { mobile: 'hide' },
+        cell: ({ row }) => <span className="text-muted-foreground">{(page - 1) * pageSize + row.index + 1}</span>,
+      },
+      { accessorKey: 'id', header: t('platform.admins.list.colId', 'ID'), size: 80, cell: ({ row }) => <span className="font-mono">{row.original.id}</span> },
       {
         accessorKey: 'name',
-        header: t('platform.admins.list.colAdmin', 'Admin'),
-        size: 240,
+        header: t('platform.admins.list.colName', 'Name'),
+        size: 170,
         enableHiding: false,
-        cell: ({ row }) => (
-          <div>
-            <div className="font-medium">{row.original.name}</div>
-            {row.original.organizationName ? (
-              <div className="text-xs text-foreground/80">{row.original.organizationName}</div>
-            ) : null}
-            <div className="text-xs text-muted-foreground">{row.original.email}</div>
-            <div className="text-xs font-mono text-muted-foreground">{row.original.phone}</div>
-          </div>
-        ),
+        meta: { mobile: 'title' },
+        cell: ({ row }) => {
+          const days = trialDaysLeft(row.original);
+          return (
+            <div className="space-y-1">
+              <div className="font-medium">{row.original.name}</div>
+              {row.original.role === 'super_admin' ? (
+                <Badge variant="outline">{t('platform.admins.list.roleSuper', 'Super admin')}</Badge>
+              ) : null}
+              {days !== null ? (
+                <Badge variant="outline" tone="info">
+                  {t('platform.admins.list.trialDays', 'Trial ({n}d)', { n: days })}
+                </Badge>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
-        accessorKey: 'role',
-        header: t('platform.admins.list.colRole', 'Role'),
-        size: 110,
-        cell: ({ row }) => (
-          <span className="capitalize">
-            {row.original.role === 'super_admin'
-              ? t('platform.admins.list.roleSuper', 'Super admin')
-              : t('platform.admins.list.roleAdmin', 'Admin')}
-          </span>
-        ),
-      },
-      {
-        id: 'tenant',
-        accessorFn: (row) => row.tenantSlug ?? '',
-        header: t('platform.admins.list.colPortal', 'Portal'),
-        size: 150,
+        id: 'company',
+        accessorFn: (row) => row.organizationName ?? '',
+        header: t('platform.admins.list.colCompany', 'Company'),
+        size: 170,
         cell: ({ row }) =>
           row.original.tenantId ? (
-            <Link href={`/platform/tenants/${row.original.tenantId}`} className="text-primary hover:underline font-mono text-xs">
-              {row.original.tenantSlug}
+            <Link href={`/platform/tenants/${row.original.tenantId}`} className="hover:text-primary hover:underline">
+              <div className="font-medium">{row.original.organizationName ?? '—'}</div>
+              <div className="text-muted-foreground font-mono">{row.original.tenantSlug}</div>
             </Link>
           ) : (
             <span className="text-muted-foreground">—</span>
           ),
       },
       {
-        accessorKey: 'packageName',
-        header: t('platform.admins.list.colPackage', 'Package'),
+        accessorKey: 'totalCustomers',
+        header: t('platform.admins.list.colCustomers', 'Customers'),
         size: 150,
         cell: ({ row }) =>
-          row.original.role === 'admin' ? (
-            <div className="text-xs">
-              <div>{row.original.packageName ?? t('platform.admins.list.noPackage', 'No package')}</div>
-              {row.original.planType ? (
-                <div className="text-xs uppercase text-muted-foreground">{planTypeLabel(t, row.original.planType)}</div>
+          tenantOnly(
+            row.original,
+            <div className="space-y-0.5">
+              <div className="font-semibold">{row.original.totalCustomers}</div>
+              <div className="text-emerald-600">{t('platform.admins.list.activeCount', '{n} active', { n: row.original.activeCustomers })}</div>
+              {row.original.inactiveCustomers > 0 ? (
+                <div className="text-rose-600">{t('platform.admins.list.inactiveCount', '{n} inactive', { n: row.original.inactiveCustomers })}</div>
               ) : null}
-            </div>
-          ) : (
-            <span className="text-muted-foreground">—</span>
+            </div>,
           ),
       },
       {
-        accessorKey: 'subscriptionStatus',
-        header: t('platform.admins.list.colSubscription', 'Subscription'),
-        size: 150,
+        accessorKey: 'packageName',
+        header: t('platform.admins.list.colPackage', 'Package'),
+        size: 140,
+        cell: ({ row }) =>
+          tenantOnly(
+            row.original,
+            <div>
+              <div>{row.original.packageName ?? t('platform.admins.list.noPackage', 'No package')}</div>
+              {row.original.planType ? (
+                <div className="text-muted-foreground uppercase">{planTypeLabel(t, row.original.planType)}</div>
+              ) : null}
+            </div>,
+          ),
+      },
+      { accessorKey: 'phone', header: t('platform.admins.list.colMobile', 'Mobile'), size: 130, cell: ({ row }) => <span className="font-mono">{row.original.phone || '—'}</span> },
+      { accessorKey: 'email', header: t('platform.admins.list.colEmail', 'Email'), size: 200, cell: ({ row }) => <span className="break-all">{row.original.email}</span> },
+      {
+        accessorKey: 'createdAt',
+        header: t('platform.admins.list.colRegistered', 'Registered'),
+        size: 140,
+        cell: ({ row }) => (row.original.createdAt ? platformDateTime(row.original.createdAt) : '—'),
+      },
+      {
+        accessorKey: 'willExpire',
+        header: t('platform.admins.list.colExpire', 'Expire date'),
+        size: 160,
         cell: ({ row }) => {
-          const a = row.original;
-          if (a.role !== 'admin') return <span className="text-muted-foreground">—</span>;
-          const trial = a.trialEndsAt && new Date(a.trialEndsAt.replace(' ', 'T')) > new Date();
+          const info = expiryInfo(row.original);
+          if (row.original.role !== 'admin' || !info) return <span className="text-muted-foreground">—</span>;
           return (
-            <div className="text-xs">
-              <Badge variant="outline" className="capitalize text-xs">
-                {trial ? statusLabel(t, 'trial') : a.subscriptionStatus ? statusLabel(t, a.subscriptionStatus) : t('platform.admins.list.unknown', 'unknown')}
-              </Badge>
-              {a.willExpire ? <div className="mt-0.5 text-xs text-muted-foreground">{t('platform.admins.list.until', 'until {date}', { date: platformDate(a.willExpire) })}</div> : null}
+            <div>
+              <div className={info.expired ? 'text-rose-600' : info.days <= 3 ? 'text-amber-600' : 'text-emerald-600'}>
+                {platformDateTime(info.value)}
+              </div>
+              <div className="text-muted-foreground">
+                {info.expired
+                  ? t('platform.admins.list.expiredAgo', 'Expired ({n}d ago)', { n: info.days })
+                  : t('platform.admins.list.daysLeft', '{n} day(s) left', { n: info.days })}
+              </div>
             </div>
           );
         },
       },
       {
+        id: 'payment',
+        header: t('platform.admins.list.colPayment', 'Payment'),
+        size: 120,
+        cell: ({ row }) => {
+          const state = paymentState(row.original);
+          return tenantOnly(
+            row.original,
+            <Badge variant="outline" tone={state === 'paid' ? 'success' : state === 'trial' ? 'info' : 'danger'}>
+              {paymentLabel[state]}
+            </Badge>,
+          );
+        },
+      },
+      {
+        accessorKey: 'autoDisconnect',
+        header: t('platform.admins.form.autoDisconnect', 'Auto disconnect'),
+        size: 130,
+        cell: ({ row }) =>
+          tenantOnly(row.original, pill(row.original.autoDisconnect, t('platform.admins.list.yes', 'Yes'), t('platform.admins.list.no', 'No'))),
+      },
+      {
+        accessorKey: 'connStatus',
+        header: t('platform.admins.list.colConn', 'Conn. status'),
+        size: 130,
+        cell: ({ row }) =>
+          tenantOnly(
+            row.original,
+            pill(row.original.connStatus === 'conn', t('platform.admins.filters.connected', 'Connected'), t('platform.admins.filters.disconnected', 'Disconnected')),
+          ),
+      },
+      {
         accessorKey: 'status',
         header: t('platform.admins.list.colAccount', 'Account'),
-        size: 90,
-        cell: ({ row }) => (
-          <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'} className="capitalize text-xs">
-            {statusLabel(t, row.original.status)}
-          </Badge>
-        ),
+        size: 130,
+        meta: { mobile: 'status' },
+        cell: ({ row }) => {
+          const a = row.original;
+          const active = a.status === 'active';
+          return (
+            <div className="flex items-center gap-2">
+              {a.role === 'admin' ? (
+                <Switch
+                  checked={active}
+                  disabled={setAdminStatus.isPending}
+                  aria-label={active ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
+                  // Disabling asks first; enabling is instant, as in the old panel.
+                  onCheckedChange={(on) =>
+                    on
+                      ? setAdminStatus.mutate(
+                          { id: a.id, status: 'active' },
+                          { onSuccess: () => toast.success(t('platform.admins.list.statusSaved', 'Account status updated')) },
+                        )
+                      : setStatusTarget(a)
+                  }
+                />
+              ) : null}
+              <span className="capitalize">{statusLabel(t, a.status)}</span>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'lastLoginAt',
         header: t('platform.admins.list.colLastLogin', 'Last Login'),
         size: 140,
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-muted-foreground">
             {row.original.lastLoginAt ? platformDateTime(row.original.lastLoginAt) : t('platform.admins.list.neverLogin', 'Never recorded')}
           </span>
         ),
       },
       {
         id: 'actions',
-        header: '',
-        size: 230,
+        header: t('platform.admins.list.colAction', 'Action'),
+        size: 150,
         enableHiding: false,
+        enableSorting: false,
         cell: ({ row }) => {
           const a = row.original;
           if (a.role !== 'admin') return null;
+          const details = t('platform.admins.list.details', 'Details');
+          const copy = t('platform.admins.list.copyLink', 'Copy subscription link');
+          const subscription = t('platform.admins.sub.title', 'Update subscription');
+          const loginAs = t('platform.admins.list.loginAs', 'Login as');
+          const edit = t('common.edit', 'Edit');
+          const routers = t('platform.admins.routers.title', 'Routers');
           return (
-            <div className="flex justify-end gap-1.5">
-              <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" render={<Link href={`/platform/admins/${a.id}/billing`} />}>
-                <Wallet className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
+            <div className="flex w-[124px] flex-wrap gap-1">
+              <Button size="sm" variant="outline" className={iconButton} aria-label={details} title={details} render={<Link href={`/platform/admins/${a.id}`} />}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" variant="outline" className={iconButton} aria-label={copy} title={copy} onClick={copySubscriptionLink}>
+                <Link2 className="h-3.5 w-3.5" />
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 px-2 text-xs"
+                className={iconButton}
+                aria-label={subscription}
+                title={subscription}
+                onClick={() => setSubTarget({ id: a.id, name: a.name, packageId: a.packageId, willExpire: a.willExpire, trialEndsAt: a.trialEndsAt })}
+              >
+                <CalendarClock className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className={iconButton}
+                aria-label={loginAs}
+                title={a.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : loginAs}
                 disabled={a.status !== 'active' || impersonate.isPending}
                 onClick={() => setLoginTarget(a)}
-                title={a.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : undefined}
               >
-                <LogIn className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.loginAs', 'Login as')}
+                <LogIn className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" variant="outline" className={iconButton} aria-label={edit} title={edit} onClick={() => setFormTarget(a)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" variant="outline" className={iconButton} aria-label={routers} title={routers} onClick={() => setRoutersTarget(a)}>
+                <Network className="h-3.5 w-3.5" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
-                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label={t('platform.admins.list.moreActions', 'More actions')}>
+                    <Button size="sm" variant="ghost" className={iconButton} aria-label={t('platform.admins.list.moreActions', 'More actions')}>
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   }
                 />
                 <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/platform/admins/${a.id}`} />}>
-                    <Eye className="h-3.5 w-3.5" /> {t('platform.admins.list.details', 'Details')}
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/platform/admins/${a.id}/billing`} />}>
+                    <Wallet className="h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setFormTarget(a)}>
-                    <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-xs"
-                    onClick={() =>
-                      setSubTarget({ id: a.id, name: a.name, packageId: a.packageId, willExpire: a.willExpire, trialEndsAt: a.trialEndsAt })
-                    }
-                  >
-                    <CalendarClock className="h-3.5 w-3.5" /> {t('platform.admins.sub.title', 'Update subscription')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setStatusTarget(a)}>
-                    <Power className="h-3.5 w-3.5" />{' '}
-                    {a.status === 'active' ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-xs"
-                    disabled={exportCsv.isPending}
-                    onClick={() => exportCsv.mutate(a.id, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
-                  >
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => exportCustomers('xlsx', a.id)}>
                     <Download className="h-3.5 w-3.5" /> {t('platform.admins.export.button', 'Export active customers')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -244,9 +368,10 @@ export function AdminsListPage() {
           );
         },
       },
-    ],
-    [impersonate.isPending, exportCsv, t],
-  );
+    ];
+    // The action handlers only close over stable setters and mutate functions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pageSize, impersonate.isPending, setAdminStatus.isPending, t]);
 
   if (isLoading) return <PageSkeleton variant="table" rows={5} />;
   if (error || !data) {
@@ -273,14 +398,23 @@ export function AdminsListPage() {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={exportCsv.isPending}
-              onClick={() => exportCsv.mutate(undefined, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
-            >
-              <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.all', 'Export active customers')}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="outline" size="sm" disabled={exportCsv.isPending}>
+                    <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.all', 'Export active customers')}
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => exportCustomers('xlsx')}>
+                  {t('platform.admins.export.excel', 'Download Excel (.xlsx)')}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer text-xs" onClick={() => exportCustomers('csv')}>
+                  {t('platform.admins.export.csv', 'Download CSV (.csv)')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button variant="outline" size="sm" render={<Link href="/platform/admins/packages" />}>
               {t('platform.admins.list.adminPackages', 'Admin Packages')}
             </Button>
@@ -290,6 +424,8 @@ export function AdminsListPage() {
           </div>
         }
       />
+
+      <MaintenanceBanner />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-border/60 bg-card">
@@ -330,10 +466,35 @@ export function AdminsListPage() {
         </Card>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AdminListFilters
+          value={filters}
+          onChange={(next) => {
+            setFilters(next);
+            setPage(1);
+          }}
+        />
+        <label className="flex items-center gap-2 text-xs font-medium">
+          <input
+            type="checkbox"
+            className="accent-primary h-4 w-4"
+            checked={sticky}
+            onChange={(e) => {
+              setSticky(e.target.checked);
+              window.localStorage.setItem(STICKY_KEY, String(e.target.checked));
+            }}
+          />
+          {t('platform.admins.list.stickyAction', 'Sticky action')}
+        </label>
+      </div>
+
       <DataTable urlState
         columns={columns}
         data={data.items}
         getRowId={(row) => row.id}
+        enableRowSelection
+        onDeleteSelected={deleteSelected}
+        stickyLastColumn={sticky}
         searchPlaceholder={t('platform.admins.list.searchPlaceholder', 'Search name, email, phone...')}
         server={{
           page,
@@ -350,48 +511,11 @@ export function AdminsListPage() {
             setPage(1);
           },
         }}
-        toolbarActions={
-          <div className="flex gap-2">
-            <select
-              aria-label={t('platform.admins.list.filterRole', 'Filter by role')}
-              className={selectClass}
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">{t('platform.admins.list.allRoles', 'All roles')}</option>
-              <option value="admin">{t('platform.admins.list.tenantAdmins', 'Tenant admins')}</option>
-              <option value="super_admin">{t('platform.admins.list.superAdmins', 'Super admins')}</option>
-            </select>
-            <select
-              aria-label={t('platform.admins.list.filterStatus', 'Filter by status')}
-              className={selectClass}
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">{t('platform.admins.list.allAccounts', 'All accounts')}</option>
-              <option value="active">{t('status.active', 'Active')}</option>
-              <option value="inactive">{t('status.inactive', 'Inactive')}</option>
-            </select>
-          </div>
-        }
         emptyTitle={t('platform.admins.list.emptyTitle', 'No admins found')}
         emptyDescription={t('platform.admins.list.emptyHint', 'No admin accounts match your filters.')}
       />
 
-      <ConfirmDialog
-        open={Boolean(loginTarget)}
-        onOpenChange={(open) => !open && setLoginTarget(null)}
-        title={loginTarget ? t('platform.admins.list.loginTitle', 'Login as {name}?', { name: loginTarget.name }) : t('platform.admins.list.loginAsAdmin', 'Login as admin')}
-        description={t('platform.admins.list.loginDesc', "You will act inside this tenant's admin portal with a short-lived session (no refresh). Password, profile and payment-gateway changes are blocked, and the action is audit-logged. Your super-admin session ends — sign in again afterwards to return.")}
-        confirmLabel={impersonate.isPending ? t('platform.admins.list.signingIn', 'Signing in…') : t('platform.admins.list.loginAsAdmin', 'Login as admin')}
-        onConfirm={() => loginTarget && impersonate.mutate(loginTarget)}
-      />
+      <LoginAsAdminDialog target={loginTarget} login={impersonate} onClose={() => setLoginTarget(null)} />
 
       <AdminFormDialog
         open={formTarget !== null}
@@ -399,6 +523,7 @@ export function AdminsListPage() {
         admin={formTarget === 'new' ? null : formTarget}
       />
       <AdminSubscriptionDialog target={subTarget} onClose={() => setSubTarget(null)} />
+      <AdminRoutersDialog admin={routersTarget} onClose={() => setRoutersTarget(null)} />
       <ConfirmDialog
         open={Boolean(statusTarget)}
         onOpenChange={(open) => !open && setStatusTarget(null)}

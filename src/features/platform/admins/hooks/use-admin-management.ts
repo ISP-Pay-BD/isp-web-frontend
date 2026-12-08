@@ -86,8 +86,19 @@ export function useUpdateAdminSubscription() {
   });
 }
 
+export function useAdjustAdminWallet(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (body: { amount: string; description: string }) => adminsApi.adjustWallet(id, body),
+    // The balance also shows on the billing page, whose query sits outside adminKeys.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['platform'] }),
+  });
+}
+
 export function useExportActiveCustomers() {
   return useMutation({
-    mutationFn: (adminId?: string) => adminsApi.exportActiveCustomers(adminId),
+    mutationFn: ({ adminId, format }: { adminId?: string; format: 'csv' | 'xlsx' }) =>
+      adminsApi.exportActiveCustomers(adminId, format),
   });
 }
