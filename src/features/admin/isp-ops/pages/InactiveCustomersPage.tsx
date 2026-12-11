@@ -31,6 +31,7 @@ import type { Customer, CustomerListFilters } from '@/features/admin/customers/t
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/status';
 import { useTranslations } from '@/i18n/locale-context';
 import { useServerTable } from '../hooks/use-server-table';
+import { Can } from '@/components/shared/Can';
 
 /**
  * Inactive = still within the paid cycle but the account is switched off
@@ -140,14 +141,16 @@ export function InactiveCustomersPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 border-border/80 text-xs hover:bg-muted/80"
-              onClick={() => setSmsTargets([row.original.id])}
-            >
-              <Send className="h-3 w-3 text-primary" /> {t('admin.ops.inactive.outreach', 'Outreach')}
-            </Button>
+            <Can code="Sms.Bulk">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 border-border/80 text-xs hover:bg-muted/80"
+                onClick={() => setSmsTargets([row.original.id])}
+              >
+                <Send className="h-3 w-3 text-primary" /> {t('admin.ops.inactive.outreach', 'Outreach')}
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -182,24 +185,28 @@ export function InactiveCustomersPage() {
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={exportMutation.isPending}
-              onClick={() => exportMutation.mutate(listFilters)}
-              className="text-xs h-8 border-border/80 hover:bg-accent"
-            >
-              <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
-              {exportMutation.isPending ? t('admin.customers.list.exporting', 'Exporting…') : t('admin.customers.list.export', 'Export')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={rows.length === 0}
-              onClick={() => setSmsTargets(rows.map((r) => r.id))}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
-            >
-              <Send className="h-3.5 w-3.5" /> {t('admin.customers.expiredPage.smsPage', 'SMS This Page')}
-            </Button>
+            <Can code="Customers.Export">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportMutation.isPending}
+                onClick={() => exportMutation.mutate(listFilters)}
+                className="text-xs h-8 border-border/80 hover:bg-accent"
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+                {exportMutation.isPending ? t('admin.customers.list.exporting', 'Exporting…') : t('admin.customers.list.export', 'Export')}
+              </Button>
+            </Can>
+            <Can code="Sms.Bulk">
+              <Button
+                size="sm"
+                disabled={rows.length === 0}
+                onClick={() => setSmsTargets(rows.map((r) => r.id))}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
+              >
+                <Send className="h-3.5 w-3.5" /> {t('admin.customers.expiredPage.smsPage', 'SMS This Page')}
+              </Button>
+            </Can>
           </div>
         }
       />

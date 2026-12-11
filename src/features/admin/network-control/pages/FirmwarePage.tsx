@@ -36,6 +36,7 @@ import {
   type Rollout,
   type RolloutStatus,
 } from '../types';
+import { Can } from '@/lib/permissions';
 
 export function FirmwarePage() {
   const { t } = useLocale();
@@ -136,26 +137,30 @@ export function FirmwarePage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.edit', 'Edit')}
-              onClick={() => {
-                setEditing(row.original);
-                setImageOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.delete', 'Delete')}
-              disabled={row.original.rollouts > 0}
-              onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="text-destructive h-4 w-4" />
-            </Button>
+            <Can code="NetworkControl.Edit">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setImageOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="NetworkControl.Edit">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.delete', 'Delete')}
+                disabled={row.original.rollouts > 0}
+                onClick={() => setDeleting(row.original)}
+              >
+                <Trash2 className="text-destructive h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -214,23 +219,27 @@ export function FirmwarePage() {
         ]}
         actions={
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setEditing(null);
-                setImageOpen(true);
-              }}
-            >
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t('admin.networkControl.firmware.addImage', 'Register firmware')}
-            </Button>
-            <Button
-              onClick={() => setRolloutOpen(true)}
-              disabled={!images.data?.some((i) => i.active)}
-            >
-              <Rocket className="mr-1.5 h-4 w-4" />
-              {t('admin.networkControl.firmware.newRollout', 'New rollout')}
-            </Button>
+            <Can code="NetworkControl.Edit">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditing(null);
+                  setImageOpen(true);
+                }}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t('admin.networkControl.firmware.addImage', 'Register firmware')}
+              </Button>
+            </Can>
+            <Can code="NetworkControl.Edit">
+              <Button
+                onClick={() => setRolloutOpen(true)}
+                disabled={!images.data?.some((i) => i.active)}
+              >
+                <Rocket className="mr-1.5 h-4 w-4" />
+                {t('admin.networkControl.firmware.newRollout', 'New rollout')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -313,31 +322,37 @@ export function FirmwarePage() {
                         {t('admin.networkControl.firmware.devices', 'Routers')}
                       </Button>
                       {r.status === 'running' || r.status === 'scheduled' ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={action.isPending}
-                          onClick={() => run(r.id, 'pause')}
-                        >
-                          <Pause className="mr-1.5 h-3.5 w-3.5" />
-                          {t('admin.networkControl.rollout.pause', 'Pause')}
-                        </Button>
+                        <Can code="NetworkControl.Edit">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={action.isPending}
+                            onClick={() => run(r.id, 'pause')}
+                          >
+                            <Pause className="mr-1.5 h-3.5 w-3.5" />
+                            {t('admin.networkControl.rollout.pause', 'Pause')}
+                          </Button>
+                        </Can>
                       ) : null}
                       {r.status === 'paused' ? (
-                        <Button
-                          size="sm"
-                          disabled={action.isPending}
-                          onClick={() => run(r.id, 'resume')}
-                        >
-                          <Play className="mr-1.5 h-3.5 w-3.5" />
-                          {t('admin.networkControl.rollout.resume', 'Resume')}
-                        </Button>
+                        <Can code="NetworkControl.Edit">
+                          <Button
+                            size="sm"
+                            disabled={action.isPending}
+                            onClick={() => run(r.id, 'resume')}
+                          >
+                            <Play className="mr-1.5 h-3.5 w-3.5" />
+                            {t('admin.networkControl.rollout.resume', 'Resume')}
+                          </Button>
+                        </Can>
                       ) : null}
                       {r.status !== 'completed' && r.status !== 'cancelled' ? (
-                        <Button size="sm" variant="ghost" onClick={() => setCancelling(r)}>
-                          <Ban className="text-destructive mr-1.5 h-3.5 w-3.5" />
-                          {t('admin.networkControl.rollout.cancel', 'Cancel')}
-                        </Button>
+                        <Can code="NetworkControl.Edit">
+                          <Button size="sm" variant="ghost" onClick={() => setCancelling(r)}>
+                            <Ban className="text-destructive mr-1.5 h-3.5 w-3.5" />
+                            {t('admin.networkControl.rollout.cancel', 'Cancel')}
+                          </Button>
+                        </Can>
                       ) : null}
                     </div>
                   </CardContent>

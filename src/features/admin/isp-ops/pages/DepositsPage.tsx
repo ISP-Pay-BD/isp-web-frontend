@@ -68,6 +68,8 @@ import {
   type Deposit,
   type DepositStatus,
 } from '../hooks/use-billing-config';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 type StatusFilter = 'all' | DepositStatus;
 
@@ -258,13 +260,15 @@ export function DepositsPage() {
           { label: t('admin.ops.deposits.crumb', 'Deposits') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => setEditing('new')}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" /> {t('admin.ops.deposits.record', 'Record Deposit')}
-          </Button>
+          <Can code="Deposits.Manage">
+            <Button
+              size="sm"
+              onClick={() => setEditing('new')}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.deposits.record', 'Record Deposit')}
+            </Button>
+          </Can>
         }
       />
 
@@ -408,6 +412,7 @@ function DepositSheet({ id, onClose, onEdit }: { id: number | null; onClose: () 
   const t = useTranslations();
   const detail = useDepositDetail(id);
   const { settle, remove } = useDepositMutations();
+  const canManage = useCan()('Deposits.Manage');
   const [note, setNote] = useState('');
   const [confirm, setConfirm] = useState<'refund' | 'adjust' | 'delete' | null>(null);
   const d = detail.data;
@@ -494,7 +499,7 @@ function DepositSheet({ id, onClose, onEdit }: { id: number | null; onClose: () 
               </div>
             </Card>
 
-            {d.status === 'held' && (
+            {canManage && d.status === 'held' && (
               <div className="space-y-2">
                 <label htmlFor="dep-settle-note" className="text-xs font-semibold text-foreground">
                   {t('admin.ops.deposits.settleNote', 'Note for refund / adjustment (optional)')}

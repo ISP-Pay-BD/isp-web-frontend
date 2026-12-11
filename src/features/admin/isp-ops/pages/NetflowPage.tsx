@@ -42,6 +42,7 @@ import { OptionSelect } from '../components/NetOpsControls';
 
 import { formatCount } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 const TALKER_SORTS: readonly TalkerSort[] = ['total', 'rx', 'tx'];
 const gb = (mb: number) => (mb / 1024).toFixed(2);
@@ -221,17 +222,19 @@ export function NetflowPage() {
             <Button variant="ghost" size="sm" onClick={() => setSelectedTalker(row.original)} className="h-8 gap-1 px-2 text-xs font-medium text-primary hover:bg-primary/10">
               <Eye className="h-3.5 w-3.5" /> {t('admin.ops.netflow.inspect', 'Inspect')}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!row.original.routerId || disconnect.isPending}
-              onClick={() => setDisconnectTarget(row.original)}
-              className="h-8 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10"
-              title={t('admin.ops.netflow.disconnectLive', 'Disconnect the live PPPoE session')}
-              aria-label={t('admin.ops.netflow.disconnectLive', 'Disconnect the live PPPoE session')}
-            >
-              <PowerOff className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Routers.Control">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!row.original.routerId || disconnect.isPending}
+                onClick={() => setDisconnectTarget(row.original)}
+                className="h-8 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10"
+                title={t('admin.ops.netflow.disconnectLive', 'Disconnect the live PPPoE session')}
+                aria-label={t('admin.ops.netflow.disconnectLive', 'Disconnect the live PPPoE session')}
+              >
+                <PowerOff className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -467,14 +470,16 @@ export function NetflowPage() {
                 </div>
               </Card>
 
-              <Button
-                variant="outline"
-                disabled={!selectedTalker.routerId || disconnect.isPending}
-                onClick={() => setDisconnectTarget(selectedTalker)}
-                className="w-full text-xs h-9 border-border/80 hover:bg-accent gap-1.5"
-              >
-                <PowerOff className="h-3.5 w-3.5 text-destructive" /> {t('admin.ops.netflow.disconnectCoa', 'Disconnect live session (CoA)')}
-              </Button>
+              <Can code="Routers.Control">
+                <Button
+                  variant="outline"
+                  disabled={!selectedTalker.routerId || disconnect.isPending}
+                  onClick={() => setDisconnectTarget(selectedTalker)}
+                  className="w-full text-xs h-9 border-border/80 hover:bg-accent gap-1.5"
+                >
+                  <PowerOff className="h-3.5 w-3.5 text-destructive" /> {t('admin.ops.netflow.disconnectCoa', 'Disconnect live session (CoA)')}
+                </Button>
+              </Can>
             </>
           )}
         </SheetContent>

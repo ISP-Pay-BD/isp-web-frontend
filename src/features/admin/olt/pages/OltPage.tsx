@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/format/date';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 function OltHealthBar({ online, total }: { online: number; total: number }) {
   const pct = total > 0 ? Math.round((online / total) * 100) : 0;
@@ -292,41 +293,47 @@ export function OltPage() {
               >
                 <Zap className="h-3.5 w-3.5 text-amber-500" />
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 hover:bg-orange-500/10"
-                title={olt.syncSupported ? t('admin.olt.page.resetLine', 'Reset / refresh line') : noDriver}
-                aria-label={olt.syncSupported ? t('admin.olt.page.resetLine', 'Reset / refresh line') : noDriver}
-                disabled={!olt.syncSupported}
-                onClick={() => setRebootTarget(olt)}
-              >
-                <RotateCw className="h-3.5 w-3.5 text-orange-500" />
-              </Button>
+              <Can code="Olt.Edit">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 hover:bg-orange-500/10"
+                  title={olt.syncSupported ? t('admin.olt.page.resetLine', 'Reset / refresh line') : noDriver}
+                  aria-label={olt.syncSupported ? t('admin.olt.page.resetLine', 'Reset / refresh line') : noDriver}
+                  disabled={!olt.syncSupported}
+                  onClick={() => setRebootTarget(olt)}
+                >
+                  <RotateCw className="h-3.5 w-3.5 text-orange-500" />
+                </Button>
+              </Can>
               <div className="w-px h-4 bg-border mx-0.5" />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 hover:bg-muted"
-                title={t('admin.olt.page.edit', 'Edit OLT')}
-                aria-label={t('admin.olt.page.edit', 'Edit OLT')}
-                onClick={() => {
-                  setSelectedOlt(olt);
-                  setModalOpen(true);
-                }}
-              >
-                <Edit className="h-3.5 w-3.5 text-muted-foreground" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 hover:bg-destructive/10"
-                title={t('admin.olt.page.delete', 'Delete OLT')}
-                aria-label={t('admin.olt.page.delete', 'Delete OLT')}
-                onClick={() => setDeleteTarget(olt)}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-destructive" />
-              </Button>
+              <Can code="Olt.Edit">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 hover:bg-muted"
+                  title={t('admin.olt.page.edit', 'Edit OLT')}
+                  aria-label={t('admin.olt.page.edit', 'Edit OLT')}
+                  onClick={() => {
+                    setSelectedOlt(olt);
+                    setModalOpen(true);
+                  }}
+                >
+                  <Edit className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+              </Can>
+              <Can code="Olt.Delete">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 hover:bg-destructive/10"
+                  title={t('admin.olt.page.delete', 'Delete OLT')}
+                  aria-label={t('admin.olt.page.delete', 'Delete OLT')}
+                  onClick={() => setDeleteTarget(olt)}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -370,17 +377,19 @@ export function OltPage() {
               {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               {t('admin.olt.page.export', 'Export Directory')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setSelectedOlt(null);
-                setModalOpen(true);
-              }}
-              className="h-9"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('admin.olt.page.onboard', 'Onboard New OLT')}
-            </Button>
+            <Can code="Olt.Create">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setSelectedOlt(null);
+                  setModalOpen(true);
+                }}
+                className="h-9"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {t('admin.olt.page.onboard', 'Onboard New OLT')}
+              </Button>
+            </Can>
           </div>
         }
       />

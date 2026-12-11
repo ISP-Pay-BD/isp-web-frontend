@@ -139,7 +139,7 @@ export function CashbookPage() {
             <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting} className="text-xs h-8">
               {exporting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />} {t('admin.ops.cashbook.exportCsv', 'Export CSV')}
             </Button>
-            <Can menu="customer_payment" action="create">
+            <Can code="Payments.Collect">
               <Button size="sm" className="text-xs h-8 gap-1.5" render={<Link href="/admin/customer-payments/new" />}><Plus className="h-3.5 w-3.5" /> {t('admin.ops.cashbook.recordPayment', 'Record payment')}</Button>
             </Can>
           </div>

@@ -6,20 +6,11 @@ import {
 } from '@/lib/auth/session-cookie';
 import {
   canAccessPath,
+  getExpiredRedirect,
   isRoleAllowedForPrefix,
 } from '@/lib/auth/route-access';
-import type { UserRole } from '@/types/auth';
 
 const PROTECTED_PREFIXES = ['/customer', '/admin', '/platform', '/employee'];
-
-function resolveAdminRole(pathname: string, cookieRole: UserRole): boolean {
-  if (!pathname.startsWith('/admin')) return true;
-  return (
-    cookieRole === 'admin' ||
-    cookieRole === 'resellerAdmin' ||
-    cookieRole === 'employee'
-  );
-}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -39,17 +30,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/403', request.url));
   }
 
-  if (!resolveAdminRole(pathname, session.role)) {
-    return NextResponse.redirect(new URL('/403', request.url));
-  }
-
   const access = canAccessPath(session.role, session.status, pathname);
   if (!access.allowed) {
     if (access.reason === 'expired') {
-      const expiredUrl = new URL(
-        session.role === 'user' ? '/customer/subscription' : '/admin/subscription',
-        request.url,
-      );
+      const expiredUrl = new URL(getExpiredRedirect(session.role), request.url);
       expiredUrl.searchParams.set('expired', '1');
       return NextResponse.redirect(expiredUrl);
     }

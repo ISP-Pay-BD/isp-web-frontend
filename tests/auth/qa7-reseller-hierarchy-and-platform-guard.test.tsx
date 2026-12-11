@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AdminHierarchyPage } from '@/features/admin/hierarchy/pages/AdminHierarchyPage';
+import { useAccessStore } from '@/stores/access-store';
 
 const mockReplace = vi.fn();
 
@@ -39,7 +40,10 @@ const authState = {
 };
 
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (selector: (s: typeof authState) => unknown) => selector(authState),
+  useAuthStore: Object.assign((selector: (s: typeof authState) => unknown) => selector(authState), {
+    subscribe: () => () => {},
+  }),
+  registerAuthHandlers: () => {},
 }));
 
 vi.mock('@/hooks/use-auth-hydrated', () => ({
@@ -60,6 +64,7 @@ describe('QA7: reseller hierarchy & platform route guard', () => {
     authState.user = { id: '1002', role: 'resellerAdmin', status: 'active' };
     authState.isAuthenticated = true;
     authState.authReady = true;
+    useAccessStore.setState({ portal: 'reseller' });
   });
 
   it('passes signed-in reseller user.id instead of hardcoded pop_uttara', () => {
@@ -77,6 +82,7 @@ describe('QA7: reseller hierarchy & platform route guard', () => {
 
   it('passes scope=admin and undefined resellerId for tenant admin', () => {
     authState.user = { id: '1001', role: 'admin', status: 'active' };
+    useAccessStore.setState({ portal: 'admin' });
     render(<AdminHierarchyPage />);
     const el = screen.getByTestId('hierarchy-explorer');
     expect(el.getAttribute('data-scope')).toBe('admin');

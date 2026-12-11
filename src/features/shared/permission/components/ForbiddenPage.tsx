@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ShieldOff, ArrowLeft, LogIn } from 'lucide-react';
+import { ShieldOff, ArrowLeft, LogIn, LogOut } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
 import { ROLE_HOME } from '@/lib/auth/route-access';
@@ -10,6 +11,8 @@ import { useTranslations } from '@/i18n/locale-context';
 export function ForbiddenPage() {
   const t = useTranslations();
   const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const router = useRouter();
   const home = user ? (ROLE_HOME[user.role] ?? '/login') : '/login';
 
   return (
@@ -36,7 +39,19 @@ export function ForbiddenPage() {
             <LogIn className="mr-2 h-4 w-4" />
             {t('shared.permission.forbidden.signIn', 'Sign in')}
           </Button>
-        ) : null}
+        ) : (
+          // An account with no permission at all is also refused its dashboard: leave a way out.
+          <Button
+            variant="outline"
+            onClick={() => {
+              logout();
+              router.push('/login');
+            }}
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            {t('common.header.logout', 'Log out')}
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -55,7 +55,6 @@ export const queryKeys = {
     inventoryPurchases: (params?: Record<string, unknown>) => ['admin', 'inventory-purchases', params] as const,
     reports: (type: string, params?: Record<string, unknown>) => ['admin', 'reports', type, params] as const,
     whatsappSettings: ['admin', 'whatsapp-settings'] as const,
-    userAccess: ['admin', 'user-access'] as const,
   },
   employee: {
     dashboard: ['employee', 'dashboard'] as const,

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
 import { systemApi } from '../api/system.api';
+import { Can } from '@/lib/permissions';
 
 const KEY = ['platform', 'system', 'database'] as const;
 
@@ -51,10 +52,12 @@ export function DatabaseBackupsPanel() {
     <Card className="border-border/60">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="text-sm">{t('platform.system.db.title', 'Database & backups')}</CardTitle>
-        <Button size="sm" disabled={exportNow.isPending} onClick={() => exportNow.mutate()}>
-          {exportNow.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <DatabaseBackup className="mr-1.5 h-3.5 w-3.5" />}
-          {exportNow.isPending ? t('platform.system.db.exporting', 'Exporting…') : t('platform.system.db.export', 'Export now')}
-        </Button>
+        <Can code="Platform.Monitor.Manage">
+          <Button size="sm" disabled={exportNow.isPending} onClick={() => exportNow.mutate()}>
+            {exportNow.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <DatabaseBackup className="mr-1.5 h-3.5 w-3.5" />}
+            {exportNow.isPending ? t('platform.system.db.exporting', 'Exporting…') : t('platform.system.db.export', 'Export now')}
+          </Button>
+        </Can>
       </CardHeader>
       <CardContent className="space-y-4">
         {db.isError ? (
@@ -82,14 +85,18 @@ export function DatabaseBackupsPanel() {
                     <span className="flex-1 break-all font-mono">{b.name}</span>
                     <span className="text-muted-foreground">{b.size}</span>
                     <span className="text-muted-foreground">{b.createdAt}</span>
-                    <Button size="sm" variant="ghost" className="h-7 px-2" disabled={download.isPending} onClick={() => download.mutate(b.name)}>
-                      <Download className="h-3.5 w-3.5" />
-                      <span className="sr-only">{t('platform.system.logs.download', 'Download')}</span>
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => setDeleteTarget(b.name)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span className="sr-only">{t('common.delete', 'Delete')}</span>
-                    </Button>
+                    <Can code="Platform.Monitor.Manage">
+                      <Button size="sm" variant="ghost" className="h-7 px-2" disabled={download.isPending} onClick={() => download.mutate(b.name)}>
+                        <Download className="h-3.5 w-3.5" />
+                        <span className="sr-only">{t('platform.system.logs.download', 'Download')}</span>
+                      </Button>
+                    </Can>
+                    <Can code="Platform.Monitor.Manage">
+                      <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => setDeleteTarget(b.name)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="sr-only">{t('common.delete', 'Delete')}</span>
+                      </Button>
+                    </Can>
                   </div>
                 ))
               )}

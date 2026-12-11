@@ -25,8 +25,11 @@ import { ApiError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatDate, formatDateTime, formatBdtWithSymbol } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 export function WalletPage() {
+  const can = useCan();
   const t = useTranslations();
   const { data: wallet, isLoading, isError, error, isFetching, refetch } = useWallet();
   const [txFilters, setTxFilters] = useState<WalletTxFilters>({ page: 1, pageSize: 20, type: 'all', search: '' });
@@ -162,10 +165,12 @@ export function WalletPage() {
             <RotateCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             {t('admin.wallet.refresh', 'Refresh')}
           </Button>
-          <Button onClick={openTopup} className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20">
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {t('admin.wallet.topUp', 'Top Up Wallet')}
-          </Button>
+          <Can code="Wallet.Manage">
+            <Button onClick={openTopup} className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20">
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {t('admin.wallet.topUp', 'Top Up Wallet')}
+            </Button>
+          </Can>
         </div>
       </PageHero>
 
@@ -223,10 +228,12 @@ export function WalletPage() {
             {wallet.isPayg ? (
               <p className="mt-1 text-xs text-muted-foreground">{t('admin.wallet.billedFromWallet', 'Billed from this wallet')}</p>
             ) : (
-              <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={() => setConfirmPayg(true)} disabled={switchPayg.isPending}>
-                {switchPayg.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
-                {t('admin.wallet.switchPayg', 'Switch to Pay-As-You-Go')}
-              </Button>
+              <Can code="Wallet.Manage">
+                <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={() => setConfirmPayg(true)} disabled={switchPayg.isPending}>
+                  {switchPayg.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                  {t('admin.wallet.switchPayg', 'Switch to Pay-As-You-Go')}
+                </Button>
+              </Can>
             )}
           </div>
         </div>
@@ -238,10 +245,12 @@ export function WalletPage() {
                 <h2 className="font-semibold text-sm text-foreground flex items-center gap-2"><Puzzle className="h-4 w-4 text-primary" /> {t('nav.addons', 'Add-ons')}</h2>
                 <p className="text-xs text-muted-foreground">{t('admin.wallet.addonsHint', 'Billed with your next cycle charge')}</p>
               </div>
-              <Button size="sm" disabled={!addonsDirty || saveAddons.isPending} onClick={() => saveAddons.mutate(chosen, { onSuccess: () => setAddons(null) })}>
-                {saveAddons.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                {t('admin.wallet.saveAddons', 'Save add-ons')}
-              </Button>
+              <Can code="Wallet.Manage">
+                <Button size="sm" disabled={!addonsDirty || saveAddons.isPending} onClick={() => saveAddons.mutate(chosen, { onSuccess: () => setAddons(null) })}>
+                  {saveAddons.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  {t('admin.wallet.saveAddons', 'Save add-ons')}
+                </Button>
+              </Can>
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {wallet.addonCatalog.map((a) => (
@@ -249,6 +258,7 @@ export function WalletPage() {
                   <span className="flex items-center gap-2">
                     <Checkbox
                       checked={chosen.includes(a.key)}
+                      disabled={!can('Wallet.Manage')}
                       onCheckedChange={(v) => setAddons((cur) => {
                         const base = cur ?? wallet.chosenAddons;
                         return v ? Array.from(new Set([...base, a.key])) : base.filter((k) => k !== a.key);

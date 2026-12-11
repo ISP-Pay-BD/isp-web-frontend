@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
@@ -162,10 +163,12 @@ function LiveDashboard({ routerId, routerName }: { routerId: string; routerName:
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t('admin.hotspot.dashboard.sessionOptions', 'Session Options')}</DropdownMenuLabel>
-                <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setKick(row.original)}>
-                  <UserX className="h-3.5 w-3.5 mr-2" />
-                  {t('admin.hotspot.dashboard.disconnectSession', 'Disconnect Session')}
-                </DropdownMenuItem>
+                <Can code="Hotspot.Edit">
+                  <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setKick(row.original)}>
+                    <UserX className="h-3.5 w-3.5 mr-2" />
+                    {t('admin.hotspot.dashboard.disconnectSession', 'Disconnect Session')}
+                  </DropdownMenuItem>
+                </Can>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>

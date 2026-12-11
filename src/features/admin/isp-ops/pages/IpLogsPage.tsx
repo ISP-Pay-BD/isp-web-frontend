@@ -20,6 +20,7 @@ import { useServerTable } from '../hooks/use-server-table';
 import { OptionSelect, fmtDateTime } from '../components/NetOpsControls';
 
 import { formatCount } from '@/lib/format';
+import { Can } from '@/components/shared/Can';
 
 /**
  * Compliance IP log: which subscriber held which IP, and when. Built from
@@ -127,20 +128,24 @@ export function IpLogsPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.ops.ipLogs.refresh', 'Refresh')}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => capture.mutate()} disabled={capture.isPending} className="border-border/80 hover:bg-accent text-xs h-9 gap-1.5">
-              <Radar className={cn('h-3.5 w-3.5', capture.isPending && 'animate-pulse')} />
-              {capture.isPending ? t('admin.ops.ipLogs.capturing', 'Reading routers…') : t('admin.ops.ipLogs.capture', 'Capture Now')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => exportCsv.mutate(filters)}
-              disabled={exportCsv.isPending || rows.length === 0}
-              className="border-border/80 hover:bg-accent text-xs h-9 gap-1.5"
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-400" />
-              {exportCsv.isPending ? t('admin.ops.ipLogs.exporting', 'Exporting…') : t('admin.ops.ipLogs.exportCsv', 'Export CSV')}
-            </Button>
+            <Can code="Compliance.Export">
+              <Button variant="outline" size="sm" onClick={() => capture.mutate()} disabled={capture.isPending} className="border-border/80 hover:bg-accent text-xs h-9 gap-1.5">
+                <Radar className={cn('h-3.5 w-3.5', capture.isPending && 'animate-pulse')} />
+                {capture.isPending ? t('admin.ops.ipLogs.capturing', 'Reading routers…') : t('admin.ops.ipLogs.capture', 'Capture Now')}
+              </Button>
+            </Can>
+            <Can code="Compliance.Export">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportCsv.mutate(filters)}
+                disabled={exportCsv.isPending || rows.length === 0}
+                className="border-border/80 hover:bg-accent text-xs h-9 gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-400" />
+                {exportCsv.isPending ? t('admin.ops.ipLogs.exporting', 'Exporting…') : t('admin.ops.ipLogs.exportCsv', 'Export CSV')}
+              </Button>
+            </Can>
           </div>
         }
       />

@@ -46,6 +46,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
 import { customerStatusLabel } from '../lib/labels';
+import { Can } from '@/components/shared/Can';
 
 const DAYS_BUCKET: Record<string, string | undefined> = {
   all: undefined,
@@ -184,19 +185,23 @@ export function ExpiredCustomersPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1.5">
-            <Button size="sm" className="h-9 gap-1 bg-primary text-xs text-primary-foreground hover:bg-primary/90" render={<Link href={`/admin/customer-payments/new?customerId=${row.original.id}`} />}>
-              <Zap className="h-3 w-3" /> {t('admin.customers.expiredPage.recharge', 'Recharge')}
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-9 w-9 border-border/80 hover:bg-muted/80"
-              aria-label={t('admin.customers.expiredPage.smsTo', 'Send SMS to {name}', { name: row.original.name })}
-              title={t('admin.customers.expiredPage.sendSms', 'Send SMS')}
-              onClick={() => setSmsTargets([row.original.id])}
-            >
-              <Send className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Payments.Collect">
+              <Button size="sm" className="h-9 gap-1 bg-primary text-xs text-primary-foreground hover:bg-primary/90" render={<Link href={`/admin/customer-payments/new?customerId=${row.original.id}`} />}>
+                <Zap className="h-3 w-3" /> {t('admin.customers.expiredPage.recharge', 'Recharge')}
+              </Button>
+            </Can>
+            <Can code="Sms.Bulk">
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-9 w-9 border-border/80 hover:bg-muted/80"
+                aria-label={t('admin.customers.expiredPage.smsTo', 'Send SMS to {name}', { name: row.original.name })}
+                title={t('admin.customers.expiredPage.sendSms', 'Send SMS')}
+                onClick={() => setSmsTargets([row.original.id])}
+              >
+                <Send className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
         meta: { mobile: 'actions' },
@@ -232,24 +237,28 @@ export function ExpiredCustomersPage() {
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={exportMutation.isPending}
-              onClick={() => exportMutation.mutate(listFilters)}
-              className="text-xs h-9 border-border/80 hover:bg-accent"
-            >
-              <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
-              {exportMutation.isPending ? t('admin.customers.expiredPage.exporting', 'Exporting…') : t('admin.customers.expiredPage.export', 'Export')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={rows.length === 0}
-              onClick={() => setSmsTargets(rows.map((c) => c.id))}
-              className="bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs h-9 gap-1.5 shadow-sm"
-            >
-              <Send className="h-3.5 w-3.5" /> {t('admin.customers.expiredPage.smsPage', 'SMS This Page')}
-            </Button>
+            <Can code="Customers.Export">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportMutation.isPending}
+                onClick={() => exportMutation.mutate(listFilters)}
+                className="text-xs h-9 border-border/80 hover:bg-accent"
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+                {exportMutation.isPending ? t('admin.customers.expiredPage.exporting', 'Exporting…') : t('admin.customers.expiredPage.export', 'Export')}
+              </Button>
+            </Can>
+            <Can code="Sms.Bulk">
+              <Button
+                size="sm"
+                disabled={rows.length === 0}
+                onClick={() => setSmsTargets(rows.map((c) => c.id))}
+                className="bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs h-9 gap-1.5 shadow-sm"
+              >
+                <Send className="h-3.5 w-3.5" /> {t('admin.customers.expiredPage.smsPage', 'SMS This Page')}
+              </Button>
+            </Can>
           </div>
         }
       />

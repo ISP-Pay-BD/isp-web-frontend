@@ -147,8 +147,7 @@ export function buildUplinkColumns(
       enableSorting: false,
       cell: ({ row }) => (
         <Can
-          menu="routers"
-          action="update"
+          code="Routers.Edit"
           fallback={
             <span className="text-muted-foreground text-xs">
               {row.original.isEnabled
@@ -187,35 +186,37 @@ export function buildUplinkColumns(
         );
         return (
           <div className="flex items-center justify-end gap-0.5">
-            {icon(
-              t('admin.uplinks.action.check', 'Check now'),
-              () => a.onCheck(u),
-              <RefreshCw
-                className={cn('text-primary h-4 w-4', a.checkingId === u.id && 'animate-spin')}
-              />,
-              a.checkingId === u.id,
-            )}
-            {icon(
-              t('admin.uplinks.action.testAlert', 'Send test alert'),
-              () => a.onTestAlert(u),
-              <BellRing
-                className={cn('h-4 w-4 text-amber-500', a.alertingId === u.id && 'animate-pulse')}
-              />,
-              a.alertingId === u.id,
-            )}
+            <Can code="Routers.Test">
+              {icon(
+                t('admin.uplinks.action.check', 'Check now'),
+                () => a.onCheck(u),
+                <RefreshCw
+                  className={cn('text-primary h-4 w-4', a.checkingId === u.id && 'animate-spin')}
+                />,
+                a.checkingId === u.id,
+              )}
+              {icon(
+                t('admin.uplinks.action.testAlert', 'Send test alert'),
+                () => a.onTestAlert(u),
+                <BellRing
+                  className={cn('h-4 w-4 text-amber-500', a.alertingId === u.id && 'animate-pulse')}
+                />,
+                a.alertingId === u.id,
+              )}
+            </Can>
             {icon(
               t('admin.uplinks.action.logs', 'Incident log'),
               () => a.onLogs(u),
               <History className="text-muted-foreground h-4 w-4" />,
             )}
-            <Can menu="routers" action="update">
+            <Can code="Routers.Edit">
               {icon(
                 t('admin.uplinks.action.edit', 'Edit'),
                 () => a.onEdit(u),
                 <Edit className="text-muted-foreground h-4 w-4" />,
               )}
             </Can>
-            <Can menu="routers" action="delete">
+            <Can code="Routers.Delete">
               {icon(
                 t('admin.uplinks.action.delete', 'Delete'),
                 () => a.onDelete(u),

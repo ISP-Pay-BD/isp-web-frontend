@@ -23,8 +23,6 @@ import { usePurchaseDoc } from '../hooks/use-purchase-docs';
 import { useBillPayments, useVoidBillPayment } from '../hooks/use-purchase-bills';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { RecordPaymentDialog } from './RecordPaymentDialog';
-
-const MENU = 'inventory_purchess';
 const kindLabel = (t: ReturnType<typeof useTranslations>, kind: PurchaseDocKind) =>
   kind === 'bill' ? t('admin.purchase.detail.kindBill', 'Purchase Bill') : t('admin.purchase.detail.kindRequisition', 'Requisition');
 
@@ -187,7 +185,7 @@ function PaymentsSection({ rid }: { rid: string }) {
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-foreground">{t('admin.purchase.detail.paymentHistory', 'Payment History')}</h4>
         {info && info.dueAmount > 0 ? (
-          <Can menu={MENU} action="create">
+          <Can code="Purchase.Edit">
             <Button type="button" size="sm" className="h-8" onClick={() => setPaying(true)}>
               <CreditCard className="mr-1.5 h-3.5 w-3.5" />
               {t('admin.purchase.detail.recordPayment', 'Record Payment')}
@@ -239,7 +237,7 @@ function PaymentsSection({ rid }: { rid: string }) {
                       {formatBdtWithSymbol(p.amount)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Can menu={MENU} action="delete">
+                      <Can code="Purchase.Delete">
                         <Button
                           type="button"
                           variant="ghost"

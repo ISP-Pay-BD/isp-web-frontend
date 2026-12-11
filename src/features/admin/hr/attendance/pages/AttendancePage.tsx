@@ -118,9 +118,11 @@ export function AttendancePage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Button variant="ghost" size="icon" className="hover:bg-primary/10 hover:text-primary" onClick={() => handleOpenEdit(row.original)} title={t('admin.hr.attendance.edit', 'Edit attendance')} aria-label={t('admin.hr.attendance.editFor', 'Edit attendance for {name}', { name: row.original.employeeName || row.original.employeeId })}>
-              <Edit3 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Attendance.Edit">
+              <Button variant="ghost" size="icon" className="hover:bg-primary/10 hover:text-primary" onClick={() => handleOpenEdit(row.original)} title={t('admin.hr.attendance.edit', 'Edit attendance')} aria-label={t('admin.hr.attendance.editFor', 'Edit attendance for {name}', { name: row.original.employeeName || row.original.employeeId })}>
+                <Edit3 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -201,7 +203,7 @@ export function AttendancePage() {
         server={table.server(total)}
         toolbarActions={
           <>
-            <Can menu="employee_attendance" action="read">
+            <Can code="Attendance.Export">
               <Button
                 variant="outline"
                 size="sm"

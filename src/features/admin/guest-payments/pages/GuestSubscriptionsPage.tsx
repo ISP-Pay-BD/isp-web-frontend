@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -105,25 +106,29 @@ export function GuestSubscriptionsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.edit', 'Edit')}
-              onClick={() => {
-                setEditing(row.original);
-                setFormOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.delete', 'Delete')}
-              onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="text-destructive h-4 w-4" />
-            </Button>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setFormOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.delete', 'Delete')}
+                onClick={() => setDeleting(row.original)}
+              >
+                <Trash2 className="text-destructive h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -203,15 +208,17 @@ export function GuestSubscriptionsPage() {
           { label: 'Subscriptions' },
         ]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.guestPay.subs.addPlan', 'Add subscription plan')}
-          </Button>
+          <Can code="GuestWifi.Configure">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.guestPay.subs.addPlan', 'Add subscription plan')}
+            </Button>
+          </Can>
         }
       />
       <GuestNav />

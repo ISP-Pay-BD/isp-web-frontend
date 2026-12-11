@@ -14,6 +14,7 @@ import { WatchNav } from '../components/WatchNav';
 import { useAlertSettings, useSaveAlertSettings } from '../hooks/useNetworkWatch';
 import { timeOrNull } from '../utils';
 import type { AlertSettings } from '../types';
+import { Can } from '@/lib/permissions';
 
 const DEFAULTS: AlertSettings = {
   alertEnabled: true,
@@ -223,9 +224,11 @@ export function AlertSettingsPage() {
             ) : null}
           </Section>
           <div>
-            <Button type="submit" disabled={save.isPending || settings.isLoading}>
-              {t('common.save', 'Save')}
-            </Button>
+            <Can code="NetworkWatch.Edit">
+              <Button type="submit" disabled={save.isPending || settings.isLoading}>
+                {t('common.save', 'Save')}
+              </Button>
+            </Can>
           </div>
         </form>
       )}

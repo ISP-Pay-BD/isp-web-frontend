@@ -108,7 +108,7 @@ export function PackagesPage() {
           { label: t('nav.packages', 'Packages') },
         ]}
         actions={
-          <Can menu="packages" action="create">
+          <Can code="Packages.Create">
             <Button
               size="sm"
               onClick={openCreate}

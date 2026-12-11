@@ -23,6 +23,7 @@ import { formatDateTime } from '@/lib/format/date';
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
 import Link from 'next/link';
+import { Can } from '@/lib/permissions';
 
 // leaflet is browser-only (touches window/document): load the shared map on the client only.
 const GeoMap = dynamic(() => import('@/components/shared/GeoMap').then((m) => m.GeoMap), {
@@ -439,20 +440,22 @@ export function NetworkDiagramPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
-                <Button
-                  size="sm"
-                  onClick={() => handleSync()}
-                  disabled={sync.isPending || isRefreshing}
-                  title={
-                    selectedOlt && !canSync
-                      ? t('admin.network.diagram.syncUnsupported', 'No sync driver on this server for {brand}', { brand: selectedOlt.brand })
-                      : undefined
-                  }
-                  className="gap-1.5 font-semibold"
-                >
-                  <RefreshCw className={`h-4 w-4 ${sync.isPending || isRefreshing ? 'animate-spin' : ''}`} />
-                  {sync.isPending ? t('admin.network.diagram.syncing', 'Syncing…') : t('admin.network.diagram.refreshSync', 'Refresh Sync')}
-                </Button>
+                <Can code="Olt.Edit">
+                  <Button
+                    size="sm"
+                    onClick={() => handleSync()}
+                    disabled={sync.isPending || isRefreshing}
+                    title={
+                      selectedOlt && !canSync
+                        ? t('admin.network.diagram.syncUnsupported', 'No sync driver on this server for {brand}', { brand: selectedOlt.brand })
+                        : undefined
+                    }
+                    className="gap-1.5 font-semibold"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${sync.isPending || isRefreshing ? 'animate-spin' : ''}`} />
+                    {sync.isPending ? t('admin.network.diagram.syncing', 'Syncing…') : t('admin.network.diagram.refreshSync', 'Refresh Sync')}
+                  </Button>
+                </Can>
                 <Button
                   size="sm"
                   variant={autoRefresh ? 'secondary' : 'outline'}

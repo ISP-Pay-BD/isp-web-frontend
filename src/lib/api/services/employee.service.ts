@@ -88,7 +88,7 @@ export const employeeService = {
     }
   },
   advances: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/advances', params, { signal }),
-  requestAdvance: (body: { amount: number; reason: string }) =>
+  requestAdvance: (body: { amount_cents: number; reason: string; deduct_month?: string }) =>
     http.post<RawRow>('/v1/employee-portal/advances', body),
 
   attendance: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/attendance', params, { signal }),

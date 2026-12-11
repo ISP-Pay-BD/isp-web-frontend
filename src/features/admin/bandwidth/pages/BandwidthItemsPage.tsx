@@ -32,6 +32,7 @@ import type { BandwidthCatalogItem, BandwidthCategory } from '../types';
 import { FieldError, OptionSelect } from '../components/OptionSelect';
 import { activeLabel, applyServerErrors, downloadCsv, isoDay, type Translate } from '../utils';
 import { itemFormSchema, type ItemFormValues } from '../schemas';
+import { Can } from '@/components/shared/Can';
 
 const itemSearchFilter = (row: LegacyRow<BandwidthCatalogItem>, _columnId: string, filterValue: unknown) => {
   const q = String(filterValue ?? '').toLowerCase().trim();
@@ -130,12 +131,16 @@ export function BandwidthItemsPage() {
         size: 90,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setDialog({ mode: 'edit', item: row.original })}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="BandwidthBuy.Edit">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setDialog({ mode: 'edit', item: row.original })}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthBuy.Delete">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -167,9 +172,11 @@ export function BandwidthItemsPage() {
             <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={items.length === 0} className="text-xs border-border/80 hover:bg-accent">
               <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" /> {t('admin.bandwidth.items.export', 'Export Catalogue')}
             </Button>
-            <Button size="sm" onClick={() => setDialog({ mode: 'create' })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
-              <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.items.add', 'Add Item')}
-            </Button>
+            <Can code="BandwidthBuy.Create">
+              <Button size="sm" onClick={() => setDialog({ mode: 'create' })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
+                <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.items.add', 'Add Item')}
+              </Button>
+            </Can>
           </div>
         }
       />

@@ -1,6 +1,6 @@
 import { dateLocale } from '@/lib/format';
 
-/** Backend datetimes are `YYYY-MM-DD HH:MM:SS` (server local time) — read the parts as-is, never shift timezones. */
+/** Backend datetimes are `YYYY-MM-DD HH:MM:SS` — read the parts as-is, never shift timezones (attendance mappers convert UTC to local first). */
 const RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 

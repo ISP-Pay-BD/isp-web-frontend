@@ -14,6 +14,7 @@ import type { NavItem } from '@/config/navigation';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
 import { useSaveSidebarPins, useSidebarPins, type SidebarPin, type SidebarPinInput } from '../hooks/use-sidebar-pins';
+import { Can } from '@/components/shared';
 
 const MAX_PINS = 12;
 
@@ -37,11 +38,9 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
   const save = useSaveSidebarPins();
   const nav = useFilteredNav();
   const destinations = useMemo(() => flatten(nav).filter((n) => n.href && !n.href.includes('[')), [nav]);
-  const navIdByHref = useMemo(() => new Map(destinations.map((d) => [d.href as string, d.id])), [destinations]);
-  const pinLabel = (pin: SidebarPin) => {
-    const navId = navIdByHref.get(pin.href);
-    return navId ? t(`nav.${navId}`, pin.label) : pin.label;
-  };
+  // The menu's label follows the language; a custom pin keeps its saved one.
+  const navLabelByHref = useMemo(() => new Map(destinations.map((d) => [d.href as string, d.label])), [destinations]);
+  const pinLabel = (pin: SidebarPin) => navLabelByHref.get(pin.href) ?? pin.label;
 
   // Local order only for drag/move; add/remove are saved immediately.
   const [order, setOrder] = useState<SidebarPin[] | null>(null);
@@ -111,23 +110,27 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
         actions={
           <div className="flex items-center gap-2">
             {unsavedOrder && (
-              <Button
-                onClick={() => persist(list.map(asInput), t('admin.sidebarPins.orderSaved', 'Pin order saved'))}
-                disabled={save.isPending}
-                className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm"
-              >
-                <Save className="mr-1.5 h-3.5 w-3.5" />
-                {t('admin.sidebarPins.saveOrder', 'Save New Order')}
-              </Button>
+              <Can code="Profile.Edit">
+                <Button
+                  onClick={() => persist(list.map(asInput), t('admin.sidebarPins.orderSaved', 'Pin order saved'))}
+                  disabled={save.isPending}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm"
+                >
+                  <Save className="mr-1.5 h-3.5 w-3.5" />
+                  {t('admin.sidebarPins.saveOrder', 'Save New Order')}
+                </Button>
+              </Can>
             )}
-            <Button
-              onClick={() => setIsAdding(!isAdding)}
-              disabled={saved.length >= MAX_PINS}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20"
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              {t('admin.sidebarPins.add', 'Add Shortcut')}
-            </Button>
+            <Can code="Profile.Edit">
+              <Button
+                onClick={() => setIsAdding(!isAdding)}
+                disabled={saved.length >= MAX_PINS}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                {t('admin.sidebarPins.add', 'Add Shortcut')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -157,9 +160,11 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
             <Button size="sm" variant="ghost" onClick={() => setIsAdding(false)} className="text-xs">
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button size="sm" disabled={save.isPending} onClick={() => handleAdd({ label: customLabel, href: customHref, icon: 'Pin' })} className="text-xs">
-              {t('admin.sidebarPins.saveShortcut', 'Save Shortcut')}
-            </Button>
+            <Can code="Profile.Edit">
+              <Button size="sm" disabled={save.isPending} onClick={() => handleAdd({ label: customLabel, href: customHref, icon: 'Pin' })} className="text-xs">
+                {t('admin.sidebarPins.saveShortcut', 'Save Shortcut')}
+              </Button>
+            </Can>
           </div>
         </div>
       )}
@@ -171,17 +176,18 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
           </span>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((d) => (
-              <Button
-                key={d.href}
-                size="sm"
-                variant="outline"
-                disabled={save.isPending}
-                onClick={() => handleAdd({ label: d.label, href: d.href as string, icon: d.icon, pinKey: d.id })}
-                className="text-xs h-7 border-border/70 hover:border-primary/50 hover:bg-primary/5 text-foreground"
-              >
-                <Plus className="mr-1.5 h-3 w-3 text-primary" />
-                {t(`nav.${d.id}`, d.label)}
-              </Button>
+              <Can key={d.href} code="Profile.Edit">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={save.isPending}
+                  onClick={() => handleAdd({ label: d.label, href: d.href as string, icon: d.icon, pinKey: d.id })}
+                  className="text-xs h-7 border-border/70 hover:border-primary/50 hover:bg-primary/5 text-foreground"
+                >
+                  <Plus className="mr-1.5 h-3 w-3 text-primary" />
+                  {d.label}
+                </Button>
+              </Can>
             ))}
           </div>
         </div>
@@ -226,22 +232,28 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" disabled={idx === 0} onClick={() => handleMove(idx, 'up')} aria-label={t('admin.sidebarPins.moveUp', 'Move up')}>
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" disabled={idx === list.length - 1} onClick={() => handleMove(idx, 'down')} aria-label={t('admin.sidebarPins.moveDown', 'Move down')}>
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-1"
-                    aria-label={t('admin.sidebarPins.remove', 'Remove {label}', { label: pinLabel(pin) })}
-                    disabled={save.isPending}
-                    onClick={() => handleRemove(pin)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <Can code="Profile.Edit">
+                    <Button size="icon" variant="ghost" className="h-7 w-7" disabled={idx === 0} onClick={() => handleMove(idx, 'up')} aria-label={t('admin.sidebarPins.moveUp', 'Move up')}>
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
+                  <Can code="Profile.Edit">
+                    <Button size="icon" variant="ghost" className="h-7 w-7" disabled={idx === list.length - 1} onClick={() => handleMove(idx, 'down')} aria-label={t('admin.sidebarPins.moveDown', 'Move down')}>
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
+                  <Can code="Profile.Edit">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-1"
+                      aria-label={t('admin.sidebarPins.remove', 'Remove {label}', { label: pinLabel(pin) })}
+                      disabled={save.isPending}
+                      onClick={() => handleRemove(pin)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
                 </div>
               </Reorder.Item>
             ))}
@@ -259,10 +271,12 @@ function PinsEditor({ saved }: { saved: SidebarPin[] }) {
             <Button size="sm" variant="ghost" onClick={() => setOrder(null)} className="text-xs">
               {t('admin.sidebarPins.discard', 'Discard')}
             </Button>
-            <Button size="sm" disabled={save.isPending} onClick={() => persist(list.map(asInput), t('admin.sidebarPins.orderSaved', 'Pin order saved'))} className="text-xs">
-              <Save className="mr-1.5 h-3.5 w-3.5" />
-              {t('admin.sidebarPins.saveChanges', 'Save Changes')}
-            </Button>
+            <Can code="Profile.Edit">
+              <Button size="sm" disabled={save.isPending} onClick={() => persist(list.map(asInput), t('admin.sidebarPins.orderSaved', 'Pin order saved'))} className="text-xs">
+                <Save className="mr-1.5 h-3.5 w-3.5" />
+                {t('admin.sidebarPins.saveChanges', 'Save Changes')}
+              </Button>
+            </Can>
           </div>
         </div>
       )}

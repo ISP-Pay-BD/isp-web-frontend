@@ -188,21 +188,25 @@ export function InvoicesPage() {
                     <Receipt className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
                     {t('admin.ops.invoices.posReceipt', 'POS receipt')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem disabled={smsBusy} onClick={() => remind(inv)}>
-                    <Send className="mr-2 h-3.5 w-3.5 text-sky-500" />
-                    {inv.status === 'completed' ? t('admin.ops.invoices.sendReceiptSms', 'Send receipt SMS') : t('admin.ops.invoices.sendReminderSms', 'Send SMS reminder')}
-                  </DropdownMenuItem>
+                  <Can code="Sms.Bulk">
+                    <DropdownMenuItem disabled={smsBusy} onClick={() => remind(inv)}>
+                      <Send className="mr-2 h-3.5 w-3.5 text-sky-500" />
+                      {inv.status === 'completed' ? t('admin.ops.invoices.sendReceiptSms', 'Send receipt SMS') : t('admin.ops.invoices.sendReminderSms', 'Send SMS reminder')}
+                    </DropdownMenuItem>
+                  </Can>
                   {inv.status === 'pending' ? (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setSettle({ id: inv.id, invoiceNo: inv.invoiceNo, amountBdt: inv.amountBdt, billingMonth: inv.billingMonth, customerName: inv.customerName })
-                        }
-                      >
-                        <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-500" />
-                        {t('admin.ops.invoices.recordReceived', 'Record payment received')}
-                      </DropdownMenuItem>
+                      <Can code="Payments.Edit">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setSettle({ id: inv.id, invoiceNo: inv.invoiceNo, amountBdt: inv.amountBdt, billingMonth: inv.billingMonth, customerName: inv.customerName })
+                          }
+                        >
+                          <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-500" />
+                          {t('admin.ops.invoices.recordReceived', 'Record payment received')}
+                        </DropdownMenuItem>
+                      </Can>
                     </>
                   ) : null}
                 </DropdownMenuContent>
@@ -242,12 +246,12 @@ export function InvoicesPage() {
             <Button variant="outline" size="sm" onClick={() => refetch()} className="text-xs h-8">
               <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', isFetching && 'animate-spin')} /> {t('admin.ops.invoices.refresh', 'Refresh')}
             </Button>
-            <Can menu="reports" action="read">
+            <Can code="Payments.Export">
               <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting} className="text-xs h-8">
                 {exporting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />} {t('admin.customerPayments.list.exportCsv', 'Export CSV')}
               </Button>
             </Can>
-            <Can menu="customer_payment" action="create">
+            <Can code="Payments.Collect">
               <Button size="sm" className="text-xs h-8 gap-1.5" render={<Link href="/admin/customer-payments/new" />}>
                   <Plus className="h-3.5 w-3.5" /> {t('admin.customerPayments.list.recordPayment', 'Record payment')}
                 </Button>

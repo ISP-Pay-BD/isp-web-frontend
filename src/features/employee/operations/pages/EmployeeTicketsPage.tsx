@@ -19,7 +19,6 @@ import {
 } from '@/features/employee/shared';
 import { formatDayTime } from '@/features/employee/shared/lib/datetime';
 import { useSupportTickets } from '@/features/admin/support/hooks/use-support';
-import { EmployeeAccessGate } from '../components/EmployeeAccessGate';
 
 const STATUSES = ['all', 'opened', 'processing', 'closed'] as const;
 const PAGE_SIZE = 15;
@@ -33,15 +32,13 @@ export function EmployeeTicketsPage() {
     { label: title },
   ];
   return (
-    <EmployeeAccessGate title={title} breadcrumbs={breadcrumbs} allowed={(p) => p.readTicket}>
-      <EmployeePageShell
-        title={title}
-        subtitle={t('employee.tickets.subtitle', 'Customer tickets you can see and answer.')}
-        breadcrumbs={breadcrumbs}
-      >
-        <TicketList />
-      </EmployeePageShell>
-    </EmployeeAccessGate>
+    <EmployeePageShell
+      title={title}
+      subtitle={t('employee.tickets.subtitle', 'Customer tickets you can see and answer.')}
+      breadcrumbs={breadcrumbs}
+    >
+      <TicketList />
+    </EmployeePageShell>
   );
 }
 

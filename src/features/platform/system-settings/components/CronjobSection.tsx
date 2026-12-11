@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslations } from '@/i18n/locale-context';
 import { SettingsSectionForm, type FieldGroup } from './SettingsSectionForm';
+import { Can } from '@/lib/permissions';
 
 export function CronjobSection() {
   const t = useTranslations();
@@ -70,15 +71,17 @@ export function CronjobSection() {
                 'See when each background job last ran, run one now or clear stuck locks.',
               )}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              render={<Link href="/platform/cron" />}
-            >
-              <Clock className="mr-1.5 h-4 w-4" />
-              {t('platform.systemSettings.cron.openDashboard', 'Open cron dashboard')}
-            </Button>
+            <Can code="Platform.Crons.View">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                render={<Link href="/platform/cron" />}
+              >
+                <Clock className="mr-1.5 h-4 w-4" />
+                {t('platform.systemSettings.cron.openDashboard', 'Open cron dashboard')}
+              </Button>
+            </Can>
           </CardContent>
         </Card>
       )}

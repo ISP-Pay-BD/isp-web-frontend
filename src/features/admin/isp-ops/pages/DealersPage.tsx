@@ -35,6 +35,7 @@ import type { CustomerOption, Dealer } from '../catalog.types';
 import { formatCount } from '@/lib/format';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { dealerFormSchema, type DealerFormValues } from '../schemas/billing-ops.schema';
+import { Can } from '@/components/shared/Can';
 
 type StatusFilter = '' | 'active' | 'inactive';
 
@@ -269,9 +270,11 @@ function DealerCustomersDialog({ dealer, onClose }: { dealer: Dealer | null; onC
               </p>
             </div>
           ) : (
-            <Button size="sm" variant="outline" className="text-xs gap-1.5" onClick={() => setPicking(true)}>
-              <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.dealers.assignCustomers', 'Assign customers')}
-            </Button>
+            <Can code="Dealers.Manage">
+              <Button size="sm" variant="outline" className="text-xs gap-1.5" onClick={() => setPicking(true)}>
+                <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.dealers.assignCustomers', 'Assign customers')}
+              </Button>
+            </Can>
           )}
 
           {customersQuery.isLoading ? (
@@ -293,29 +296,31 @@ function DealerCustomersDialog({ dealer, onClose }: { dealer: Dealer | null; onC
                     <span className="font-semibold text-foreground">{c.name || `#${c.customerId}`}</span>
                     <span className="ml-2 font-mono text-muted-foreground">{c.mobile}</span>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
-                    disabled={unassign.isPending}
-                    onClick={() =>
-                      dealer &&
-                      unassign.mutate(
-                        { dealerId: dealer.id, customerId: c.customerId },
-                        {
-                          onSuccess: () =>
-                            toast.success(
-                              t('admin.ops.dealers.unassigned', '{name} unassigned', {
-                                name: c.name || t('admin.ops.dealers.customerWord', 'Customer'),
-                              }),
-                            ),
-                        },
-                      )
-                    }
-                    aria-label={t('admin.ops.dealers.unassign', 'Unassign {name}', { name: c.name })}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
+                  <Can code="Dealers.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                      disabled={unassign.isPending}
+                      onClick={() =>
+                        dealer &&
+                        unassign.mutate(
+                          { dealerId: dealer.id, customerId: c.customerId },
+                          {
+                            onSuccess: () =>
+                              toast.success(
+                                t('admin.ops.dealers.unassigned', '{name} unassigned', {
+                                  name: c.name || t('admin.ops.dealers.customerWord', 'Customer'),
+                                }),
+                              ),
+                          },
+                        )
+                      }
+                      aria-label={t('admin.ops.dealers.unassign', 'Unassign {name}', { name: c.name })}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
                 </div>
               ))}
             </div>
@@ -460,27 +465,31 @@ export function DealersPage() {
             <Button size="sm" variant="ghost" onClick={() => setCustomersOf(row.original)} className="h-7 text-xs text-primary hover:bg-primary/10">
               {t('admin.ops.dealers.colCustomers', 'Customers')}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setEditing(row.original);
-                setFormOpen(true);
-              }}
-              className="h-7 px-2 text-xs"
-              aria-label={t('admin.ops.dealers.editNamed', 'Edit {name}', { name: row.original.name })}
-            >
-              <Pencil className="h-3 w-3" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setDeleting(row.original)}
-              className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
-              aria-label={t('admin.ops.dealers.deleteNamed', 'Delete {name}', { name: row.original.name })}
-            >
-              <Trash2 className="h-3 w-3" />
-            </Button>
+            <Can code="Dealers.Manage">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setEditing(row.original);
+                  setFormOpen(true);
+                }}
+                className="h-7 px-2 text-xs"
+                aria-label={t('admin.ops.dealers.editNamed', 'Edit {name}', { name: row.original.name })}
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            </Can>
+            <Can code="Dealers.Manage">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setDeleting(row.original)}
+                className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                aria-label={t('admin.ops.dealers.deleteNamed', 'Delete {name}', { name: row.original.name })}
+              >
+                <Trash2 className="h-3 w-3" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -517,16 +526,18 @@ export function DealersPage() {
             >
               <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" /> {t('admin.ops.dealers.exportPage', 'Export Page')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditing(null);
-                setFormOpen(true);
-              }}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.dealers.addDealer', 'Add Dealer')}
-            </Button>
+            <Can code="Dealers.Manage">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('admin.ops.dealers.addDealer', 'Add Dealer')}
+              </Button>
+            </Can>
           </div>
         }
       />

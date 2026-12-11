@@ -38,6 +38,8 @@ import {
   useWhatsAppConversations,
   useWhatsAppSettings,
 } from '../hooks/use-whatsapp';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 type ThreadFilter = 'all' | 'customers' | 'leads' | 'escalated';
 
@@ -45,6 +47,7 @@ const timeOf = (iso: string) =>
   iso ? new Date(iso).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
 
 export function WhatsAppInboxPage() {
+  const can = useCan();
   const t = useTranslations();
   const conversations = useWhatsAppConversations();
   const settings = useWhatsAppSettings();
@@ -379,19 +382,21 @@ export function WhatsAppInboxPage() {
                   }
                   aria-label={t('admin.whatsapp.inbox.replyLabel', 'Reply message')}
                   value={reply}
-                  disabled={!provider}
+                  disabled={!provider || !can('WhatsApp.Send')}
                   onChange={(e) => setReply(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendReply()}
+                  onKeyDown={(e) => e.key === 'Enter' && can('WhatsApp.Send') && handleSendReply()}
                   className="h-10 text-xs bg-muted/20"
                 />
-                <Button
-                  size="icon" aria-label={t('admin.whatsapp.inbox.sendReply', 'Send reply')}
-                  onClick={handleSendReply}
-                  disabled={!reply.trim() || !provider || sendMessage.isPending}
-                  className="h-10 w-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
+                <Can code="WhatsApp.Send">
+                  <Button
+                    size="icon" aria-label={t('admin.whatsapp.inbox.sendReply', 'Send reply')}
+                    onClick={handleSendReply}
+                    disabled={!reply.trim() || !provider || sendMessage.isPending}
+                    className="h-10 w-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </Can>
               </div>
             </>
           ) : (

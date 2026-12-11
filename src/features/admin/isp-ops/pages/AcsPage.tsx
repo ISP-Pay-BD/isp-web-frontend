@@ -34,6 +34,7 @@ import {
 } from '../hooks/use-acs';
 import { useServerTable } from '../hooks/use-server-table';
 import { CustomerPicker, OptionSelect, fmtDateTime } from '../components/NetOpsControls';
+import { Can } from '@/components/shared/Can';
 
 const ACTION_FALLBACK: Record<AcsJobAction, string> = {
   push_config: 'Push configuration',
@@ -183,19 +184,25 @@ export function AcsPage() {
         const dev = row.original;
         return (
           <div className="flex items-center justify-end gap-1.5">
-            <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={queueJob.isPending} onClick={() => handleQueue(dev.id, 'reboot')} title={t('admin.ops.acs.rebootTitle', 'Queue a TR-069 reboot')}>
-              <RotateCw className="h-3 w-3 text-amber-500" /> {t('admin.ops.acs.reboot', 'Reboot')}
-            </Button>
+            <Can code="Acs.Manage">
+              <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={queueJob.isPending} onClick={() => handleQueue(dev.id, 'reboot')} title={t('admin.ops.acs.rebootTitle', 'Queue a TR-069 reboot')}>
+                <RotateCw className="h-3 w-3 text-amber-500" /> {t('admin.ops.acs.reboot', 'Reboot')}
+              </Button>
+            </Can>
             <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => setJobsDevice(dev)}>
               <ListChecks className="h-3 w-3" /> {t('admin.ops.acs.jobs', 'Jobs')}
               {dev.queuedJobs > 0 ? ` (${formatCount(dev.queuedJobs)})` : ''}
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(dev)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(dev)} title={t('admin.ops.acs.remove', 'Remove')} aria-label={t('admin.ops.acs.remove', 'Remove')}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Acs.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(dev)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="Acs.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(dev)} title={t('admin.ops.acs.remove', 'Remove')} aria-label={t('admin.ops.acs.remove', 'Remove')}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         );
       },
@@ -234,10 +241,12 @@ export function AcsPage() {
           { label: t('nav.acs', 'ACS / TR-069') },
         ]}
         actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('admin.ops.acs.register', 'Register CPE')}
-          </Button>
+          <Can code="Acs.Manage">
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t('admin.ops.acs.register', 'Register CPE')}
+            </Button>
+          </Can>
         }
       />
 
@@ -374,9 +383,11 @@ export function AcsPage() {
                     </Button>
                   </div>
                 )}
-                <Button className="w-full" disabled={queueJob.isPending} onClick={() => handleQueue(jobsDevice.id, jobAction)}>
-                  {queueJob.isPending ? t('admin.ops.acs.queuing', 'Queuing…') : t('admin.ops.acs.queueJobButton', 'Queue job')}
-                </Button>
+                <Can code="Acs.Manage">
+                  <Button className="w-full" disabled={queueJob.isPending} onClick={() => handleQueue(jobsDevice.id, jobAction)}>
+                    {queueJob.isPending ? t('admin.ops.acs.queuing', 'Queuing…') : t('admin.ops.acs.queueJobButton', 'Queue job')}
+                  </Button>
+                </Can>
               </div>
 
               <div className="space-y-2">
@@ -408,9 +419,11 @@ export function AcsPage() {
                           {t(`status.${j.status}`, j.status)}
                         </Badge>
                         {j.status === 'queued' && (
-                          <Button variant="ghost" size="sm" className="h-6 text-xs text-destructive" disabled={cancelJob.isPending} onClick={() => cancelJob.mutate(j.id)}>
-                            {t('common.cancel', 'Cancel')}
-                          </Button>
+                          <Can code="Acs.Manage">
+                            <Button variant="ghost" size="sm" className="h-6 text-xs text-destructive" disabled={cancelJob.isPending} onClick={() => cancelJob.mutate(j.id)}>
+                              {t('common.cancel', 'Cancel')}
+                            </Button>
+                          </Can>
                         )}
                       </div>
                     </div>

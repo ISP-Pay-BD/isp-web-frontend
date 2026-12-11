@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { hrService, type RawRow } from '@/lib/api/services/employee.service';
 import { saveBlob } from '@/lib/api/client';
 import { num, str } from '@/lib/api/case';
+import { localToUtc, utcToLocal } from '@/lib/format';
 import { hrKeys } from '../../shared/keys';
 import type { AttendanceFilters, AttendanceItem, AttendanceStatus, AttendanceSummary, AttendanceUpdate } from '../types';
 
@@ -11,14 +12,15 @@ const STATUSES: AttendanceStatus[] = ['present', 'absent', 'late'];
 
 export function mapAttendance(r: RawRow): AttendanceItem {
   const status = str(r.status).toLowerCase() as AttendanceStatus;
+  const checkIn = utcToLocal(str(r.check_in));
   return {
     id: str(r.id),
     employeeId: str(r.employee_id),
     employeeName: str(r.employee_name),
     employeeDesignation: str(r.employee_designation),
-    date: str(r.date),
-    checkIn: str(r.check_in),
-    checkOut: str(r.check_out),
+    date: checkIn.slice(0, 10) || str(r.date),
+    checkIn,
+    checkOut: utcToLocal(str(r.check_out)),
     status: STATUSES.includes(status) ? status : 'present',
     notes: str(r.notes),
   };
@@ -69,8 +71,8 @@ export function useUpdateAttendance() {
     mutationFn: ({ id, status, checkIn, checkOut, notes }: AttendanceUpdate) =>
       hrService.updateAttendance(id, {
         status,
-        check_in: checkIn || undefined,
-        check_out: checkOut || undefined,
+        check_in: checkIn ? localToUtc(checkIn) : undefined,
+        check_out: checkOut ? localToUtc(checkOut) : undefined,
         notes: notes.trim() || undefined,
       }),
     onSuccess: () => {

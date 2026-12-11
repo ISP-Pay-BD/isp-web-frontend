@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -195,28 +196,30 @@ export function CustomerPayPage() {
               ) : null}
             </div>
 
-            <Button
-              type="button"
-              size="lg"
-              className="h-12 w-full gap-2 text-base font-semibold"
-              onClick={payOnline}
-              disabled={
-                renew.isPending ||
-                !subscription.data.packageId ||
-                (recent.isLoading && !recent.data)
-              }
-            >
-              {renew.isPending ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <CreditCard className="h-5 w-5" />
-              )}
-              {renew.isPending
-                ? t('customer.pay.opening', 'Opening the payment page…')
-                : t('customer.pay.online', 'Pay {amount} online', {
-                    amount: formatBdtWithSymbol(openInvoice?.amountBdt ?? monthlyFee),
-                  })}
-            </Button>
+            <Can code="Portal.Pay.Use">
+              <Button
+                type="button"
+                size="lg"
+                className="h-12 w-full gap-2 text-base font-semibold"
+                onClick={payOnline}
+                disabled={
+                  renew.isPending ||
+                  !subscription.data.packageId ||
+                  (recent.isLoading && !recent.data)
+                }
+              >
+                {renew.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <CreditCard className="h-5 w-5" />
+                )}
+                {renew.isPending
+                  ? t('customer.pay.opening', 'Opening the payment page…')
+                  : t('customer.pay.online', 'Pay {amount} online', {
+                      amount: formatBdtWithSymbol(openInvoice?.amountBdt ?? monthlyFee),
+                    })}
+              </Button>
+            </Can>
 
             {openInvoice ? (
               <p className="text-muted-foreground text-sm">
@@ -371,18 +374,20 @@ export function CustomerPayPage() {
                 >
                   {t('common.cancel', 'Cancel')}
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={payMutation.isPending}
-                  className="h-11 w-full gap-2 font-semibold sm:w-auto"
-                >
-                  {payMutation.isPending
-                    ? t('customer.pay.submitting', 'Submitting…')
-                    : t('customer.pay.submit', 'Submit {amount} for verification', {
-                        amount: formatBdtWithSymbol(Number.isFinite(amount) ? amount : 0),
-                      })}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+                <Can code="Portal.Pay.Use">
+                  <Button
+                    type="submit"
+                    disabled={payMutation.isPending}
+                    className="h-11 w-full gap-2 font-semibold sm:w-auto"
+                  >
+                    {payMutation.isPending
+                      ? t('customer.pay.submitting', 'Submitting…')
+                      : t('customer.pay.submit', 'Submit {amount} for verification', {
+                          amount: formatBdtWithSymbol(Number.isFinite(amount) ? amount : 0),
+                        })}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Can>
               </div>
             </form>
           ) : null}

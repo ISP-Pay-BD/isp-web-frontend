@@ -118,7 +118,7 @@ export function WhatsAppSettingsPage() {
         ]}
         actions={
           canEdit ? (
-            <Can menu="whatsapp_business" action="update">
+            <Can code="WhatsApp.Settings">
               <Button onClick={handleSave} disabled={saveSettings.isPending || !dirty} className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90">
                 <Save className="h-4 w-4" />
                 {saveSettings.isPending ? t('admin.whatsapp.settings.saving', 'Saving...') : t('admin.whatsapp.settings.save', 'Save Configuration')}
@@ -307,7 +307,7 @@ export function WhatsAppSettingsPage() {
                     <span className="font-semibold text-foreground">{t('admin.whatsapp.settings.sessionControl', 'Session Control')}</span>
                     <span className="font-medium">{cfg.waha.isActive ? activeLabel : inactiveLabel}</span>
                   </div>
-                  <Can menu="whatsapp_business" action="update">
+                  <Can code="WhatsApp.PairSession">
                     <Button
                       variant="outline"
                       size="sm"

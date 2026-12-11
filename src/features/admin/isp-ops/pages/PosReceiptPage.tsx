@@ -21,6 +21,7 @@ import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { ledgerStatusLabel, paymentMethodLabel } from '@/features/admin/customer-payments/lib/labels';
 import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
+import { useAccessStore } from '@/stores/access-store';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -68,6 +69,7 @@ function escPosText(t: Translate, r: PaymentReceipt, withSupport: boolean): stri
 }
 
 export function PosReceiptPage() {
+  const platform = useAccessStore((s) => s.portal === 'platform');
   const paymentsBase = usePaymentsBasePath();
   const t = useTranslations();
   const { locale } = useLocale();
@@ -245,7 +247,7 @@ export function PosReceiptPage() {
               </div>
               <div className="grid grid-cols-2 gap-2 pt-3 border-t border-border/50">
                 {receipt.customer ? (
-                  <Can menu="sms_message" action="create">
+                  <Can code={platform ? 'Platform.Billing.Manage' : 'Sms.Bulk'}>
                     <Button
                       size="sm"
                       variant="outline"

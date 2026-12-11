@@ -23,6 +23,8 @@ export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _vars, _ctx, mutation) => {
       if (mutation.meta?.silent || mutation.options.onError) return;
+      // The portal guard shows one translated toast for these.
+      if (error.code === 'PERMISSION_DENIED') return;
       toast.error(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
     },
   }),

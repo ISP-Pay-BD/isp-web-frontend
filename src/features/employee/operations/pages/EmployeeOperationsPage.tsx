@@ -27,70 +27,31 @@ import {
   EmployeeEmptyState,
 } from '@/features/employee/shared';
 import { formatMonthName } from '@/features/employee/shared/lib/datetime';
+import { canOpen } from '@/lib/permissions';
+import { useAccessStore } from '@/stores/access-store';
 import { useEmployeeOperations } from '../hooks/use-employee-operations';
-import type { EmployeeOperations } from '../lib/map-operations';
 import {
   AssignedTicketsCard,
   DueCustomersCard,
   RecentCollectionsCard,
 } from '../components/OperationsLists';
 
+/** A tile shows only when its page opens (`route-permissions/employee.ts`). */
 const QUICK_ACTIONS = [
-  {
-    href: '/employee/jobs',
-    icon: ClipboardList,
-    key: 'employee.operations.qa.jobs',
-    label: 'Work orders',
-  },
-  {
-    href: '/employee/installations',
-    icon: HardHat,
-    key: 'employee.operations.qa.installations',
-    label: 'Installations',
-  },
-  {
-    href: '/employee/attendance',
-    icon: CalendarCheck,
-    key: 'employee.operations.qa.attendance',
-    label: 'Attendance',
-  },
-  {
-    href: '/employee/advance-salary',
-    icon: Wallet,
-    key: 'employee.operations.qa.advance',
-    label: 'Advance salary',
-  },
-] as const;
-
-/** Quick actions that call admin endpoints — shown only with the `can_*` flag the API reported (lane W2-R13). */
-const PERMISSION_ACTIONS = [
-  {
-    href: '/employee/collect-payment',
-    icon: HandCoins,
-    key: 'employee.quick.collectPayment',
-    label: 'Collect payment',
-    allowed: (p: EmployeeOperations['perms']) => p.createPayment,
-  },
-  {
-    href: '/employee/customers/new',
-    icon: UserPlus,
-    key: 'employee.quick.addCustomer',
-    label: 'Add customer',
-    allowed: (p: EmployeeOperations['perms']) => p.createCustomer,
-  },
-  {
-    href: '/employee/tickets',
-    icon: Ticket,
-    key: 'employee.quick.tickets',
-    label: 'Tickets',
-    allowed: (p: EmployeeOperations['perms']) => p.readTicket,
-  },
+  { href: '/employee/collect-payment', icon: HandCoins, key: 'employee.quick.collectPayment', label: 'Collect payment' },
+  { href: '/employee/customers/new', icon: UserPlus, key: 'employee.quick.addCustomer', label: 'Add customer' },
+  { href: '/employee/tickets', icon: Ticket, key: 'employee.quick.tickets', label: 'Tickets' },
+  { href: '/employee/jobs', icon: ClipboardList, key: 'employee.operations.qa.jobs', label: 'Work orders' },
+  { href: '/employee/installations', icon: HardHat, key: 'employee.operations.qa.installations', label: 'Installations' },
+  { href: '/employee/attendance', icon: CalendarCheck, key: 'employee.operations.qa.attendance', label: 'Attendance' },
+  { href: '/employee/advance-salary', icon: Wallet, key: 'employee.operations.qa.advance', label: 'Advance salary' },
 ] as const;
 
 /** Employee portal home — operations dashboard (PHP dashboard/employee.php). */
 export function EmployeeOperationsPage() {
   const t = useTranslations();
   const { data, isLoading, isError, error, refetch, isFetching } = useEmployeeOperations();
+  const permissions = useAccessStore((s) => s.permissions);
   const title = t('employee.operations.title', 'My operations');
   const breadcrumbs = [
     { label: t('employee.common.breadcrumb', 'Employee'), href: '/employee/dashboard' },
@@ -152,7 +113,7 @@ export function EmployeeOperationsPage() {
           aria-label={t('employee.operations.quickActions', 'Quick actions')}
           className="grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
-          {[...PERMISSION_ACTIONS.filter((a) => a.allowed(data.perms)), ...QUICK_ACTIONS].map(
+          {QUICK_ACTIONS.filter((a) => canOpen(a.href, permissions)).map(
             ({ href, icon: Icon, key, label }) => (
               <Link
                 key={href}
@@ -230,7 +191,7 @@ export function EmployeeOperationsPage() {
             customers={area.dueCustomers}
             total={area.dueCount}
             hasAreas={data.hasAreas}
-            canCollect={data.perms.createPayment}
+            canCollect={permissions['Payments.Collect'] === true}
           />
         ) : null}
         {collections || tickets ? (

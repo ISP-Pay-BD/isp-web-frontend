@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/lib/api/client';
+import { getAuthUserId } from '@/lib/api/auth-utils';
 import { mapTicket, mapTicketDetail, mapTicketStats, type TicketPriority, type TicketStatus } from '../types';
 
 export const supportKeys = {
@@ -36,10 +37,37 @@ export function useSupportTickets({ page, pageSize, search, status, priority }: 
   });
 }
 
+/**
+ * `GET /staff-tickets/{id}` is the flat ticket row; its replies are on
+ * `/tickets/{id}/messages` and the opening message is `body`.
+ */
+export async function fetchStaffTicket(id: string, signal?: AbortSignal) {
+  const [ticket, replies] = await Promise.all([
+    http.get<Record<string, unknown>>(`/v1/staff-tickets/${id}`, undefined, signal),
+    http.get<Record<string, unknown>[]>(`/v1/tickets/${id}/messages`, undefined, signal),
+  ]);
+  const me = String(getAuthUserId());
+  const thread = replies.map((m) => ({
+    id: m.id,
+    sender: m.author_user_id,
+    sender_name: m.sender_name,
+    // Data, not permission: who wrote the message.
+    from_customer: m.author_role === 'customer' || m.author_role === 'user',
+    mine: String(m.author_user_id) === me,
+    msg: m.body,
+    sent_at: m.created_at,
+    datetime: m.created_at,
+  }));
+  const opening = ticket.body
+    ? [{ id: 'opening', from_customer: Boolean(ticket.customer_id), mine: false, msg: ticket.body, sent_at: ticket.created_at, datetime: ticket.created_at }]
+    : [];
+  return { ...ticket, messages: [...opening, ...thread] };
+}
+
 export function useSupportTicket(id: string) {
   return useQuery({
     queryKey: supportKeys.detail(id),
-    queryFn: async ({ signal }) => mapTicketDetail(await http.get<unknown>(`/v1/staff-tickets/${id}`, undefined, signal)),
+    queryFn: async ({ signal }) => mapTicketDetail(await fetchStaffTicket(id, signal)),
     enabled: Boolean(id),
   });
 }

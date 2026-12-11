@@ -23,13 +23,18 @@ export function useEmployeeAdvanceRequests(page: number, perPage: number, status
   });
 }
 
+/** The backend takes paisa (`PortalAdvanceRequest.amount_cents`); the form is in taka. */
+export function toAdvanceBody(values: AdvanceRequestFormValues) {
+  return { amount_cents: Math.round(values.amount * 100), reason: values.reason.trim() };
+}
+
 export function useRequestAdvanceSalary() {
   const queryClient = useQueryClient();
   const t = useTranslations();
 
   return useMutation({
     mutationFn: (payload: AdvanceRequestFormValues) =>
-      employeeService.requestAdvance({ amount: payload.amount, reason: payload.reason.trim() }),
+      employeeService.requestAdvance(toAdvanceBody(payload)),
     onSuccess: () => {
       toast.success(t('employee.advanceSalary.submitted', 'Advance salary request submitted'));
       queryClient.invalidateQueries({ queryKey: employeeKeys.advances });

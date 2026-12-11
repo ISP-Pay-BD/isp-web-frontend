@@ -48,6 +48,8 @@ import {
 import type { ApiKey, Option, Webhook, WebhookDelivery } from '@/features/admin/settings/types';
 
 import { formatDateTime } from '@/lib/format';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 /** Queue fields the deliveries endpoint returns next to the base delivery row. */
 type DeliveryRow = WebhookDelivery & { status?: string; attempts?: number; nextAttemptAt?: string | null };
 
@@ -90,6 +92,7 @@ export function DevelopersPage() {
   const deleteHook = useDeleteWebhook();
   const rotateSecret = useRotateWebhookSecret();
   const testHook = useTestWebhook();
+  const canManage = useCan()('Developers.Manage');
 
   const [keyDialog, setKeyDialog] = useState(false);
   const [keyName, setKeyName] = useState('');
@@ -178,9 +181,11 @@ export function DevelopersPage() {
       cell: ({ row: { original: k } }) => (
         <div className="flex justify-end">
           {k.status === 'active' ? (
-            <Button size="sm" variant="ghost" onClick={() => setRevoking(k)} className="text-xs h-7 text-destructive hover:bg-destructive/10">
-              {t('admin.ops.developers.revoke', 'Revoke')}
-            </Button>
+            <Can code="Developers.Manage">
+              <Button size="sm" variant="ghost" onClick={() => setRevoking(k)} className="text-xs h-7 text-destructive hover:bg-destructive/10">
+                {t('admin.ops.developers.revoke', 'Revoke')}
+              </Button>
+            </Can>
           ) : (
             <Badge variant="outline" className="text-xs text-muted-foreground">
               {t('admin.ops.developers.revokedOn', 'Revoked {when}', { when: fmt(k.revokedAt) })}
@@ -194,6 +199,7 @@ export function DevelopersPage() {
   const webhookActive = (w: Webhook) => (
     <Switch
       checked={w.active}
+      disabled={!canManage}
       aria-label={t('admin.ops.developers.webhookActiveLabel', 'Webhook {url} active', { url: w.url })}
       onCheckedChange={(v) =>
         updateHook.mutate({ id: w.id, active: v === true }, { onSuccess: () => toast.success(v ? t('admin.ops.developers.endpointEnabled', 'Endpoint enabled') : t('admin.ops.developers.endpointPaused', 'Endpoint paused')) })
@@ -212,33 +218,39 @@ export function DevelopersPage() {
 
   const webhookActions = (w: Webhook) => (
     <div className="flex flex-wrap justify-end gap-1">
-      <Button
-        size="sm"
-        variant="outline"
-        className="text-xs h-7 gap-1"
-        disabled={testingId === w.id}
-        onClick={() => {
-          setTestingId(w.id);
-          testHook.mutate(w.id, {
-            onSuccess: (res) =>
-              res.success
-                ? toast.success(t('admin.ops.developers.delivered', 'Delivered — HTTP {code} in {ms} ms', { code: res.statusCode ?? '', ms: res.durationMs ?? '' }))
-                : toast.error(t('admin.ops.developers.deliveryFailed', 'Delivery failed: {reason}', { reason: res.error ?? `HTTP ${res.statusCode}` })),
-            onSettled: () => setTestingId(null),
-          });
-        }}
-      >
-        <Send className="h-3 w-3" /> {testingId === w.id ? t('admin.ops.developers.sending', 'Sending…') : t('admin.ops.developers.sendTest', 'Send test')}
-      </Button>
+      <Can code="Developers.Manage">
+        <Button
+          size="sm"
+          variant="outline"
+          className="text-xs h-7 gap-1"
+          disabled={testingId === w.id}
+          onClick={() => {
+            setTestingId(w.id);
+            testHook.mutate(w.id, {
+              onSuccess: (res) =>
+                res.success
+                  ? toast.success(t('admin.ops.developers.delivered', 'Delivered — HTTP {code} in {ms} ms', { code: res.statusCode ?? '', ms: res.durationMs ?? '' }))
+                  : toast.error(t('admin.ops.developers.deliveryFailed', 'Delivery failed: {reason}', { reason: res.error ?? `HTTP ${res.statusCode}` })),
+              onSettled: () => setTestingId(null),
+            });
+          }}
+        >
+          <Send className="h-3 w-3" /> {testingId === w.id ? t('admin.ops.developers.sending', 'Sending…') : t('admin.ops.developers.sendTest', 'Send test')}
+        </Button>
+      </Can>
       <Button size="sm" variant="ghost" className="text-xs h-7" title={t('admin.ops.developers.deliveryLog', 'Delivery log')} aria-label={t('admin.ops.developers.deliveryLog', 'Delivery log')} onClick={() => setLogFor(w)}>
         <History className="h-3.5 w-3.5" />
       </Button>
-      <Button size="sm" variant="ghost" className="text-xs h-7" title={t('admin.ops.developers.rotateSecret', 'Rotate secret')} aria-label={t('admin.ops.developers.rotateSecret', 'Rotate secret')} onClick={() => setRotating(w)}>
-        <RotateCw className="h-3.5 w-3.5" />
-      </Button>
-      <Button size="sm" variant="ghost" className="text-xs h-7 text-destructive" title={t('common.delete', 'Delete')} aria-label={t('admin.ops.developers.deleteWebhook', 'Delete webhook')} onClick={() => setDeleting(w)}>
-        <Trash2 className="h-3.5 w-3.5" />
-      </Button>
+      <Can code="Developers.Manage">
+        <Button size="sm" variant="ghost" className="text-xs h-7" title={t('admin.ops.developers.rotateSecret', 'Rotate secret')} aria-label={t('admin.ops.developers.rotateSecret', 'Rotate secret')} onClick={() => setRotating(w)}>
+          <RotateCw className="h-3.5 w-3.5" />
+        </Button>
+      </Can>
+      <Can code="Developers.Manage">
+        <Button size="sm" variant="ghost" className="text-xs h-7 text-destructive" title={t('common.delete', 'Delete')} aria-label={t('admin.ops.developers.deleteWebhook', 'Delete webhook')} onClick={() => setDeleting(w)}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </Can>
     </div>
   );
 
@@ -300,10 +312,12 @@ export function DevelopersPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', (keys.isFetching || hooks.isFetching) && 'animate-spin')} />
               {t('admin.ops.ipLogs.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={() => setKeyDialog(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
-              <Plus className="h-4 w-4" />
-              {t('admin.ops.developers.newKey', 'New API Key')}
-            </Button>
+            <Can code="Developers.Manage">
+              <Button size="sm" onClick={() => setKeyDialog(true)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
+                <Plus className="h-4 w-4" />
+                {t('admin.ops.developers.newKey', 'New API Key')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -406,9 +420,11 @@ export function DevelopersPage() {
                 )}
               </CardDescription>
             </div>
-            <Button size="sm" onClick={() => setHookDialog(true)} className="text-xs h-8 gap-1 shrink-0">
-              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.developers.addWebhook', 'Add Webhook')}
-            </Button>
+            <Can code="Developers.Manage">
+              <Button size="sm" onClick={() => setHookDialog(true)} className="text-xs h-8 gap-1 shrink-0">
+                <Plus className="h-3.5 w-3.5" /> {t('admin.ops.developers.addWebhook', 'Add Webhook')}
+              </Button>
+            </Can>
           </div>
         </CardHeader>
         <CardContent className="p-0">

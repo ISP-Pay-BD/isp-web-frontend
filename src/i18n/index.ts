@@ -13,6 +13,7 @@ import bnAdmin from './messages/bn/admin.json';
 import bnAdminSupport from './messages/bn/admin-support.json';
 import bnAdminOps from './messages/bn/admin-ops.json';
 import bnShared from './messages/bn/shared.json';
+import bnAccess from './messages/bn/access.json';
 import bnMore1 from './messages/bn/admin-more-1.json';
 import bnMore2 from './messages/bn/admin-more-2.json';
 import bnMore3 from './messages/bn/admin-more-3.json';
@@ -58,6 +59,7 @@ import bnGuestExperience from './messages/bn/guest-experience.json';
 import bnSupportAssist from './messages/bn/support-assist.json';
 import bnNetworkWatch from './messages/bn/network-watch.json';
 import bnNetworkControl from './messages/bn/network-control.json';
+import bnTenantDomain from './messages/bn/tenant-domain.json';
 import type { AppLocale } from './config';
 
 type Tree = { [key: string]: string | Tree };
@@ -135,6 +137,8 @@ const bn = [
   bnNetworkWatch,
   bnNetworkControl,
   bnShared,
+  bnAccess,
+  bnTenantDomain,
 ].reduce<Tree>((acc, part) => merge(acc, part as Tree), structuredClone(bnBase) as Tree);
 
 export const messages = { en: en as Tree, bn } as const;

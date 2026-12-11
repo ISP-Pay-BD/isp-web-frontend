@@ -42,8 +42,6 @@ import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { locationFormSchema, type LocationFormValues } from '../schemas/inventory.schema';
-const MENU = 'inventory_purchess';
-
 export function InventoryLocationsPage() {
   const t = useTranslations();
   const table = useServerTable();
@@ -112,7 +110,7 @@ export function InventoryLocationsPage() {
                   <ExternalLink className="h-3.5 w-3.5 mr-2" />
                   {t('admin.inventory.locations.viewStock', 'View On-Hand Stock')}
                 </DropdownMenuItem>
-                <Can menu={MENU} action="update">
+                <Can code="Inventory.Edit">
                   <DropdownMenuItem
                     onClick={() => {
                       setEditing(loc);
@@ -123,7 +121,7 @@ export function InventoryLocationsPage() {
                     {t('admin.inventory.locations.edit', 'Edit Location')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Inventory.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleting(loc)}>
                     <Trash2 className="h-3.5 w-3.5 mr-2" />
@@ -150,7 +148,7 @@ export function InventoryLocationsPage() {
           { label: t('admin.inventory.locations.crumb', 'Store Locations') },
         ]}
         actions={
-          <Can menu={MENU} action="create">
+          <Can code="Inventory.Create">
             <Button
               size="sm"
               onClick={() => {

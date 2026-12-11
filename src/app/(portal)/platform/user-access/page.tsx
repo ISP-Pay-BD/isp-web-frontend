@@ -1,4 +1,4 @@
-import { UserAccessPage } from '@/features/platform/user-access';
+import { UserAccessPage } from '@/features/admin/user-access';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -6,5 +6,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <UserAccessPage />;
+  return <UserAccessPage portal="platform" />;
 }

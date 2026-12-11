@@ -30,6 +30,7 @@ import { waStatusLabel } from '../components/wa-labels';
 import { WhatsAppNavLinks } from './WhatsAppInboxPage';
 import { useCreateCampaign, useLaunchCampaign, useWhatsAppCampaigns } from '../hooks/use-whatsapp';
 import type { WaCampaign } from '../types';
+import { Can } from '@/components/shared';
 
 const statusLabel = (s: string) => (s === 'done' ? 'completed' : s);
 
@@ -154,15 +155,17 @@ export function WhatsAppCampaignsPage() {
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
             {row.original.status === 'draft' && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-xs gap-1 text-emerald-600 hover:bg-emerald-500/10"
-                onClick={() => setLaunchTarget(row.original)}
-              >
-                <Rocket className="h-3.5 w-3.5" />
-                {t('admin.whatsapp.campaigns.launch', 'Launch')}
-              </Button>
+              <Can code="WhatsApp.Campaigns">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 text-xs gap-1 text-emerald-600 hover:bg-emerald-500/10"
+                  onClick={() => setLaunchTarget(row.original)}
+                >
+                  <Rocket className="h-3.5 w-3.5" />
+                  {t('admin.whatsapp.campaigns.launch', 'Launch')}
+                </Button>
+              </Can>
             )}
             <Button variant="ghost" size="sm" className="h-8 text-xs gap-1 text-primary hover:bg-primary/10" onClick={() => setSelectedCampaign(row.original)}>
               <Eye className="h-3.5 w-3.5" />
@@ -198,10 +201,12 @@ export function WhatsAppCampaignsPage() {
           { label: t('nav.wa-campaigns', 'Campaigns') },
         ]}
         actions={
-          <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setCreateModalOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t('admin.whatsapp.campaigns.create', 'Create Campaign')}
-          </Button>
+          <Can code="WhatsApp.Campaigns">
+            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setCreateModalOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t('admin.whatsapp.campaigns.create', 'Create Campaign')}
+            </Button>
+          </Can>
         }
       />
 
@@ -248,10 +253,12 @@ export function WhatsAppCampaignsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.whatsapp.campaigns.create', 'Create Campaign')}
-              </Button>
+              <Can code="WhatsApp.Campaigns">
+                <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.whatsapp.campaigns.create', 'Create Campaign')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

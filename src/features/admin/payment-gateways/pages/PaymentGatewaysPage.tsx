@@ -9,17 +9,20 @@ import { Switch } from '@/components/ui/switch';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { CreditCard, Link2, RefreshCw, Activity, ShieldCheck, Sliders, DollarSign, AlertTriangle } from 'lucide-react';
+import { CreditCard, Link2, RefreshCw, Activity, ShieldCheck, Sliders, DollarSign, AlertTriangle, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDateTime, formatBdtWithSymbol } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
 import { usePaymentGateways, useUpdatePaymentGateway } from '../hooks/use-payment-gateways';
+import { useCan, useIsPopScoped } from '@/lib/permissions';
 
 export function PaymentGatewaysPage() {
   const t = useTranslations();
   const { data, isLoading, isError, error, isFetching, refetch } = usePaymentGateways();
   const update = useUpdatePaymentGateway();
+  const can = useCan();
+  const popScoped = useIsPopScoped();
   const list = useMemo(() => data?.items ?? [], [data]);
 
   const stats = useMemo(() => {
@@ -53,6 +56,12 @@ export function PaymentGatewaysPage() {
           { label: t('common.crumb.payment_gateways', 'Payment Gateways') },
         ]}
         actions={
+          <div className="flex flex-wrap gap-2">
+          {can('Gateways.Configure') && !popScoped ? (
+            <Link href="/admin/billing/sms-devices" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'text-xs h-9 gap-1.5 border-border/80')}>
+              <Smartphone className="h-3.5 w-3.5" /> {t('admin.smsDevices.title', 'SMS Relay Devices')}
+            </Link>
+          ) : null}
           <Button
             variant="outline"
             size="sm"
@@ -63,6 +72,7 @@ export function PaymentGatewaysPage() {
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
             {t('admin.paymentGateways.list.refresh', 'Refresh')}
           </Button>
+          </div>
         }
       />
 
@@ -114,7 +124,7 @@ export function PaymentGatewaysPage() {
               </div>
               <Switch
                 checked={gw.enabled}
-                disabled={!data.editable || update.isPending || (!gw.enabled && !gw.configured)}
+                disabled={!can('Gateways.Configure') || !data.editable || update.isPending || (!gw.enabled && !gw.configured)}
                 onCheckedChange={(checked) => update.mutate({ id: gw.id, update: { enabled: checked } })}
                 aria-label={t('admin.paymentGateways.list.enableAria', 'Enable {name}', { name: gw.name })}
               />

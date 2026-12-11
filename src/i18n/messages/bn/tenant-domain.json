@@ -1,0 +1,27 @@
+{
+  "auth": {
+    "login": {
+      "tenantSubtitle": "আপনার {name} অ্যাকাউন্টে সাইন ইন করুন"
+    }
+  },
+  "platform": {
+    "tenants": {
+      "domain": {
+        "title": "নিজস্ব ডোমেইন",
+        "label": "ISP-এর নিজের ডোমেইন",
+        "save": "সেভ",
+        "check": "চেক ও চালু করুন",
+        "hint": "খালি রেখে সেভ করলে ডোমেইন সরে যাবে। সাবডোমেইন চালু থাকবে।",
+        "records": "গ্রাহককে এই DNS রেকর্ডগুলো দিন (Cloudflare হলে DNS only):",
+        "saved": "ডোমেইন সেভ হয়েছে",
+        "copied": "কপি হয়েছে",
+        "copy": "{name} কপি করুন",
+        "confirmChange": "{domain} সঙ্গে সঙ্গে বন্ধ হয়ে যাবে। চালিয়ে যাবেন?",
+        "statusActive": "চালু",
+        "statusVerified": "যাচাই হয়েছে, সার্টিফিকেট বাকি",
+        "statusFailed": "ব্যর্থ",
+        "statusPending": "DNS-এর অপেক্ষায়"
+      }
+    }
+  }
+}

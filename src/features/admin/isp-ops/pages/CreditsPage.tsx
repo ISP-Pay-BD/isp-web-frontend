@@ -56,6 +56,7 @@ import {
   type CreditNote,
 } from '../hooks/use-billing-config';
 import { creditNoteEditSchema, issueCreditSchema, type CreditNoteEditValues, type IssueCreditValues } from '../schemas/billing-ops.schema';
+import { Can } from '@/lib/permissions';
 
 type View = 'notes' | 'balances';
 
@@ -249,13 +250,15 @@ export function CreditsPage() {
           { label: t('admin.ops.credits.crumb', 'Credit Notes') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => setIsIssueOpen(true)}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-sm gap-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" /> {t('admin.ops.credits.issue', 'Issue Credit Note')}
-          </Button>
+          <Can code="CreditNotes.Create">
+            <Button
+              size="sm"
+              onClick={() => setIsIssueOpen(true)}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-sm gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.credits.issue', 'Issue Credit Note')}
+            </Button>
+          </Can>
         }
       />
 
@@ -511,19 +514,23 @@ function CreditSheet({ credit, onClose }: { credit: CreditNote | null; onClose: 
                 </div>
                 <div className="space-y-2 pt-4 border-t border-border/60">
                   <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="outline"
-                      className="text-xs h-9 gap-1.5"
-                      onClick={() => {
-                        reset({ amount: String(credit.amount), reason: credit.reason });
-                        setEditing(true);
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                    </Button>
-                    <Button variant="outline" className="text-xs h-9 gap-1.5 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}>
-                      <Trash2 className="h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
-                    </Button>
+                    <Can code="CreditNotes.Create">
+                      <Button
+                        variant="outline"
+                        className="text-xs h-9 gap-1.5"
+                        onClick={() => {
+                          reset({ amount: String(credit.amount), reason: credit.reason });
+                          setEditing(true);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                      </Button>
+                    </Can>
+                    <Can code="CreditNotes.Create">
+                      <Button variant="outline" className="text-xs h-9 gap-1.5 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+                        <Trash2 className="h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
+                      </Button>
+                    </Can>
                   </div>
                   <Button variant="outline" onClick={close} className="w-full text-xs h-9">
                     {t('common.close', 'Close')}

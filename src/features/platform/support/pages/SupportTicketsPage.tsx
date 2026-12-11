@@ -18,6 +18,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { cn } from '@/lib/utils';
 import type { Tone } from '@/components/shared/status-tones';
 import type { SupportTicketRow } from '@/features/platform/types';
+import { Can, useCan } from '@/lib/permissions';
 
 const PRIORITY_TONE: Record<string, Tone> = { low: 'neutral', medium: 'info', high: 'warning' };
 
@@ -40,6 +41,7 @@ const priorityLabel = (t: Translate, priority: string): string => {
 const PER_PAGE = 20;
 
 export function SupportTicketsPage() {
+  const canReply = useCan()('Platform.Support.Reply');
   const t = useTranslations();
   const queryClient = useQueryClient();
   // The open ticket lives in the URL (?ticket=12): tenant pages link straight to it, and Back returns to the list.
@@ -253,7 +255,7 @@ export function SupportTicketsPage() {
                       <select
                         aria-label={t('platform.support.tickets.ticketStatus', 'Ticket status')}
                         value={ticket.status}
-                        disabled={statusMutation.isPending}
+                        disabled={!canReply || statusMutation.isPending}
                         onChange={(e) => statusMutation.mutate({ id: ticket.id, next: e.target.value as SupportTicketRow['status'] })}
                         className="h-10 rounded-md border border-border/70 bg-background px-2 text-sm"
                       >
@@ -300,31 +302,33 @@ export function SupportTicketsPage() {
                 </div>
 
                 {ticket.status !== 'closed' ? (
-                  <div className="space-y-3 pt-3 border-t border-border/40">
-                    <Textarea
-                      placeholder={t('platform.support.tickets.replyPlaceholder', 'Write a reply to the tenant…')}
-                      aria-label={t('platform.support.tickets.replyPlaceholder', 'Write a reply to the tenant…')}
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      rows={3}
-                      className="text-xs bg-muted/20"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <input type="checkbox" checked={closeAfter} onChange={(e) => setCloseAfter(e.target.checked)} />
-                        {t('platform.support.tickets.closeAfter', 'Close ticket after replying')}
-                      </label>
-                      <Button
-                        size="sm"
-                        disabled={!reply.trim() || replyMutation.isPending}
-                        onClick={() => replyMutation.mutate({ id: ticket.id, body: reply.trim(), close: closeAfter })}
-                        className="bg-primary hover:bg-primary/90 font-semibold text-xs gap-1.5"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        {replyMutation.isPending ? t('platform.support.tickets.sending', 'Sending…') : t('platform.support.tickets.send', 'Send reply')}
-                      </Button>
+                  <Can code="Platform.Support.Reply">
+                    <div className="space-y-3 pt-3 border-t border-border/40">
+                      <Textarea
+                        placeholder={t('platform.support.tickets.replyPlaceholder', 'Write a reply to the tenant…')}
+                        aria-label={t('platform.support.tickets.replyPlaceholder', 'Write a reply to the tenant…')}
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        rows={3}
+                        className="text-xs bg-muted/20"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <input type="checkbox" checked={closeAfter} onChange={(e) => setCloseAfter(e.target.checked)} />
+                          {t('platform.support.tickets.closeAfter', 'Close ticket after replying')}
+                        </label>
+                        <Button
+                          size="sm"
+                          disabled={!reply.trim() || replyMutation.isPending}
+                          onClick={() => replyMutation.mutate({ id: ticket.id, body: reply.trim(), close: closeAfter })}
+                          className="bg-primary hover:bg-primary/90 font-semibold text-xs gap-1.5"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          {replyMutation.isPending ? t('platform.support.tickets.sending', 'Sending…') : t('platform.support.tickets.send', 'Send reply')}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  </Can>
                 ) : (
                   <p className="border-t border-border/40 pt-3 text-xs text-muted-foreground">
                     {t('platform.support.tickets.closedNote', 'This ticket is closed. Reopen it with the status menu to reply.')}

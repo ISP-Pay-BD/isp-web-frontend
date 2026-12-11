@@ -203,7 +203,7 @@ export function AreasPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
-            <Can menu="area" action="update">
+            <Can code="Areas.Edit">
               <Button
                 variant="ghost"
                 size="icon"
@@ -215,7 +215,7 @@ export function AreasPage() {
                 <Edit className="h-3.5 w-3.5" />
               </Button>
             </Can>
-            <Can menu="area" action="delete">
+            <Can code="Areas.Delete">
               <Button
                 variant="ghost"
                 size="icon"
@@ -275,7 +275,7 @@ export function AreasPage() {
             {t('admin.areas.page.subtitle', 'Geographic coverage zones and their sub-areas used for customer assignment.')}
           </p>
         </div>
-        <Can menu="area" action="create">
+        <Can code="Areas.Create">
           <Button
             size="sm"
             onClick={openCreateArea}
@@ -325,7 +325,7 @@ export function AreasPage() {
                       {data?.meta.total ?? 0}
                     </Badge>
                   </div>
-                  <Can menu="area" action="create">
+                  <Can code="Areas.Create">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -512,7 +512,7 @@ export function AreasPage() {
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-center">
-                      <Can menu="area" action="update">
+                      <Can code="Areas.Edit">
                         <Button
                           variant="outline"
                           size="sm"
@@ -522,7 +522,7 @@ export function AreasPage() {
                           <Edit className="h-3.5 w-3.5" /> {t('admin.areas.page.editArea', 'Edit Area')}
                         </Button>
                       </Can>
-                      <Can menu="area" action="delete">
+                      <Can code="Areas.Delete">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -556,7 +556,7 @@ export function AreasPage() {
                       </div>
                     </div>
 
-                    <Can menu="area" action="create">
+                    <Can code="Areas.Create">
                       <Button
                         size="sm"
                         onClick={openCreateSubArea}
@@ -590,7 +590,7 @@ export function AreasPage() {
                         <p className="text-xs text-muted-foreground leading-relaxed">
                           {t('admin.areas.page.noSubsHint', 'Break down {name} into sectors, blocks, or wards.', { name: selectedArea.name })}
                         </p>
-                        <Can menu="area" action="create">
+                        <Can code="Areas.Create">
                           <Button
                             size="sm"
                             variant="outline"

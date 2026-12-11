@@ -137,7 +137,7 @@ export function SalariesPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-0.5">
-            <Can menu="employee_payment" action="update">
+            <Can code="Salaries.Edit">
               <Button
                 variant="ghost"
                 size="icon"
@@ -148,7 +148,7 @@ export function SalariesPage() {
                 <Edit2 className="h-3.5 w-3.5" />
               </Button>
             </Can>
-            <Can menu="employee_payment" action="delete">
+            <Can code="Salaries.Delete">
               <Button
                 variant="ghost"
                 size="icon"
@@ -199,9 +199,11 @@ export function SalariesPage() {
           </p>
         </div>
         <div >
-          <Button onClick={() => setModalOpen(true)} disabled={!meta.data} className="bg-primary hover:bg-primary/90 font-semibold shadow-sm gap-1.5">
-            <PlusCircle className="h-4 w-4" /> {t('admin.hr.salaries.newPayment', 'New Salary Payment')}
-          </Button>
+          <Can code="Salaries.Pay">
+            <Button onClick={() => setModalOpen(true)} disabled={!meta.data} className="bg-primary hover:bg-primary/90 font-semibold shadow-sm gap-1.5">
+              <PlusCircle className="h-4 w-4" /> {t('admin.hr.salaries.newPayment', 'New Salary Payment')}
+            </Button>
+          </Can>
         </div>
       </PageHero>
       <PageContent className="space-y-6">
@@ -254,7 +256,7 @@ export function SalariesPage() {
         toolbarActions={
           <>
             {selectedIds.length > 0 ? (
-              <Can menu="employee_payment" action="delete">
+              <Can code="Salaries.Delete">
                 <Button variant="destructive" size="sm" className="h-9 gap-1 text-xs" onClick={() => setDeleteIds(selectedIds)}>
                   <Trash2 className="h-3.5 w-3.5" /> {t('admin.hr.salaries.deleteSelected', 'Delete selected ({n})', { n: selectedIds.length })}
                 </Button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Zap, CreditCard, ArrowRight, HelpCircle, Package } from 'lucide-react';
@@ -73,10 +74,12 @@ export function CustomerPackagesPage() {
         { label: t('customer.packages.crumb', 'Packages') },
       ]}
       actions={
-        <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" render={<Link href="/customer/support/new" />}>
-          <HelpCircle className="h-4 w-4" />
-          {t('customer.packages.inquiry', 'Custom / corporate inquiry')}
-        </Button>
+        <Can code="Portal.Tickets.Create">
+          <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" render={<Link href="/customer/support/new" />}>
+            <HelpCircle className="h-4 w-4" />
+            {t('customer.packages.inquiry', 'Custom / corporate inquiry')}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-8">
@@ -137,10 +140,12 @@ export function CustomerPackagesPage() {
                         {t('customer.packages.activeSub', 'Active subscription')}
                       </Button>
                     ) : (
-                      <Button onClick={() => setSelectedPkg(pkg)} className="h-11 w-full gap-2 font-bold" variant="outline">
-                        <Zap className="h-4 w-4" />
-                        {t('customer.packages.switchTo', 'Switch to this plan')}
-                      </Button>
+                      <Can code="Portal.Packages.Change">
+                        <Button onClick={() => setSelectedPkg(pkg)} className="h-11 w-full gap-2 font-bold" variant="outline">
+                          <Zap className="h-4 w-4" />
+                          {t('customer.packages.switchTo', 'Switch to this plan')}
+                        </Button>
+                      </Can>
                     )}
                   </CardFooter>
                 </Card>

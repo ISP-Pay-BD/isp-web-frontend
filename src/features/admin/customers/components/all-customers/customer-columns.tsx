@@ -247,25 +247,29 @@ export function buildCustomerColumns({
                 <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/admin/customers/${c.id}`} />}>
                   <Eye className="h-3.5 w-3.5 text-primary" /> {t('admin.customers.list.viewDetails', 'View Details')}
                 </DropdownMenuItem>
-                <Can menu="customer" action="update">
+                <Can code="Customers.Edit">
                   <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/admin/customers/${c.id}/edit`} />}>
                     <Edit className="h-3.5 w-3.5" /> {t('admin.customers.list.editProfile', 'Edit Profile')}
                   </DropdownMenuItem>
                 </Can>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/admin/customer-payments/new?customerId=${c.id}`} />}>
-                  <Receipt className="h-3.5 w-3.5 text-emerald-500" /> {t('admin.customers.list.collectPayment', 'Collect Payment')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-xs"
-                  onClick={() => {
-                    setSmsTargets([c.id]);
-                    setBulkModal('sms');
-                  }}
-                >
-                  <MessageSquare className="h-3.5 w-3.5 text-amber-500" /> {t('admin.customers.list.sendSms', 'Send SMS')}
-                </DropdownMenuItem>
-                <Can menu="customer" action="delete">
+                <Can code="Payments.Collect">
+                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/admin/customer-payments/new?customerId=${c.id}`} />}>
+                    <Receipt className="h-3.5 w-3.5 text-emerald-500" /> {t('admin.customers.list.collectPayment', 'Collect Payment')}
+                  </DropdownMenuItem>
+                </Can>
+                <Can code="Sms.Bulk">
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    onClick={() => {
+                      setSmsTargets([c.id]);
+                      setBulkModal('sms');
+                    }}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-amber-500" /> {t('admin.customers.list.sendSms', 'Send SMS')}
+                  </DropdownMenuItem>
+                </Can>
+                <Can code="Customers.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" className="cursor-pointer gap-2 text-xs" onClick={() => setDeleteId(c.id)}>
                     <Trash2 className="h-3.5 w-3.5" /> {t('admin.customers.list.deleteAccount', 'Delete Account')}

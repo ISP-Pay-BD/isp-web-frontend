@@ -23,6 +23,7 @@ import { ALL, WindowFormDialog, windowToForm } from '../components/WindowFormDia
 import { useSpeedNow, useSpeedWindows } from '../hooks/useNetworkControl';
 import type { WindowFormValues } from '../schemas/network-control.schema';
 import { mbps, type Day, type SpeedWindow } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 export function SpeedSchedulePage() {
   const { t } = useLocale();
@@ -50,12 +51,16 @@ export function SpeedSchedulePage() {
     [windows.data, scope],
   );
 
+  const can = useCan();
+
   const add = (day?: Day, hour?: number) => {
+    if (!can('NetworkControl.Edit')) return;
     setEditing(null);
     setInitial(windowToForm(null, { spotId: scope, day, hour }));
     setOpen(true);
   };
   const edit = (w: SpeedWindow) => {
+    if (!can('NetworkControl.Edit')) return;
     setEditing(w);
     setInitial(windowToForm(w));
     setOpen(true);
@@ -83,10 +88,12 @@ export function SpeedSchedulePage() {
           { label: t('admin.networkControl.nav.speed', 'Guest speed') },
         ]}
         actions={
-          <Button onClick={() => add()}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.networkControl.speed.add', 'Add window')}
-          </Button>
+          <Can code="NetworkControl.Edit">
+            <Button onClick={() => add()}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.networkControl.speed.add', 'Add window')}
+            </Button>
+          </Can>
         }
       />
       <NetworkControlNav />

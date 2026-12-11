@@ -244,7 +244,7 @@ function JournalEntriesView() {
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
               {exportCsv.isPending ? t('admin.accounting.journal.exporting', 'Exporting…') : t('admin.accounting.journal.export', 'Export Journal')}
             </Button>
-            <Can menu="accounting" action="create">
+            <Can code="Accounting.Create">
               <Button
                 size="sm"
                 onClick={() => setIsNewModalOpen(true)}

@@ -135,12 +135,12 @@ export function VoiceSmsPage() {
               <Radio className="h-3 w-3" />
               {t('admin.voiceSms.page.select', 'Select')}
             </Button>
-            <Can menu="voice_sms" action="create">
+            <Can code="VoiceSms.Send">
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
                 <Edit className="h-3.5 w-3.5" />
               </Button>
             </Can>
-            <Can menu="voice_sms" action="delete">
+            <Can code="VoiceSms.Send">
               <Button
                 variant="ghost"
                 size="icon"
@@ -297,7 +297,7 @@ export function VoiceSmsPage() {
           { label: t('admin.voiceSms.page.crumb', 'Voice SMS') },
         ]}
         actions={
-          <Can menu="voice_sms" action="create">
+          <Can code="VoiceSms.Send">
             <Button onClick={() => openEditor(null)} className="gap-1.5 bg-primary text-primary-foreground">
               <Plus className="h-4 w-4" />
               {t('admin.voiceSms.page.add', 'Add Voice Message')}
@@ -437,7 +437,7 @@ export function VoiceSmsPage() {
               </div>
             </div>
 
-            <Can menu="voice_sms" action="create">
+            <Can code="VoiceSms.Broadcast">
               <Button
                 className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                 onClick={handleBroadcast}

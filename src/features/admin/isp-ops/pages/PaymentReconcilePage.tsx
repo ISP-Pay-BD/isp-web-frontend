@@ -19,6 +19,7 @@ import { SettlePaymentDialog, type SettleTarget } from '@/features/admin/custome
 import { useCustomerPayments, useUpdatePaymentStatus } from '@/features/admin/customer-payments/hooks/use-customer-payments';
 import type { CustomerPaymentRow, LedgerFilters } from '@/features/admin/customer-payments/types';
 import { useLocale } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 type ReviewStatus = 'pending' | 'failed';
 
@@ -103,20 +104,24 @@ export function PaymentReconcilePage() {
           const r = row.original;
           return (
             <div className="flex justify-end gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() =>
-                  setSettle({ id: r.id, invoiceNo: r.invoiceNo, amountBdt: r.amountBdt, billingMonth: r.billingMonth, customerName: r.customerName })
-                }
-              >
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> {t('admin.ops.paymentReconcile.verify', 'Verify')}
-              </Button>
-              {r.status === 'pending' ? (
-                <Button size="sm" variant="ghost" className="text-destructive h-7 text-xs" onClick={() => setRejecting(r)}>
-                  <XCircle className="mr-1 h-3.5 w-3.5" /> {t('admin.ops.paymentReconcile.reject', 'Reject')}
+              <Can code="Payments.Edit">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() =>
+                    setSettle({ id: r.id, invoiceNo: r.invoiceNo, amountBdt: r.amountBdt, billingMonth: r.billingMonth, customerName: r.customerName })
+                  }
+                >
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> {t('admin.ops.paymentReconcile.verify', 'Verify')}
                 </Button>
+              </Can>
+              {r.status === 'pending' ? (
+                <Can code="Payments.Edit">
+                  <Button size="sm" variant="ghost" className="text-destructive h-7 text-xs" onClick={() => setRejecting(r)}>
+                    <XCircle className="mr-1 h-3.5 w-3.5" /> {t('admin.ops.paymentReconcile.reject', 'Reject')}
+                  </Button>
+                </Can>
               ) : null}
             </div>
           );

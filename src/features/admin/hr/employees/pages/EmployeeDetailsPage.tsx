@@ -21,7 +21,7 @@ import {
   Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge } from '@/components/shared';
+import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge, Can } from '@/components/shared';
 import { DataTable } from '@/features/shared/data-table';
 import type { GeoMapMarker } from '@/components/shared/GeoMap';
 import { saveBlob } from '@/lib/api/client';
@@ -234,15 +234,17 @@ export function EmployeeDetailsPage({ employeeId }: { employeeId: string }) {
           return (
             <div className="flex justify-end">
               {OPEN_INSTALL.includes(job.status) ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-xs text-destructive hover:bg-destructive/10"
-                  disabled={cancelling}
-                  onClick={() => cancelInstall(job.id, { onSuccess: () => toast.success(t('admin.hr.details.installCancelled', 'Installation cancelled')) })}
-                >
-                  {t('common.cancel', 'Cancel')}
-                </Button>
+                <Can code="WorkOrders.Edit">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs text-destructive hover:bg-destructive/10"
+                    disabled={cancelling}
+                    onClick={() => cancelInstall(job.id, { onSuccess: () => toast.success(t('admin.hr.details.installCancelled', 'Installation cancelled')) })}
+                  >
+                    {t('common.cancel', 'Cancel')}
+                  </Button>
+                </Can>
               ) : (
                 <span className="text-xs text-muted-foreground">—</span>
               )}
@@ -346,15 +348,17 @@ export function EmployeeDetailsPage({ employeeId }: { employeeId: string }) {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5 text-xs border-border/80"
-                disabled={!meta.data}
-                onClick={() => setEditOpen(true)}
-              >
-                <Edit2 className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-              </Button>
+              <Can code="Employees.Edit">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 text-xs border-border/80"
+                  disabled={!meta.data}
+                  onClick={() => setEditOpen(true)}
+                >
+                  <Edit2 className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                </Button>
+              </Can>
               <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs border-border/80" render={<Link href="/admin/hr/employees" />}>
                   <ArrowLeft className="h-3.5 w-3.5" /> {t('admin.hr.details.backToStaff', 'Back to Staff')}
                 </Button>
@@ -542,15 +546,17 @@ export function EmployeeDetailsPage({ employeeId }: { employeeId: string }) {
                           {t('admin.hr.details.clear', 'Clear')}
                         </Button>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={exportTrack}
-                        disabled={pings.length === 0}
-                        className="text-xs h-7 gap-1 border-border/80"
-                      >
-                        <Download className="h-3 w-3" /> {t('admin.hr.details.exportCsv', 'Export CSV')}
-                      </Button>
+                      <Can code="EmployeeTracking.View">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={exportTrack}
+                          disabled={pings.length === 0}
+                          className="text-xs h-7 gap-1 border-border/80"
+                        >
+                          <Download className="h-3 w-3" /> {t('admin.hr.details.exportCsv', 'Export CSV')}
+                        </Button>
+                      </Can>
                     </div>
                   </div>
 
@@ -638,9 +644,11 @@ export function EmployeeDetailsPage({ employeeId }: { employeeId: string }) {
                 <div className="space-y-3 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs text-muted-foreground">{t('admin.hr.details.installsHint', 'Field installation work orders assigned to {name}.', { name: employee.name })}</p>
-                    <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setAssignOpen(true)}>
-                      <Plus className="h-3.5 w-3.5" /> {t('admin.hr.assignInstall.title', 'Assign Installation')}
-                    </Button>
+                    <Can code="WorkOrders.Create">
+                      <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setAssignOpen(true)}>
+                        <Plus className="h-3.5 w-3.5" /> {t('admin.hr.assignInstall.title', 'Assign Installation')}
+                      </Button>
+                    </Can>
                   </div>
                   {installations.isLoading ? (
                     <Skeleton className="h-40 w-full rounded-lg" />

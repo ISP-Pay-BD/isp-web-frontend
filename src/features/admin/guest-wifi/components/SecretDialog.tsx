@@ -97,6 +97,14 @@ export function SecretDialog({
                 <Copy className="h-4 w-4" />
               </Button>
             </div>
+            {deviceKind === 'mikrotik' ? (
+              <p className="text-muted-foreground mt-2 text-xs">
+                {t(
+                  'admin.guestWifi.secret.cacert',
+                  'RouterOS older than 7.19: upload https://curl.se/ca/cacert.pem to the router as cacert.pem before /import, or the install stops.',
+                )}
+              </p>
+            ) : null}
           </div>
         </div>
         <DialogFooter>

@@ -35,6 +35,7 @@ import {
   type NewsAudience,
   type NewsItem,
 } from '@/features/admin/news/hooks/use-admin-news';
+import { Can } from '@/components/shared/Can';
 
 type Translate = ReturnType<typeof useLocale>['t'];
 
@@ -189,11 +190,13 @@ export function AnnouncementsPage() {
           const live = isLive(row.original);
           return (
             <div className="flex items-center gap-2.5">
-              <Switch
-                checked={published}
-                onCheckedChange={() => handleToggleActive(row.original)}
-                aria-label={t('admin.ops.announcements.togglePublished', 'Published')}
-              />
+              <Can code="News.Manage">
+                <Switch
+                  checked={published}
+                  onCheckedChange={() => handleToggleActive(row.original)}
+                  aria-label={t('admin.ops.announcements.togglePublished', 'Published')}
+                />
+              </Can>
               <Badge
                 variant={live ? 'default' : 'secondary'}
                 tone={live ? 'success' : undefined} className="text-xs font-mono"
@@ -219,12 +222,16 @@ export function AnnouncementsPage() {
             <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setPreviewItem(row.original)} title={t('admin.ops.announcements.preview', 'Preview Banner')} aria-label={t('admin.ops.announcements.preview', 'Preview Banner')}>
               <Eye className="h-3.5 w-3.5" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-              <Edit className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setDeleteId(row.original.id)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="News.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+                <Edit className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="News.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setDeleteId(row.original.id)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -254,10 +261,12 @@ export function AnnouncementsPage() {
           { label: t('nav.announcements', 'Announcements') },
         ]}
         actions={
-          <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
-            <Plus className="h-4 w-4" />
-            {t('admin.ops.announcements.create', 'Create Announcement')}
-          </Button>
+          <Can code="News.Manage">
+            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
+              <Plus className="h-4 w-4" />
+              {t('admin.ops.announcements.create', 'Create Announcement')}
+            </Button>
+          </Can>
         }
       />
 
@@ -307,10 +316,12 @@ export function AnnouncementsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.ops.announcements.newBanner', 'New Banner')}
-              </Button>
+              <Can code="News.Manage">
+                <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.ops.announcements.newBanner', 'New Banner')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

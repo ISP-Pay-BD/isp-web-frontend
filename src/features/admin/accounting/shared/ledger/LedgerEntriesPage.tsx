@@ -196,68 +196,76 @@ export function LedgerEntriesPage({
   const pendingActions = useCallback(
     (entry: LedgerEntry, size: 'icon' | 'full') =>
       entry.status === 'pending' ? (
-        <Can menu="accounting" action="update">
+        <>
           {size === 'icon' ? (
             <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground h-7 w-7"
-                title={t('admin.accounting.ledger.editEntry', 'Edit entry')}
-                aria-label={t('admin.accounting.ledger.editEntryN', 'Edit entry {id}', { id: entry.id })}
-                onClick={() => setEditor({ entry })}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-emerald-400 hover:bg-emerald-500/10"
-                title={t('admin.accounting.ledger.approve', 'Approve')}
-                aria-label={t('admin.accounting.ledger.approveEntryN', 'Approve entry {id}', { id: entry.id })}
-                disabled={action.isPending}
-                onClick={() => setConfirm({ action: 'approve', entry })}
-              >
-                <Check className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-amber-400 hover:bg-amber-500/10"
-                title={t('admin.accounting.ledger.reject', 'Reject')}
-                aria-label={t('admin.accounting.ledger.rejectEntryN', 'Reject entry {id}', { id: entry.id })}
-                disabled={action.isPending}
-                onClick={() => setConfirm({ action: 'reject', entry })}
-              >
-                <Ban className="h-3.5 w-3.5" />
-              </Button>
+              <Can code="Accounting.Edit">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-foreground h-7 w-7"
+                  title={t('admin.accounting.ledger.editEntry', 'Edit entry')}
+                  aria-label={t('admin.accounting.ledger.editEntryN', 'Edit entry {id}', { id: entry.id })}
+                  onClick={() => setEditor({ entry })}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </Can>
+              <Can code="Accounting.Approve">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-emerald-400 hover:bg-emerald-500/10"
+                  title={t('admin.accounting.ledger.approve', 'Approve')}
+                  aria-label={t('admin.accounting.ledger.approveEntryN', 'Approve entry {id}', { id: entry.id })}
+                  disabled={action.isPending}
+                  onClick={() => setConfirm({ action: 'approve', entry })}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-amber-400 hover:bg-amber-500/10"
+                  title={t('admin.accounting.ledger.reject', 'Reject')}
+                  aria-label={t('admin.accounting.ledger.rejectEntryN', 'Reject entry {id}', { id: entry.id })}
+                  disabled={action.isPending}
+                  onClick={() => setConfirm({ action: 'reject', entry })}
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                </Button>
+              </Can>
             </>
           ) : (
             <>
-              <Button
-                className="bg-primary hover:bg-primary/90 text-primary-foreground flex-1 text-xs font-semibold"
-                disabled={action.isPending}
-                onClick={() => setConfirm({ action: 'approve', entry })}
-              >
-                {t('admin.accounting.ledger.approve', 'Approve')}
-              </Button>
-              <Button
-                variant="outline"
-                className="border-border hover:bg-accent text-xs"
-                onClick={() => setConfirm({ action: 'reject', entry })}
-              >
-                {t('admin.accounting.ledger.reject', 'Reject')}
-              </Button>
-              <Button
-                variant="outline"
-                className="border-border hover:bg-accent text-xs"
-                onClick={() => setEditor({ entry })}
-              >
-                {t('common.edit', 'Edit')}
-              </Button>
+              <Can code="Accounting.Approve">
+                <Button
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground flex-1 text-xs font-semibold"
+                  disabled={action.isPending}
+                  onClick={() => setConfirm({ action: 'approve', entry })}
+                >
+                  {t('admin.accounting.ledger.approve', 'Approve')}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="border-border hover:bg-accent text-xs"
+                  onClick={() => setConfirm({ action: 'reject', entry })}
+                >
+                  {t('admin.accounting.ledger.reject', 'Reject')}
+                </Button>
+              </Can>
+              <Can code="Accounting.Edit">
+                <Button
+                  variant="outline"
+                  className="border-border hover:bg-accent text-xs"
+                  onClick={() => setEditor({ entry })}
+                >
+                  {t('common.edit', 'Edit')}
+                </Button>
+              </Can>
             </>
           )}
-        </Can>
+        </>
       ) : null,
     [action.isPending, t],
   );
@@ -357,7 +365,7 @@ export function LedgerEntriesPage({
                 <Eye className="h-3.5 w-3.5" />
               </Button>
               {pendingActions(item, 'icon')}
-              <Can menu="accounting" action="delete">
+              <Can code="Accounting.Delete">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -432,7 +440,7 @@ export function LedgerEntriesPage({
               <FileSpreadsheet className={cn('h-3.5 w-3.5', ui.amountText)} />
               {exportCsv.isPending ? t('admin.accounting.ledger.exporting', 'Exporting…') : t('admin.accounting.ledger.exportCsv', 'Export CSV')}
             </Button>
-            <Can menu="accounting" action="create">
+            <Can code="Accounting.Create">
               <Button
                 onClick={() => setEditor({ entry: null })}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground h-9 gap-1.5 text-xs font-semibold shadow-sm"

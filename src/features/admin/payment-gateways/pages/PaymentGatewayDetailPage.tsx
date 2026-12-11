@@ -18,6 +18,7 @@ import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatDateTime, formatBdtWithSymbol } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
 import { usePaymentGateway, useUpdatePaymentGateway, type PaymentGateway } from '../hooks/use-payment-gateways';
+import { useCan } from '@/lib/permissions';
 
 export function PaymentGatewayDetailPage({ id }: { id: string }) {
   const t = useTranslations();
@@ -51,7 +52,7 @@ function GatewayForm({ gw }: { gw: PaymentGateway }) {
     Object.fromEntries(gw.fields.map((f) => [f.key, f.secret ? '' : (f.value ?? '')])),
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const readOnly = !gw.editable;
+  const readOnly = !useCan()('Gateways.Configure') || !gw.editable;
 
   const save = async () => {
     setFieldErrors({});

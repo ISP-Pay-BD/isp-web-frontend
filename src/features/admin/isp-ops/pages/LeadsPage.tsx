@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
@@ -300,19 +301,25 @@ export function LeadsPage() {
                   <MoreVertical className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52 text-xs">
-                  <DropdownMenuLabel>{t('admin.ops.leads.moveToStage', 'Move to stage')}</DropdownMenuLabel>
-                  {LEAD_STAGES.filter((s) => s !== lead.stage).map((s) => (
-                    <DropdownMenuItem key={s} disabled={moveStagePending} onClick={() => handleStage(lead, s)}>
-                      {leadStageLabel(t, s)}
-                    </DropdownMenuItem>
-                  ))}
+                  <Can code="Leads.Edit">
+                    <DropdownMenuLabel>{t('admin.ops.leads.moveToStage', 'Move to stage')}</DropdownMenuLabel>
+                    {LEAD_STAGES.filter((s) => s !== lead.stage).map((s) => (
+                      <DropdownMenuItem key={s} disabled={moveStagePending} onClick={() => handleStage(lead, s)}>
+                        {leadStageLabel(t, s)}
+                      </DropdownMenuItem>
+                    ))}
+                  </Can>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => openEdit(lead)}>
-                    <Pencil className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.leads.editLead', 'Edit lead')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setDeleteTarget(lead)} className="text-destructive">
-                    <Trash2 className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.leads.deleteLead', 'Delete lead')}
-                  </DropdownMenuItem>
+                  <Can code="Leads.Edit">
+                    <DropdownMenuItem onClick={() => openEdit(lead)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.leads.editLead', 'Edit lead')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Leads.Delete">
+                    <DropdownMenuItem onClick={() => setDeleteTarget(lead)} className="text-destructive">
+                      <Trash2 className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.leads.deleteLead', 'Delete lead')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -351,9 +358,11 @@ export function LeadsPage() {
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="text-xs h-8 border-border/80 hover:bg-accent">
               <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5 text-muted-foreground', isFetching && 'animate-spin')} /> {t('admin.ops.leads.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={openCreate} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm">
-              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.leads.addLead', 'Add Sales Lead')}
-            </Button>
+            <Can code="Leads.Create">
+              <Button size="sm" onClick={openCreate} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm">
+                <Plus className="h-3.5 w-3.5" /> {t('admin.ops.leads.addLead', 'Add Sales Lead')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -509,23 +518,33 @@ export function LeadsPage() {
 
               <div className="space-y-2 pt-2">
                 {selectedLead.stage !== 'won' && (
-                  <Button onClick={() => handleConvert(selectedLead)} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5 shadow-sm">
-                    <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.leads.convert', 'Convert — open new customer form')}
-                  </Button>
+                  <Can code="Leads.Convert">
+                    <Button onClick={() => handleConvert(selectedLead)} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5 shadow-sm">
+                      <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.leads.convert', 'Convert — open new customer form')}
+                    </Button>
+                  </Can>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'survey', true)} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
-                    <Zap className="h-3.5 w-3.5 text-amber-500" /> {t('admin.ops.leads.surveyFeasible', 'Survey: feasible')}
-                  </Button>
-                  <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'negotiation')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
-                    <Briefcase className="h-3.5 w-3.5 text-sky-500" /> {t('admin.ops.leads.moveNegotiation', 'Move to Negotiation')}
-                  </Button>
-                  <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'won')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> {t('admin.ops.leads.markWon', 'Mark Won')}
-                  </Button>
-                  <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'lost')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
-                    <XCircle className="h-3.5 w-3.5 text-zinc-500" /> {t('admin.ops.leads.markLost', 'Mark Lost')}
-                  </Button>
+                  <Can code="Leads.Edit">
+                    <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'survey', true)} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
+                      <Zap className="h-3.5 w-3.5 text-amber-500" /> {t('admin.ops.leads.surveyFeasible', 'Survey: feasible')}
+                    </Button>
+                  </Can>
+                  <Can code="Leads.Edit">
+                    <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'negotiation')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
+                      <Briefcase className="h-3.5 w-3.5 text-sky-500" /> {t('admin.ops.leads.moveNegotiation', 'Move to Negotiation')}
+                    </Button>
+                  </Can>
+                  <Can code="Leads.Edit">
+                    <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'won')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> {t('admin.ops.leads.markWon', 'Mark Won')}
+                    </Button>
+                  </Can>
+                  <Can code="Leads.Edit">
+                    <Button variant="outline" disabled={moveStage.isPending} onClick={() => handleStage(selectedLead, 'lost')} className="text-xs h-9 border-border/80 hover:bg-accent gap-1.5">
+                      <XCircle className="h-3.5 w-3.5 text-zinc-500" /> {t('admin.ops.leads.markLost', 'Mark Lost')}
+                    </Button>
+                  </Can>
                 </div>
                 {selectedLead.phone && (
                   <a
@@ -535,9 +554,11 @@ export function LeadsPage() {
                     <PhoneCall className="h-3.5 w-3.5 text-sky-500" /> {t('admin.ops.leads.call', 'Call {phone}', { phone: selectedLead.phone })}
                   </a>
                 )}
-                <Button variant="ghost" onClick={() => openEdit(selectedLead)} className="w-full text-xs h-9 gap-1.5">
-                  <Pencil className="h-3.5 w-3.5" /> {t('admin.ops.leads.editLead', 'Edit lead')}
-                </Button>
+                <Can code="Leads.Edit">
+                  <Button variant="ghost" onClick={() => openEdit(selectedLead)} className="w-full text-xs h-9 gap-1.5">
+                    <Pencil className="h-3.5 w-3.5" /> {t('admin.ops.leads.editLead', 'Edit lead')}
+                  </Button>
+                </Can>
               </div>
             </>
           )}

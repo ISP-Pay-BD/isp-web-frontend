@@ -17,6 +17,7 @@ import { SiteSelect } from '../components/SiteSelect';
 import { ApFormDialog } from '../components/ApFormDialog';
 import { useAccessPoints, useDeleteAp } from '../hooks/useWireless';
 import type { AccessPoint } from '../types';
+import { Can } from '@/components/shared';
 
 export function WirelessApsPage() {
   const { t } = useLocale();
@@ -115,25 +116,29 @@ export function WirelessApsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.edit', 'Edit')}
-              onClick={() => {
-                setEditing(row.original);
-                setFormOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.delete', 'Delete')}
-              onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="text-destructive h-4 w-4" />
-            </Button>
+            <Can code="Wireless.Manage">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setFormOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="Wireless.Manage">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.delete', 'Delete')}
+                onClick={() => setDeleting(row.original)}
+              >
+                <Trash2 className="text-destructive h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -155,15 +160,17 @@ export function WirelessApsPage() {
           { label: 'Access points' },
         ]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.wireless.aps.add', 'Add AP')}
-          </Button>
+          <Can code="Wireless.Manage">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.wireless.aps.add', 'Add AP')}
+            </Button>
+          </Can>
         }
       />
       <WirelessNav />

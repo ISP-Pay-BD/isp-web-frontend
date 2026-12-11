@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -162,10 +163,12 @@ export function EmployeeAdvanceSalaryPage() {
         { label: t('employee.advanceSalary.breadcrumb', 'Advance Salary') },
       ]}
       actions={
-        <Button onClick={() => setDialogOpen(true)} className="h-11 w-full gap-2 sm:w-auto">
-          <Plus className="h-4 w-4" aria-hidden />
-          {t('employee.advanceSalary.request', 'Request Advance')}
-        </Button>
+        <Can code="Self.Advance.Request">
+          <Button onClick={() => setDialogOpen(true)} className="h-11 w-full gap-2 sm:w-auto">
+            <Plus className="h-4 w-4" aria-hidden />
+            {t('employee.advanceSalary.request', 'Request Advance')}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-6">
@@ -222,10 +225,12 @@ export function EmployeeAdvanceSalaryPage() {
             title={t('employee.advanceSalary.empty', 'No advance requests')}
             description={t('employee.advanceSalary.emptyHint', 'Submit a request when you need salary advance for emergencies or expenses.')}
             action={
-              <Button onClick={() => setDialogOpen(true)} className="h-11 gap-2">
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('employee.advanceSalary.request', 'Request Advance')}
-              </Button>
+              <Can code="Self.Advance.Request">
+                <Button onClick={() => setDialogOpen(true)} className="h-11 gap-2">
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {t('employee.advanceSalary.request', 'Request Advance')}
+                </Button>
+              </Can>
             }
           />
         ) : (

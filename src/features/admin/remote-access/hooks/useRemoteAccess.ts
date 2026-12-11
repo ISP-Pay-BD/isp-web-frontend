@@ -56,7 +56,7 @@ export function useCreateRemote() {
   });
 }
 
-function useSessionAction<T>(action: 'open' | 'extend' | 'end') {
+function useSessionAction<T>(action: 'accept' | 'extend' | 'end') {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: number) =>
@@ -65,6 +65,18 @@ function useSessionAction<T>(action: 'open' | 'extend' | 'end') {
   });
 }
 
-export const useOpenRemote = () => useSessionAction<{ proxyUrl: string }>('open');
+/** `code` only for a session with `needsCode`. */
+export function useOpenRemote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, code }: { id: number; code?: string }) =>
+      camelizeKeys<{ proxyUrl: string }>(
+        await http.post<unknown>(`${BASE}/${id}/open`, code ? { code } : {}),
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: remoteKeys.all }),
+  });
+}
+
+export const useAcceptRemote = () => useSessionAction<CreatedRemote>('accept');
 export const useExtendRemote = () => useSessionAction<RemoteSession>('extend');
 export const useEndRemote = () => useSessionAction<RemoteSession>('end');

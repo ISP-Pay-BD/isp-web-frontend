@@ -12,6 +12,8 @@ import { formatBdt, formatCount } from '@/lib/format';
 import { ExternalLink, Edit2, Globe, Ticket, HeartPulse, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
+import { CustomDomainCard } from '../components/CustomDomainCard';
 
 interface TenantDetailPageProps {
   tenantId: string;
@@ -68,13 +70,17 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
                 <HeartPulse className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.health', 'Health')}
               </Button>
             {tenant.ownerUserId ? (
-              <Button variant="outline" size="sm" render={<Link href={`/platform/admins/${tenant.ownerUserId}/billing`} />}>
-                  <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.billing', 'Billing')}
-                </Button>
+              <Can code="Platform.Billing.View">
+                <Button variant="outline" size="sm" render={<Link href={`/platform/admins/${tenant.ownerUserId}/billing`} />}>
+                    <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.billing', 'Billing')}
+                  </Button>
+              </Can>
             ) : null}
-            <Button size="sm" className="bg-primary hover:bg-primary/90" render={<Link href={`/platform/tenants/${tenant.id}/edit`} />}>
-                <Edit2 className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.edit', 'Edit')}
-              </Button>
+            <Can code="Platform.Tenants.Edit">
+              <Button size="sm" className="bg-primary hover:bg-primary/90" render={<Link href={`/platform/tenants/${tenant.id}/edit`} />}>
+                  <Edit2 className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.edit', 'Edit')}
+                </Button>
+            </Can>
           </div>
         }
       />
@@ -164,14 +170,18 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
         </Card>
       </div>
 
+      {tenant.slug === 'platform' ? null : <CustomDomainCard tenantId={tenantId} />}
+
       <Card className="border-border/60">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             <Ticket className="h-4 w-4" /> {t('platform.tenants.detail.ticketsTitle', 'Support Tickets raised by the owner')}
           </CardTitle>
-          <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/support-tickets" />}>
-              {t('platform.tenants.detail.viewAllTickets', 'View all tickets')}
-            </Button>
+          <Can code="Platform.Support.View">
+            <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/support-tickets" />}>
+                {t('platform.tenants.detail.viewAllTickets', 'View all tickets')}
+              </Button>
+          </Can>
         </CardHeader>
         <CardContent>
           {tickets.length === 0 ? (

@@ -31,6 +31,7 @@ import {
   useDnsProfiles,
 } from '../hooks/useNetworkControl';
 import type { DnsAssignment, DnsProfile } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 const DEFAULT = 'default';
 
@@ -89,6 +90,7 @@ export function DnsFilterPage() {
   const assignments = useDnsAssignments();
   const remove = useDeleteProfile();
   const assign = useAssignProfile();
+  const can = useCan();
   const [editing, setEditing] = useState<DnsProfile | null>(null);
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<DnsProfile | null>(null);
@@ -154,25 +156,29 @@ export function DnsFilterPage() {
           >
             <Eye className="h-4 w-4" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('common.edit', 'Edit')}
-            onClick={() => {
-              setEditing(row.original);
-              setOpen(true);
-            }}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('common.delete', 'Delete')}
-            onClick={() => setDeleting(row.original)}
-          >
-            <Trash2 className="text-destructive h-4 w-4" />
-          </Button>
+          <Can code="NetworkControl.Edit">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.edit', 'Edit')}
+              onClick={() => {
+                setEditing(row.original);
+                setOpen(true);
+              }}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+          </Can>
+          <Can code="NetworkControl.Edit">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.delete', 'Delete')}
+              onClick={() => setDeleting(row.original)}
+            >
+              <Trash2 className="text-destructive h-4 w-4" />
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -207,7 +213,7 @@ export function DnsFilterPage() {
           <Select
             value={row.original.profileId ? String(row.original.profileId) : DEFAULT}
             items={profileItems}
-            disabled={assign.isPending}
+            disabled={assign.isPending || !can('NetworkControl.Edit')}
             onValueChange={(x) => {
               if (!x) return;
               assign.mutate(
@@ -253,15 +259,17 @@ export function DnsFilterPage() {
           { label: t('admin.networkControl.nav.dns', 'DNS filter') },
         ]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.networkControl.dns.add', 'Add profile')}
-          </Button>
+          <Can code="NetworkControl.Edit">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.networkControl.dns.add', 'Add profile')}
+            </Button>
+          </Can>
         }
       />
       <NetworkControlNav />

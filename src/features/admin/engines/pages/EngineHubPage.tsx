@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useAuthStore } from '@/stores/auth-store';
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
 import {
@@ -26,6 +25,7 @@ import {
 } from '../hooks/use-engines';
 import { engineDate, enginePriceLabel, instanceStatusLabel } from '../lib/engine-format';
 import type { EngineCatalogItem, EngineInstance, EnginePortal } from '../types';
+import { useCan } from '@/lib/permissions';
 
 type Props = {
   /** Catalog slug of the engine (route segment) */
@@ -168,8 +168,7 @@ export function EngineHubPage({ groupId, portal = 'admin' }: Props) {
 
 function TenantInstancePanel({ entry }: { entry: EngineCatalogItem }) {
   const t = useTranslations();
-  const role = useAuthStore((s) => s.user?.role);
-  const canWrite = role === 'admin';
+  const canWrite = useCan()('Engines.Manage');
   const instance = entry.instance;
   const deploy = useDeployEngine(entry.slug);
   const action = useEngineAction(entry.slug);
@@ -332,8 +331,7 @@ function ConfigEditor({
 
 function PlatformInstancesPanel({ entry }: { entry: EngineCatalogItem }) {
   const t = useTranslations();
-  const role = useAuthStore((s) => s.user?.role);
-  const canWrite = role === 'super_admin';
+  const canWrite = useCan()('Platform.Engines.Manage');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');

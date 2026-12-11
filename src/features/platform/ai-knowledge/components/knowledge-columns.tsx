@@ -13,6 +13,8 @@ type Translate = ReturnType<typeof useTranslations>;
 
 export interface KnowledgeRowActions {
   togglingId: string | null;
+  /** `Platform.Content.Manage`: without it rows are read-only. */
+  canManage: boolean;
   onView: (e: KnowledgeEntry) => void;
   onEdit: (e: KnowledgeEntry) => void;
   onToggle: (e: KnowledgeEntry) => void;
@@ -93,7 +95,7 @@ export function buildKnowledgeColumns(
       cell: ({ row }) => (
         <Switch
           checked={row.original.status === 'active'}
-          disabled={a.togglingId === row.original.id}
+          disabled={!a.canManage || a.togglingId === row.original.id}
           onCheckedChange={() => a.onToggle(row.original)}
           aria-label={t('platform.aiKnowledge.col.toggle', 'Activate or deactivate')}
         />
@@ -115,24 +117,28 @@ export function buildKnowledgeColumns(
           >
             <Eye className="text-muted-foreground h-4 w-4" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t('common.edit', 'Edit')}
-            aria-label={t('common.edit', 'Edit')}
-            onClick={() => a.onEdit(row.original)}
-          >
-            <Edit className="text-muted-foreground h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t('common.delete', 'Delete')}
-            aria-label={t('common.delete', 'Delete')}
-            onClick={() => a.onDelete(row.original)}
-          >
-            <Trash2 className="text-destructive h-4 w-4" />
-          </Button>
+          {a.canManage ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('common.edit', 'Edit')}
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => a.onEdit(row.original)}
+              >
+                <Edit className="text-muted-foreground h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('common.delete', 'Delete')}
+                aria-label={t('common.delete', 'Delete')}
+                onClick={() => a.onDelete(row.original)}
+              >
+                <Trash2 className="text-destructive h-4 w-4" />
+              </Button>
+            </>
+          ) : null}
         </div>
       ),
     },

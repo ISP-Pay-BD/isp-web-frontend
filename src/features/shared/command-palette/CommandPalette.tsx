@@ -25,26 +25,24 @@ import {
 } from '@/components/ui/command';
 import { toggleThemeWithTransition } from '@/components/layout/ThemeToggle';
 import { useFilteredNav } from '@/hooks/use-filtered-nav';
-import { canSee } from '@/lib/permissions/can';
-import { useAuthStore } from '@/stores/auth-store';
+import { canOpen } from '@/lib/permissions';
+import { useAccessStore } from '@/stores/access-store';
 import type { NavItem } from '@/config/navigation';
 import { useTranslations } from '@/i18n/locale-context';
 import { getNavIcon } from './nav-icons';
 
 /**
- * Shortcuts to the pages the daily jobs start from. Shown only to the roles and permissions the
- * destination (and its API) requires, so the palette never offers a page that would refuse the caller.
+ * Shortcuts to the pages the daily jobs start from. Shown only when the destination page's own
+ * permission (`route-permissions`) is granted.
  */
-const QUICK_ACTIONS: ReadonlyArray<
-  Pick<NavItem, 'roles' | 'permission'> & {
-    id: string;
-    href: string;
-    label: string;
-    keywords: string;
-    Icon: ComponentType<{ className?: string }>;
-    tone: string;
-  }
-> = [
+const QUICK_ACTIONS: ReadonlyArray<{
+  id: string;
+  href: string;
+  label: string;
+  keywords: string;
+  Icon: ComponentType<{ className?: string }>;
+  tone: string;
+}> = [
   {
     id: 'addCustomer',
     href: '/admin/customers/new',
@@ -52,8 +50,6 @@ const QUICK_ACTIONS: ReadonlyArray<
     keywords: 'Add customer new create subscriber',
     Icon: UserPlus,
     tone: 'text-primary',
-    roles: ['admin', 'resellerAdmin'],
-    permission: { menu: 'customer', action: 'create' },
   },
   {
     id: 'recordPayment',
@@ -62,8 +58,6 @@ const QUICK_ACTIONS: ReadonlyArray<
     keywords: 'Record payment collection invoice bill',
     Icon: Receipt,
     tone: 'text-emerald-500',
-    roles: ['admin', 'resellerAdmin'],
-    permission: { menu: 'customer_payment', action: 'create' },
   },
   {
     id: 'dueCustomers',
@@ -72,8 +66,6 @@ const QUICK_ACTIONS: ReadonlyArray<
     keywords: 'Due payment expired customers collection',
     Icon: Users,
     tone: 'text-amber-500',
-    roles: ['admin', 'resellerAdmin'],
-    permission: { menu: 'customer', action: 'read' },
   },
   {
     id: 'btrcReports',
@@ -82,8 +74,6 @@ const QUICK_ACTIONS: ReadonlyArray<
     keywords: 'BTRC compliance reports subscriber export',
     Icon: FileText,
     tone: 'text-emerald-500',
-    roles: ['admin', 'resellerAdmin'],
-    permission: { menu: 'reports', action: 'read' },
   },
   {
     id: 'dueSms',
@@ -92,8 +82,6 @@ const QUICK_ACTIONS: ReadonlyArray<
     keywords: 'Send SMS due reminders broadcast templates',
     Icon: Send,
     tone: 'text-purple-500',
-    roles: ['admin', 'resellerAdmin'],
-    permission: { menu: 'sms_message', action: 'read' },
   },
 ];
 
@@ -104,10 +92,6 @@ function flattenNav(items: NavItem[]): NavItem[] {
     if (item.children) result.push(...flattenNav(item.children));
   }
   return result;
-}
-
-function sectionSlug(section: string): string {
-  return section.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
 function NavIcon({ name }: { name?: string }) {
@@ -123,11 +107,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const t = useTranslations();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const user = useAuthStore((state) => state.user);
+  const permissions = useAccessStore((state) => state.permissions);
   const navItems = useFilteredNav();
   const quickActions = useMemo(
-    () => (user ? QUICK_ACTIONS.filter((action) => canSee(action, user.permissions, user.role)) : []),
-    [user],
+    () => QUICK_ACTIONS.filter((action) => canOpen(action.href, permissions)),
+    [permissions],
   );
 
   const commands = useMemo(() => flattenNav(navItems), [navItems]);
@@ -213,21 +197,19 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
         {/* Navigation Categories */}
         {grouped.map(([section, items]) => {
-          const sectionLabel = t(`nav.section.${sectionSlug(section)}`, section);
           return (
-            <CommandGroup key={section} heading={sectionLabel}>
+            <CommandGroup key={section} heading={section}>
               {items.map((item) => {
-                const itemLabel = t(`nav.${item.id}`, item.label);
                 return (
                   <CommandItem
                     key={item.id}
-                    value={`${item.label} ${itemLabel} ${item.href} ${section} ${sectionLabel}`}
+                    value={`${item.label} ${item.href} ${section}`}
                     onSelect={() => item.href && navigate(item.href)}
                     onClick={() => item.href && navigate(item.href)}
                     className="cursor-pointer"
                   >
                     <NavIcon name={item.icon} />
-                    <span className="font-medium">{itemLabel}</span>
+                    <span className="font-medium">{item.label}</span>
                     {item.href ? (
                       <span className="ml-auto font-mono text-xs text-muted-foreground/80">
                         {item.href}

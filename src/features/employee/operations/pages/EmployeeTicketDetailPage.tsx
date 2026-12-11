@@ -31,8 +31,7 @@ import {
   useTicketStatus,
 } from '@/features/admin/support/hooks/use-support';
 import type { TicketStatus } from '@/features/admin/support/types';
-import { EmployeeAccessGate } from '../components/EmployeeAccessGate';
-import { useMyPermissions } from '../hooks/use-my-permissions';
+import { useCan } from '@/lib/permissions';
 
 const STATUSES: TicketStatus[] = ['opened', 'processing', 'closed'];
 
@@ -45,11 +44,7 @@ export function EmployeeTicketDetailPage({ id }: { id: string }) {
     { label: t('employee.tickets.title', 'Support tickets'), href: '/employee/tickets' },
     { label: `#${id}` },
   ];
-  return (
-    <EmployeeAccessGate title={title} breadcrumbs={breadcrumbs} allowed={(p) => p.readTicket}>
-      <TicketDetail id={id} title={title} breadcrumbs={breadcrumbs} />
-    </EmployeeAccessGate>
-  );
+  return <TicketDetail id={id} title={title} breadcrumbs={breadcrumbs} />;
 }
 
 function TicketDetail({
@@ -63,7 +58,7 @@ function TicketDetail({
 }) {
   const t = useTranslations();
   const ticket = useSupportTicket(id);
-  const perms = useMyPermissions();
+  const can = useCan();
   const reply = useReplyTicket(id);
   const setStatus = useTicketStatus(id);
   const [message, setMessage] = useState('');
@@ -102,8 +97,8 @@ function TicketDetail({
   }
 
   const tk = ticket.data;
-  const canReply = perms.allows('support_ticket', 'send_msg') && tk.status !== 'closed';
-  const canUpdate = perms.allows('support_ticket', 'update');
+  const canReply = can('Tickets.Reply') && tk.status !== 'closed';
+  const canUpdate = can('Tickets.Close');
   const statusLabel = (s: TicketStatus) =>
     s === 'opened'
       ? t('employee.tickets.filter.opened', 'Open')
@@ -260,7 +255,7 @@ function TicketDetail({
               </span>
               <span>{formatDayTime(tk.createdAt)}</span>
             </div>
-            {!canReply && !canUpdate && !perms.isLoading ? (
+            {!canReply && !canUpdate ? (
               <p className="text-muted-foreground border-t pt-3 text-xs">
                 {t(
                   'employee.tickets.readOnly',

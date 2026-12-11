@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { BookOpenCheck, Bot, Plus, RefreshCw, ShieldOff, Sparkles, Target } from 'lucide-react';
+import { BookOpenCheck, Bot, Plus, RefreshCw, Sparkles, Target } from 'lucide-react';
 import { PlatformPageHeader } from '@/features/platform/shared';
 import { DataTable } from '@/features/shared/data-table';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -11,7 +11,6 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatCount } from '@/lib/format';
-import { useAuthStore } from '@/stores/auth-store';
 import { useTranslations } from '@/i18n/locale-context';
 import {
   useDeleteKnowledge,
@@ -25,12 +24,13 @@ import { KnowledgeViewDialog } from '../components/KnowledgeViewDialog';
 import { KnowledgeTestPanel } from '../components/KnowledgeTestPanel';
 import { categoryLabel } from '../components/labels';
 import { KB_CATEGORIES, type KnowledgeEntry } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 const selectCls = 'h-8 rounded-md border border-input bg-transparent px-2 text-sm';
 
 export function AiKnowledgePage() {
   const t = useTranslations();
-  const user = useAuthStore((s) => s.user);
+  const canManage = useCan()('Platform.Content.Manage');
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
@@ -49,6 +49,7 @@ export function AiKnowledgePage() {
     () =>
       buildKnowledgeColumns(t, {
         togglingId: toggle.isPending ? (toggle.variables ?? null) : null,
+        canManage,
         onView: (e) => setViewId(e.id),
         onEdit: (e) => {
           setEditing(e);
@@ -65,7 +66,7 @@ export function AiKnowledgePage() {
           }),
         onDelete: setDeleteTarget,
       }),
-    [t, toggle],
+    [t, toggle, canManage],
   );
 
   // Whole-base numbers come from the server (`/stats`), not from counting the filtered list in the browser.
@@ -80,18 +81,6 @@ export function AiKnowledgePage() {
     setFormOpen(true);
   };
 
-  if ((user && user.role !== 'super_admin') || list.error?.status === 403) {
-    return (
-      <EmptyState
-        icon={<ShieldOff className="h-5 w-5" />}
-        title={t('platform.aiKnowledge.denied', 'Super admin only')}
-        description={t(
-          'platform.aiKnowledge.deniedDesc',
-          'The AI knowledge base is managed by the platform owner.',
-        )}
-      />
-    );
-  }
   if (list.isLoading) return <PageSkeleton variant="table" rows={6} />;
   if (list.isError) {
     return (
@@ -159,10 +148,12 @@ export function AiKnowledgePage() {
               <RefreshCw className={cn('mr-1.5 h-4 w-4', list.isFetching && 'animate-spin')} />
               {t('admin.dashboard.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t('platform.aiKnowledge.add', 'New entry')}
-            </Button>
+            <Can code="Platform.Content.Manage">
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t('platform.aiKnowledge.add', 'New entry')}
+              </Button>
+            </Can>
           </>
         }
       />
@@ -204,8 +195,8 @@ export function AiKnowledgePage() {
             'platform.aiKnowledge.emptyDesc',
             'Add billing, package and hotline answers so the chatbot replies instantly and correctly.',
           )}
-          actionLabel={t('platform.aiKnowledge.add', 'New entry')}
-          onAction={openCreate}
+          actionLabel={canManage ? t('platform.aiKnowledge.add', 'New entry') : undefined}
+          onAction={canManage ? openCreate : undefined}
         />
       ) : (
         <DataTable

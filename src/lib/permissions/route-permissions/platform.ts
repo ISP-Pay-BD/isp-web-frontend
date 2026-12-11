@@ -1,0 +1,52 @@
+import type { RouteRules } from './types';
+
+/** Permission of every page under `app/(portal)/platform`. A page that is not listed is denied. */
+export const platformRoutes: RouteRules = {
+  '/platform/user-access': 'Platform.Access.View',
+  '/platform': 'Platform.Dashboard.View', // redirects to the dashboard
+  '/platform/dashboard': 'Platform.Dashboard.View',
+  '/platform/tenants': 'Platform.Tenants.View',
+  '/platform/tenants/new': 'Platform.Tenants.Create',
+  '/platform/tenants/[id]': 'Platform.Tenants.View',
+  '/platform/tenants/[id]/edit': 'Platform.Tenants.Edit',
+  '/platform/tenants/[id]/health': 'Platform.Tenants.View',
+  '/platform/hierarchy': 'Platform.Tenants.View',
+  '/platform/registrations': 'Platform.Registrations.View',
+  '/platform/admins': 'Platform.Admins.View',
+  '/platform/admins/[id]': 'Platform.Admins.View',
+  '/platform/admins/[id]/billing': 'Platform.Billing.View',
+  '/platform/admins/packages': 'Platform.Packages.View',
+  '/platform/customer-payments': 'Platform.Billing.View',
+  '/platform/customer-payments/new': 'Platform.Billing.Manage',
+  '/platform/customer-payments/[id]/edit': 'Platform.Billing.Manage',
+  '/platform/customer-payments/[id]/pos': 'Platform.Billing.View',
+  '/platform/revenue': 'Platform.Billing.View',
+  '/platform/push': 'Platform.Push.View',
+  // All WhatsApp routes render the same shared-server screen.
+  '/platform/whatsapp/inbox': 'Platform.WhatsApp.View',
+  '/platform/whatsapp/templates': 'Platform.WhatsApp.View',
+  '/platform/whatsapp/message-log': 'Platform.WhatsApp.View',
+  '/platform/whatsapp/opt-ins': 'Platform.WhatsApp.View',
+  '/platform/whatsapp/campaigns': 'Platform.WhatsApp.View',
+  '/platform/whatsapp/settings': 'Platform.WhatsApp.Manage',
+  '/platform/metering': 'Platform.Monitor.View',
+  '/platform/sla': 'Platform.Monitor.View',
+  '/platform/redis-logs': 'Platform.Monitor.View',
+  '/platform/contacts': 'Platform.Content.View',
+  '/platform/showcase': 'Platform.Content.View',
+  '/platform/blogs': 'Platform.Content.View',
+  '/platform/templates': 'Platform.Content.View',
+  '/platform/reviews': 'Platform.Content.View',
+  '/platform/ai-knowledge': 'Platform.Content.View',
+  '/platform/plugins': 'Platform.Plugins.View',
+  '/platform/file-manager': 'Platform.Files.View',
+  '/platform/support': 'Platform.Support.View', // redirects to support-tickets
+  '/platform/support-tickets': 'Platform.Support.View',
+  '/platform/settings': 'Platform.Settings.View', // redirects to settings/software
+  '/platform/settings/software': 'Platform.Settings.View',
+  '/platform/settings/system': 'Platform.Settings.View',
+  '/platform/maintenance': 'Platform.Settings.Edit',
+  '/platform/cron': 'Platform.Crons.View',
+  '/platform/engines': 'Platform.Engines.View',
+  '/platform/engines/[slug]': 'Platform.Engines.View',
+};

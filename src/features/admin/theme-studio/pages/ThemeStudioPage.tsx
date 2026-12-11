@@ -142,7 +142,7 @@ function ThemeEditor({ saved }: { saved: TenantTheme | null }) {
             <Button variant="outline" size="sm" onClick={handleReset} className="text-xs">
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t('admin.themeStudio.reset', 'Reset Default')}
             </Button>
-            <Can menu="software_settings" action="update">
+            <Can code="Branding.Edit">
               <Button size="sm" onClick={handleSave} disabled={!dirty || save.isPending} className="text-xs font-semibold">
                 <Check className="mr-1.5 h-3.5 w-3.5" /> {save.isPending ? t('admin.themeStudio.saving', 'Saving…') : t('admin.themeStudio.saveApply', 'Save & apply')}
               </Button>

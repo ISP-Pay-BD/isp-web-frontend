@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Ban, Check, Smartphone, Wifi } from 'lucide-react';
@@ -198,9 +199,11 @@ function SpotCard({ spot, onDevices }: { spot: GuestSpot; onDevices: () => void 
               <Smartphone className="mr-1.5 h-4 w-4" />
               {t('customer.guestWifi.devices', 'Devices')}
             </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {t('common.save', 'Save')}
-            </Button>
+            <Can code="Portal.GuestWifi.Manage">
+              <Button type="submit" disabled={save.isPending}>
+                {t('common.save', 'Save')}
+              </Button>
+            </Can>
           </div>
         </form>
       </CardContent>
@@ -267,26 +270,30 @@ function DevicesDialog({ spot, onClose }: { spot: GuestSpot | null; onClose: () 
                   </p>
                 </div>
                 {d.status === 'blocked' ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={setDevice.isPending}
-                    onClick={() => change(d.id, 'allowed')}
-                  >
-                    <Check className="mr-1 h-3.5 w-3.5" />
-                    {t('customer.guestWifi.allow', 'Allow')}
-                  </Button>
+                  <Can code="Portal.GuestWifi.Manage">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={setDevice.isPending}
+                      onClick={() => change(d.id, 'allowed')}
+                    >
+                      <Check className="mr-1 h-3.5 w-3.5" />
+                      {t('customer.guestWifi.allow', 'Allow')}
+                    </Button>
+                  </Can>
                 ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    disabled={setDevice.isPending}
-                    onClick={() => change(d.id, 'blocked')}
-                  >
-                    <Ban className="mr-1 h-3.5 w-3.5" />
-                    {t('customer.guestWifi.block', 'Block')}
-                  </Button>
+                  <Can code="Portal.GuestWifi.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      disabled={setDevice.isPending}
+                      onClick={() => change(d.id, 'blocked')}
+                    >
+                      <Ban className="mr-1 h-3.5 w-3.5" />
+                      {t('customer.guestWifi.block', 'Block')}
+                    </Button>
+                  </Can>
                 )}
               </li>
             ))}
@@ -389,9 +396,11 @@ function PayoutCard({ balanceCents, minCents }: { balanceCents: number; minCents
           ) : null}
           {error ? <p className="text-destructive text-xs">{te(error)}</p> : null}
           <div className="flex justify-end">
-            <Button type="submit" disabled={request.isPending || balanceCents < minCents}>
-              {t('customer.guestWifi.request', 'Request payout')}
-            </Button>
+            <Can code="Portal.GuestWifi.Manage">
+              <Button type="submit" disabled={request.isPending || balanceCents < minCents}>
+                {t('customer.guestWifi.request', 'Request payout')}
+              </Button>
+            </Can>
           </div>
         </form>
       </CardContent>

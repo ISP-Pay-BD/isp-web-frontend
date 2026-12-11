@@ -15,6 +15,7 @@ import { formatBdt, formatCount } from '@/lib/format';
 import { useAdminBilling, useUpdateAdminBilling } from '@/features/platform/shared/hooks/use-platform-catalog';
 import { useTranslations } from '@/i18n/locale-context';
 import { intervalUnit, planTypeLabel, statusLabel } from '../lib/labels';
+import { Can } from '@/lib/permissions';
 
 export function AdminBillingModePage() {
   const t = useTranslations();
@@ -111,63 +112,65 @@ export function AdminBillingModePage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 shadow-sm ring-1 ring-border/60">
-          <CardHeader>
-            <CardTitle className="text-base">{t('platform.admins.billing.change', 'Change billing')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <p className="text-muted-foreground">
-              {t(
-                'platform.admins.billing.changeHint',
-                'The current paid period is kept. Pay-As-You-Go bills the tenant wallet every cycle; a fixed package renews by invoice.',
-              )}
-            </p>
-            {data.mode !== 'payg' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!paygAvailable || update.isPending}
-                onClick={() => setConfirm({ mode: 'payg' })}
-              >
-                {t('platform.admins.billing.switchPayg', 'Switch to Pay-As-You-Go')}
-              </Button>
-            ) : null}
-            {!paygAvailable && data.mode !== 'payg' ? (
-              <p className="text-xs text-muted-foreground">
-                {t('platform.admins.billing.noPaygPlan', 'No active Pay-As-You-Go plan exists.')}{' '}
-                <Link href="/platform/admins/packages" className="underline">
-                  {t('platform.admins.billing.createOne', 'Create one')}
-                </Link>
-                .
+        <Can code="Platform.Billing.Manage">
+          <Card className="border-border/60 shadow-sm ring-1 ring-border/60">
+            <CardHeader>
+              <CardTitle className="text-base">{t('platform.admins.billing.change', 'Change billing')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <p className="text-muted-foreground">
+                {t(
+                  'platform.admins.billing.changeHint',
+                  'The current paid period is kept. Pay-As-You-Go bills the tenant wallet every cycle; a fixed package renews by invoice.',
+                )}
               </p>
-            ) : null}
-            <div className="space-y-2">
-              <Label htmlFor="billing-package">{t('platform.admins.billing.assignLabel', 'Assign a fixed or custom package')}</Label>
-              <div className="flex gap-2">
-                <select
-                  id="billing-package"
-                  value={packageId}
-                  onChange={(e) => setPackageId(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  <option value="">{t('platform.admins.billing.selectPackage', 'Select a package')}</option>
-                  {fixedOptions.map((p) => (
-                    <option key={p.id} value={String(p.id)}>
-                      {p.name} — ৳{formatBdt(p.priceBdt)} ({planTypeLabel(t, p.planType)})
-                    </option>
-                  ))}
-                </select>
+              {data.mode !== 'payg' ? (
                 <Button
                   size="sm"
-                  disabled={!packageId || update.isPending}
-                  onClick={() => setConfirm({ mode: 'fixed', packageId: Number(packageId) })}
+                  variant="outline"
+                  disabled={!paygAvailable || update.isPending}
+                  onClick={() => setConfirm({ mode: 'payg' })}
                 >
-                  {t('platform.admins.billing.assign', 'Assign')}
+                  {t('platform.admins.billing.switchPayg', 'Switch to Pay-As-You-Go')}
                 </Button>
+              ) : null}
+              {!paygAvailable && data.mode !== 'payg' ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('platform.admins.billing.noPaygPlan', 'No active Pay-As-You-Go plan exists.')}{' '}
+                  <Link href="/platform/admins/packages" className="underline">
+                    {t('platform.admins.billing.createOne', 'Create one')}
+                  </Link>
+                  .
+                </p>
+              ) : null}
+              <div className="space-y-2">
+                <Label htmlFor="billing-package">{t('platform.admins.billing.assignLabel', 'Assign a fixed or custom package')}</Label>
+                <div className="flex gap-2">
+                  <select
+                    id="billing-package"
+                    value={packageId}
+                    onChange={(e) => setPackageId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">{t('platform.admins.billing.selectPackage', 'Select a package')}</option>
+                    {fixedOptions.map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {p.name} — ৳{formatBdt(p.priceBdt)} ({planTypeLabel(t, p.planType)})
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    disabled={!packageId || update.isPending}
+                    onClick={() => setConfirm({ mode: 'fixed', packageId: Number(packageId) })}
+                  >
+                    {t('platform.admins.billing.assign', 'Assign')}
+                  </Button>
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </Can>
       </div>
 
       <ConfirmDialog

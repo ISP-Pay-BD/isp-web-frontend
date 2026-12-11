@@ -26,6 +26,7 @@ import type { CommissionRule, PopCommissionRow } from '../catalog.types';
 import { commissionRuleSchema, type CommissionRuleValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol } from '@/lib/format';
+import { Can } from '@/lib/permissions';
 const currentPeriod = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -242,19 +243,23 @@ export function PopCommissionsPage() {
         size: 130,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setEditing(row.original)} className="h-7 text-xs gap-1 text-primary hover:bg-primary/10">
-              <Pencil className="h-3 w-3" /> {row.original.rule ? t('admin.ops.popCommissions.editRule', 'Edit rule') : t('admin.ops.popCommissions.setRule', 'Set rule')}
-            </Button>
-            {row.original.rule && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setRemoving(row.original)}
-                className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
-                aria-label={t('admin.ops.popCommissions.removeRuleFor', 'Remove rule for {name}', { name: row.original.name })}
-              >
-                <Trash2 className="h-3 w-3" />
+            <Can code="Commissions.Manage">
+              <Button size="sm" variant="ghost" onClick={() => setEditing(row.original)} className="h-7 text-xs gap-1 text-primary hover:bg-primary/10">
+                <Pencil className="h-3 w-3" /> {row.original.rule ? t('admin.ops.popCommissions.editRule', 'Edit rule') : t('admin.ops.popCommissions.setRule', 'Set rule')}
               </Button>
+            </Can>
+            {row.original.rule && (
+              <Can code="Commissions.Manage">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setRemoving(row.original)}
+                  className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                  aria-label={t('admin.ops.popCommissions.removeRuleFor', 'Remove rule for {name}', { name: row.original.name })}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </Can>
             )}
           </div>
         ),

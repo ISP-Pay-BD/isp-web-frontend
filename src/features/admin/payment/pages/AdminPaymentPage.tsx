@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -151,13 +152,17 @@ export function AdminPaymentPage() {
                 </Button>
               ) : null}
               {p.status === 'pending' ? (
-                <Button size="sm" variant="outline" onClick={() => setPayFor(p)} className="h-7 text-xs">
-                  <CreditCard className="mr-1 h-3.5 w-3.5" /> {t('admin.payment.page.pay', 'Pay')}
-                </Button>
+                <Can code="MyPayments.Pay">
+                  <Button size="sm" variant="outline" onClick={() => setPayFor(p)} className="h-7 text-xs">
+                    <CreditCard className="mr-1 h-3.5 w-3.5" /> {t('admin.payment.page.pay', 'Pay')}
+                  </Button>
+                </Can>
               ) : null}
-              <Button size="sm" variant="ghost" onClick={() => setReceiptId(p.id)} className="h-7 text-xs text-primary hover:bg-primary/10">
-                <FileText className="mr-1 h-3.5 w-3.5" /> {t('admin.customerPayments.list.receipt', 'Receipt')}
-              </Button>
+              <Can code="MyPayments.DownloadInvoice">
+                <Button size="sm" variant="ghost" onClick={() => setReceiptId(p.id)} className="h-7 text-xs text-primary hover:bg-primary/10">
+                  <FileText className="mr-1 h-3.5 w-3.5" /> {t('admin.customerPayments.list.receipt', 'Receipt')}
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -191,9 +196,11 @@ export function AdminPaymentPage() {
           { label: t('admin.payment.page.crumbPayments', 'Payments') },
         ]}
         actions={
-          <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs" render={<Link href="/admin/subscription" />}>
+          <Can code="Subscription.View">
+            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs" render={<Link href="/admin/subscription" />}>
               <Zap className="mr-1.5 h-3.5 w-3.5" /> {t('admin.payment.page.selfRecharge', 'Self Recharge')}
             </Button>
+          </Can>
         }
       />
 

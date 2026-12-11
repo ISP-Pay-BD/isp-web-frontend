@@ -1,17 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { transformBackendAuthUser, transformPermissionIdsToMap } from '@/lib/api/adapters/auth.adapter';
+import { transformBackendAuthUser } from '@/lib/api/adapters/auth.adapter';
 
 describe('auth.adapter', () => {
-  it('correctly maps numeric permission IDs to module action records', () => {
-    const ids = [1, 2, 5, 9, 10, 65, 66];
-    const map = transformPermissionIdsToMap(ids);
-
-    expect(map.area).toEqual(['read', 'create']);
-    expect(map.packages).toEqual(['read']);
-    expect(map.customer).toEqual(['read', 'create']);
-    expect(map.support_ticket).toEqual(['read', 'create']);
-  });
-
   it('transforms backend auth response into frontend User model', () => {
     const rawData = {
       user_id: 101,
@@ -21,7 +11,6 @@ describe('auth.adapter', () => {
       role: 'admin',
       status: 'active',
       tenant_id: 2,
-      permissions: [1, 2, 3, 4],
     };
 
     const user = transformBackendAuthUser(rawData);
@@ -32,6 +21,5 @@ describe('auth.adapter', () => {
     expect(user.role).toBe('admin');
     expect(user.status).toBe('active');
     expect(user.tenantId).toBe('2');
-    expect(user.permissions.area).toEqual(['read', 'create', 'update', 'delete']);
   });
 });

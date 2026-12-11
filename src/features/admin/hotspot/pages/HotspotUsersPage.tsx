@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -90,10 +91,12 @@ export function HotspotUsersPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <HotspotRouterSelect state={hs} />
             {hs.router ? (
-              <Button size="sm" onClick={() => setCreateOpen(true)} className="h-9">
-                <Plus className="mr-2 h-4 w-4" />
-                {t('admin.hotspot.users.add', 'Add Hotspot User')}
-              </Button>
+              <Can code="Hotspot.Create">
+                <Button size="sm" onClick={() => setCreateOpen(true)} className="h-9">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('admin.hotspot.users.add', 'Add Hotspot User')}
+                </Button>
+              </Can>
             ) : null}
           </div>
         }
@@ -242,52 +245,60 @@ function UsersBody({
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>{t('admin.hotspot.users.actions', 'User Actions')}</DropdownMenuLabel>
-                  <DropdownMenuItem disabled={!u.limitUptime} onClick={() => setExtendTarget(u)}>
-                    <Clock className="h-3.5 w-3.5 mr-2 text-emerald-500" />
-                    {u.limitUptime
-                      ? t('admin.hotspot.users.extend', 'Extend Time Limit')
-                      : t('admin.hotspot.users.noTimeLimit', 'No Time Limit')}
-                  </DropdownMenuItem>
+                  <Can code="Hotspot.Edit">
+                    <DropdownMenuItem disabled={!u.limitUptime} onClick={() => setExtendTarget(u)}>
+                      <Clock className="h-3.5 w-3.5 mr-2 text-emerald-500" />
+                      {u.limitUptime
+                        ? t('admin.hotspot.users.extend', 'Extend Time Limit')
+                        : t('admin.hotspot.users.noTimeLimit', 'No Time Limit')}
+                    </DropdownMenuItem>
+                  </Can>
                   {u.macAddress ? (
+                    <Can code="Hotspot.Edit">
+                      <DropdownMenuItem
+                        onClick={() =>
+                          mutateUser(
+                            { id: u.id, resetMac: true },
+                            {
+                              onSuccess: () =>
+                                toast.success(t('admin.hotspot.users.macCleared', 'MAC binding cleared for {name}', { name: u.name })),
+                            },
+                          )
+                        }
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                        {t('admin.hotspot.users.resetMac', 'Reset MAC Binding')}
+                      </DropdownMenuItem>
+                    </Can>
+                  ) : null}
+                  <Can code="Hotspot.Edit">
                     <DropdownMenuItem
                       onClick={() =>
                         mutateUser(
-                          { id: u.id, resetMac: true },
+                          { id: u.id, disabled: !u.disabled },
                           {
                             onSuccess: () =>
-                              toast.success(t('admin.hotspot.users.macCleared', 'MAC binding cleared for {name}', { name: u.name })),
+                              toast.success(
+                                u.disabled
+                                  ? t('admin.hotspot.users.userEnabled', '{name} enabled', { name: u.name })
+                                  : t('admin.hotspot.users.userDisabled', '{name} disabled', { name: u.name }),
+                              ),
                           },
                         )
                       }
                     >
-                      <RotateCcw className="h-3.5 w-3.5 mr-2" />
-                      {t('admin.hotspot.users.resetMac', 'Reset MAC Binding')}
+                      {u.disabled ? <Power className="h-3.5 w-3.5 mr-2" /> : <Ban className="h-3.5 w-3.5 mr-2" />}
+                      {u.disabled ? t('admin.hotspot.users.enable', 'Enable User') : t('admin.hotspot.users.disable', 'Disable User')}
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    onClick={() =>
-                      mutateUser(
-                        { id: u.id, disabled: !u.disabled },
-                        {
-                          onSuccess: () =>
-                            toast.success(
-                              u.disabled
-                                ? t('admin.hotspot.users.userEnabled', '{name} enabled', { name: u.name })
-                                : t('admin.hotspot.users.userDisabled', '{name} disabled', { name: u.name }),
-                            ),
-                        },
-                      )
-                    }
-                  >
-                    {u.disabled ? <Power className="h-3.5 w-3.5 mr-2" /> : <Ban className="h-3.5 w-3.5 mr-2" />}
-                    {u.disabled ? t('admin.hotspot.users.enable', 'Enable User') : t('admin.hotspot.users.disable', 'Disable User')}
-                  </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(u)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-2" />
-                  {t('admin.hotspot.users.delete', 'Delete User')}
-                </DropdownMenuItem>
+                <Can code="Hotspot.Delete">
+                  <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(u)}>
+                    <Trash2 className="h-3.5 w-3.5 mr-2" />
+                    {t('admin.hotspot.users.delete', 'Delete User')}
+                  </DropdownMenuItem>
+                </Can>
               </DropdownMenuContent>
             </DropdownMenu>
           );

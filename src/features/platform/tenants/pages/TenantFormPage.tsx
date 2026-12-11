@@ -206,7 +206,7 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
               <div className="space-y-2">
                 <Label htmlFor="slug">{t('platform.tenants.form.subdomain', 'Subdomain')}</Label>
                 <div className="flex items-center gap-2">
-                  <Input id="slug" {...form.register('slug')} className="font-mono" />
+                  <Input id="slug" {...form.register('slug')} readOnly={isEdit} className="font-mono read-only:opacity-60" />
                   {baseDomain ? (
                     <span className="text-sm text-muted-foreground whitespace-nowrap">.{baseDomain}</span>
                   ) : null}
@@ -221,7 +221,7 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="plan">{t('platform.tenants.form.planLabel', 'Plan label')}</Label>
-                  <select id="plan" {...form.register('plan')} className={selectClass}>
+                  <select id="plan" {...form.register('plan')} disabled={isEdit} className={selectClass}>
                     <option value="">{t('platform.tenants.form.noPlanLabel', 'No plan label')}</option>
                     {planOptions.map((p) => (
                       <option key={p} value={p}>
@@ -257,7 +257,7 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="notes">{t('platform.tenants.form.notes', 'Internal Notes')}</Label>
-                <Textarea id="notes" rows={3} {...form.register('notes')} />
+                <Textarea id="notes" rows={3} {...form.register('notes')} readOnly={isEdit} className="read-only:opacity-60" />
                 <FieldError message={errors.notes?.message} />
               </div>
             </CardContent>

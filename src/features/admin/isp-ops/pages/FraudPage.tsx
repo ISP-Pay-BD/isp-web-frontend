@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
@@ -119,17 +120,23 @@ export function FraudPage() {
             </Button>
             {f.status === 'open' ? (
               <>
-                <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-500" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'resolved' })}>
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.resolve', 'Resolve')}
-                </Button>
-                <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'ignored' })}>
-                  <EyeOff className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.ignore', 'Ignore')}
-                </Button>
+                <Can code="Fraud.Manage">
+                  <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-500" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'resolved' })}>
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.resolve', 'Resolve')}
+                  </Button>
+                </Can>
+                <Can code="Fraud.Manage">
+                  <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'ignored' })}>
+                    <EyeOff className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.ignore', 'Ignore')}
+                  </Button>
+                </Can>
               </>
             ) : (
-              <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'open' })}>
-                <RotateCcw className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.reopen', 'Reopen')}
-              </Button>
+              <Can code="Fraud.Manage">
+                <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: f.id, status: 'open' })}>
+                  <RotateCcw className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.reopen', 'Reopen')}
+                </Button>
+              </Can>
             )}
           </div>
         );
@@ -163,10 +170,12 @@ export function FraudPage() {
           { label: t('common.crumb.fraud_detection', 'Fraud Detection') },
         ]}
         actions={
-          <Button variant="outline" size="sm" className="gap-1.5 text-xs" disabled={scan.isPending} onClick={() => scan.mutate()}>
-            <RefreshCw className={cn('h-3.5 w-3.5 text-muted-foreground', scan.isPending && 'animate-spin')} />
-            {scan.isPending ? t('admin.ops.fraud.scanning', 'Scanning…') : t('admin.ops.fraud.runScan', 'Run Scan')}
-          </Button>
+          <Can code="Fraud.Manage">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs" disabled={scan.isPending} onClick={() => scan.mutate()}>
+              <RefreshCw className={cn('h-3.5 w-3.5 text-muted-foreground', scan.isPending && 'animate-spin')} />
+              {scan.isPending ? t('admin.ops.fraud.scanning', 'Scanning…') : t('admin.ops.fraud.runScan', 'Run Scan')}
+            </Button>
+          </Can>
         }
       />
 
@@ -235,20 +244,22 @@ export function FraudPage() {
                     <p className="font-semibold text-foreground">{c.name}</p>
                     <p className="font-mono text-xs text-muted-foreground">{[c.pppoeId, c.mobile, c.status].filter(Boolean).join(' · ')}</p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs text-destructive"
-                    disabled={!c.routerId || !c.pppoeId || disconnect.isPending}
-                    onClick={() => setDisconnectTarget(c)}
-                    title={
-                      c.routerId && c.pppoeId
-                        ? t('admin.ops.fraud.disconnectHint', 'Disconnect the live PPPoE session')
-                        : t('admin.ops.fraud.disconnectNone', 'No router/PPPoE username on file')
-                    }
-                  >
-                    <PowerOff className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.disconnect', 'Disconnect')}
-                  </Button>
+                  <Can code="Routers.Control">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-destructive"
+                      disabled={!c.routerId || !c.pppoeId || disconnect.isPending}
+                      onClick={() => setDisconnectTarget(c)}
+                      title={
+                        c.routerId && c.pppoeId
+                          ? t('admin.ops.fraud.disconnectHint', 'Disconnect the live PPPoE session')
+                          : t('admin.ops.fraud.disconnectNone', 'No router/PPPoE username on file')
+                      }
+                    >
+                      <PowerOff className="h-3.5 w-3.5 mr-1" /> {t('admin.ops.fraud.disconnect', 'Disconnect')}
+                    </Button>
+                  </Can>
                 </div>
               ))}
               {inspect.note && <p className="text-muted-foreground">{t('admin.ops.fraud.note', 'Note:')} {inspect.note}</p>}

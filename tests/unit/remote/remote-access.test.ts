@@ -3,6 +3,7 @@ import { createRemoteBody } from '@/features/admin/remote-access/hooks/useRemote
 import {
   isLive,
   lanUrlOk,
+  routerPanelUrl,
   mmss,
   secondsLeft,
   spacedCode,
@@ -92,5 +93,26 @@ describe('remote access helpers', () => {
       router_url: null,
       note: 'wifi pass',
     });
+  });
+});
+
+describe('remote support gaps (REMOTE-GAP)', () => {
+  it('treats a customer request as live and counts its waiting time', () => {
+    const requested = { ...base, status: 'requested' as const };
+    expect(isLive(requested)).toBe(true);
+    expect(statusTone(requested)).toBe('warning');
+    expect(secondsLeft(requested, Date.UTC(2026, 11, 6, 10, 5, 0))).toBe(300);
+  });
+
+  it('accepts only router ports, like the server', () => {
+    expect(lanUrlOk('https://192.168.1.1:8443')).toBe(true);
+    expect(lanUrlOk('http://192.168.0.1:5000')).toBe(false);
+  });
+
+  it('links straight to the customer router IP', () => {
+    expect(routerPanelUrl('10.20.30.40')).toBe('http://10.20.30.40');
+    expect(routerPanelUrl('10.20.30.40/32')).toBeNull();
+    expect(routerPanelUrl('evil.example')).toBeNull();
+    expect(routerPanelUrl(null)).toBeNull();
   });
 });

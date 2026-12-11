@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 /** One row of `GET /v1/platform/registration/requests` (BE `RegistrationRequest`). */
 export interface RegistrationRequest {
@@ -157,52 +158,54 @@ export function RegistrationRequestsPage() {
                       <p className="text-foreground/80 pt-1 whitespace-pre-line">{r.message}</p>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 flex-col gap-2 md:w-64">
-                    <Input
-                      aria-label={t('platform.registrations.slugLabel', 'Tenant slug (optional)')}
-                      placeholder={
-                        r.tenant_slug ||
-                        t('platform.registrations.slugPlaceholder', 'slug (auto if empty)')
-                      }
-                      value={slugs[r.id] ?? ''}
-                      onChange={(e) => setSlugs((s) => ({ ...s, [r.id]: e.target.value }))}
-                      className="h-9 text-xs"
-                    />
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        className="flex-1 gap-1"
-                        disabled={busy}
-                        onClick={() =>
-                          approve.mutate({ id: r.id, slug: slugs[r.id]?.trim() || undefined })
+                  <Can code="Platform.Registrations.Approve">
+                    <div className="flex shrink-0 flex-col gap-2 md:w-64">
+                      <Input
+                        aria-label={t('platform.registrations.slugLabel', 'Tenant slug (optional)')}
+                        placeholder={
+                          r.tenant_slug ||
+                          t('platform.registrations.slugPlaceholder', 'slug (auto if empty)')
                         }
-                      >
-                        <Check className="h-3.5 w-3.5" aria-hidden />
-                        {t('platform.registrations.approve', 'Approve')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 gap-1"
-                        disabled={busy}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t(
-                                'platform.registrations.confirmReject',
-                                'Reject this registration request?',
-                              ),
-                            )
-                          ) {
-                            reject.mutate(r.id);
+                        value={slugs[r.id] ?? ''}
+                        onChange={(e) => setSlugs((s) => ({ ...s, [r.id]: e.target.value }))}
+                        className="h-9 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="flex-1 gap-1"
+                          disabled={busy}
+                          onClick={() =>
+                            approve.mutate({ id: r.id, slug: slugs[r.id]?.trim() || undefined })
                           }
-                        }}
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden />
-                        {t('platform.registrations.reject', 'Reject')}
-                      </Button>
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden />
+                          {t('platform.registrations.approve', 'Approve')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 gap-1"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                t(
+                                  'platform.registrations.confirmReject',
+                                  'Reject this registration request?',
+                                ),
+                              )
+                            ) {
+                              reject.mutate(r.id);
+                            }
+                          }}
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden />
+                          {t('platform.registrations.reject', 'Reject')}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
+                  </Can>
                 </CardContent>
               </Card>
             );

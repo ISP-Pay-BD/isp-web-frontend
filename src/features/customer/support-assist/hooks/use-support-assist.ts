@@ -31,6 +31,33 @@ export function useMyRemoteSessions() {
   });
 }
 
+function useRemoteSessionAction<V>(path: (v: V) => string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => http.post<unknown>(path(v), {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: supportAssistKeys.remote }),
+  });
+}
+
+/** Puts the customer in the staff queue. */
+export const useRequestRemoteHelp = () =>
+  useRemoteSessionAction<void>(() => '/v1/support-assist/my/remote-sessions');
+
+export const useEndMyRemoteSession = () =>
+  useRemoteSessionAction<number>((id) => `/v1/support-assist/my/remote-sessions/${id}/end`);
+
+/** The ISP app's store link, empty when the platform has not set one. */
+export function useAppStoreUrl() {
+  return useQuery({
+    queryKey: ['public', 'app-store-url'] as const,
+    staleTime: 60 * 60 * 1000,
+    queryFn: async ({ signal }) =>
+      camelizeKeys<{ storeUrl?: string }>(
+        await http.get<unknown>('/v1/app/min-version', { platform: 'android' }, signal),
+      ).storeUrl ?? '',
+  });
+}
+
 export function useMyRuns() {
   return useQuery({
     queryKey: supportAssistKeys.runs,

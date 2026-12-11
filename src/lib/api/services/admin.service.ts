@@ -67,11 +67,6 @@ export const adminService = {
     return await http.post(`/v1/reseller/customers/${finalId}/${customerId}/mac-bind`);
   },
 
-  importExcel: async (formData: FormData, onProgress?: (percent: number) => void, resellerId?: string | number) => {
-    const finalId = resellerId || getResellerId();
-    return await http.upload(`/v1/reseller/customers/${finalId}/import-excel`, formData, onProgress);
-  },
-
   createEmployee: async (data: Record<string, unknown>, resellerId?: string | number) => {
     const finalId = resellerId || getResellerId();
     return await http.post(`/v1/reseller/employees/${finalId}`, data);

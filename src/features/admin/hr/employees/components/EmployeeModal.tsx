@@ -23,6 +23,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLocale } from '@/i18n/locale-context';
+import { useCan } from '@/lib/permissions';
+import { TemplateSelect } from '@/features/admin/user-access/components/TemplateSelect';
 
 interface EmployeeModalProps {
   open: boolean;
@@ -42,6 +44,8 @@ const SERVER_KEYS: Record<string, string> = {
 export function EmployeeModal({ open, onOpenChange, employee, meta, onSave }: EmployeeModalProps) {
   const { t, te } = useLocale();
   const isEdit = !!employee;
+  // The server refuses a template from anyone without it.
+  const canAssign = useCan()('Access.Manage');
   const schema = useMemo(() => employeeSchema(isEdit), [isEdit]);
   const {
     register,
@@ -65,6 +69,7 @@ export function EmployeeModal({ open, onOpenChange, employee, meta, onSave }: Em
       status: employee?.status ?? 'active',
       password: '',
       rePassword: '',
+      roleId: '',
     },
   });
 
@@ -208,6 +213,10 @@ export function EmployeeModal({ open, onOpenChange, employee, meta, onSave }: Em
               {errors.rePassword && <p className="text-destructive text-xs">{te(errors.rePassword.message ?? '')}</p>}
             </div>
           </div>
+
+          {!isEdit && canAssign ? (
+            <TemplateSelect portal="employee" value={watch('roleId') ?? ''} onChange={(v) => setValue('roleId', v)} />
+          ) : null}
 
           <div className="space-y-1.5 sm:w-1/2 sm:pr-2">
             <Label htmlFor="status">{t('common.status', 'Status')}</Label>

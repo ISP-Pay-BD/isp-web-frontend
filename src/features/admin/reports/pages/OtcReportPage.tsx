@@ -27,6 +27,7 @@ import {
 
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/components/shared';
 
 const STATUS_TABS: OtcStatusFilter[] = ['all', 'paid', 'due', 'pending'];
 
@@ -198,24 +199,26 @@ export function OtcReportPage() {
               />{' '}
               {t('admin.reports.otc.refresh', 'Refresh')}
             </Button>
-            <Button
-              size="sm"
-              disabled={exportCsv.isPending}
-              onClick={() =>
-                exportCsv.mutate(filters, {
-                  onSuccess: (n) =>
-                    toast.success(
-                      n
-                        ? t('admin.reports.otc.exported', 'Exported {n} OTC records', { n })
-                        : t('admin.reports.otc.nothingToExport', 'No OTC records to export'),
-                    ),
-                })
-              }
-              className="bg-primary hover:bg-primary/90 text-primary-foreground h-8 gap-1.5 text-xs font-semibold shadow-sm"
-            >
-              <Download className="h-3.5 w-3.5" />{' '}
-              {exportCsv.isPending ? t('admin.reports.otc.exporting', 'Exporting…') : t('admin.reports.otc.export', 'Export CSV')}
-            </Button>
+            <Can code="Reports.Export">
+              <Button
+                size="sm"
+                disabled={exportCsv.isPending}
+                onClick={() =>
+                  exportCsv.mutate(filters, {
+                    onSuccess: (n) =>
+                      toast.success(
+                        n
+                          ? t('admin.reports.otc.exported', 'Exported {n} OTC records', { n })
+                          : t('admin.reports.otc.nothingToExport', 'No OTC records to export'),
+                      ),
+                  })
+                }
+                className="bg-primary hover:bg-primary/90 text-primary-foreground h-8 gap-1.5 text-xs font-semibold shadow-sm"
+              >
+                <Download className="h-3.5 w-3.5" />{' '}
+                {exportCsv.isPending ? t('admin.reports.otc.exporting', 'Exporting…') : t('admin.reports.otc.export', 'Export CSV')}
+              </Button>
+            </Can>
           </div>
         }
       />

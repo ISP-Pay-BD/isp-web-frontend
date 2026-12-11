@@ -57,6 +57,8 @@ import {
   type PolicyPreviewSection,
 } from '../hooks/use-billing-config';
 import { billingPolicySchema, collectChargeSchema, type BillingPolicyValues, type CollectChargeValues } from '../schemas/billing-ops.schema';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -134,6 +136,7 @@ export function BillingPoliciesPage() {
   const { t, te } = useLocale();
   const { data: policy, isLoading, isError, error, refetch } = useBillingPolicy();
   const save = useSaveBillingPolicy();
+  const canEdit = useCan()('BillingPolicy.Edit');
   const [editOpen, setEditOpen] = useState(false);
   const {
     register,
@@ -367,24 +370,28 @@ export function BillingPoliciesPage() {
       cell: ({ row: { original: c } }) =>
         c.status === 'pending' ? (
           <div className="flex justify-end gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={markPaid.isPending}
-              onClick={() => setToCollect(c)}
-              className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
-            >
-              {t('admin.ops.billingPolicies.markCollected', 'Mark collected')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={waive.isPending}
-              onClick={() => setToWaive(c)}
-              className="h-7 text-xs text-primary hover:bg-primary/10"
-            >
-              {t('admin.ops.billingPolicies.waive', 'Waive')}
-            </Button>
+            <Can code="Payments.Collect">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={markPaid.isPending}
+                onClick={() => setToCollect(c)}
+                className="h-7 text-xs text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+              >
+                {t('admin.ops.billingPolicies.markCollected', 'Mark collected')}
+              </Button>
+            </Can>
+            <Can code="BillingPolicy.Edit">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={waive.isPending}
+                onClick={() => setToWaive(c)}
+                className="h-7 text-xs text-primary hover:bg-primary/10"
+              >
+                {t('admin.ops.billingPolicies.waive', 'Waive')}
+              </Button>
+            </Can>
           </div>
         ) : null,
     },
@@ -403,13 +410,15 @@ export function BillingPoliciesPage() {
           { label: t('admin.ops.billingPolicies.crumb', 'Policies') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => openEdit(policy)}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
-          >
-            <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.billingPolicies.editPolicy', 'Edit Policy')}
-          </Button>
+          <Can code="BillingPolicy.Edit">
+            <Button
+              size="sm"
+              onClick={() => openEdit(policy)}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
+            >
+              <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.billingPolicies.editPolicy', 'Edit Policy')}
+            </Button>
+          </Can>
         }
       />
 
@@ -527,7 +536,7 @@ export function BillingPoliciesPage() {
                       <button
                         type="button"
                         onClick={toggleAutoSuspend}
-                        disabled={save.isPending}
+                        disabled={save.isPending || !canEdit}
                         className={cn(
                           'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition font-sans',
                           policy.autoSuspend
@@ -543,14 +552,16 @@ export function BillingPoliciesPage() {
                     )}
                   </td>
                   <td className="py-2 px-3 text-right md:table-cell md:py-3.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openEdit(policy)}
-                      className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
-                    >
-                      <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                    </Button>
+                    <Can code="BillingPolicy.Edit">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEdit(policy)}
+                        className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
+                      >
+                        <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                      </Button>
+                    </Can>
                   </td>
                 </tr>
               ))}

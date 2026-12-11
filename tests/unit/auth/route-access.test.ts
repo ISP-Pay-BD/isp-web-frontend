@@ -37,6 +37,11 @@ describe('auth/route-access', () => {
     expect(canAccessPath('admin', 'active', '/admin/dashboard').allowed).toBe(true);
   });
 
+  // What a reseller may open is decided by permissions (route-permissions), not by a role block list.
+  it('does not block a reseller from admin paths by role', () => {
+    expect(canAccessPath('resellerAdmin', 'active', '/admin/inventory').allowed).toBe(true);
+  });
+
   it('computes safe post-login destination without 403 cross-portal redirect', () => {
     // If a customer logs in with a redirect URL pointing to admin portal, fallback to customer home
     expect(getPostLoginRedirect('user', '/admin/dashboard')).toBe('/customer/dashboard');

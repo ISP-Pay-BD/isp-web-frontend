@@ -114,7 +114,7 @@ export function PackageGridCard({
           {t('admin.packages.page.details', 'Details')} <ChevronRight className="h-3.5 w-3.5" />
         </Button>
         <div className="flex items-center gap-1">
-          <Can menu="packages" action="update">
+          <Can code="Packages.Edit">
             <Button
               size="sm"
               variant="ghost"
@@ -124,7 +124,7 @@ export function PackageGridCard({
               <Edit className="mr-1 h-3.5 w-3.5" /> {t('admin.packages.page.edit', 'Edit')}
             </Button>
           </Can>
-          <Can menu="packages" action="delete">
+          <Can code="Packages.Delete">
             <Button
               size="sm"
               variant="ghost"

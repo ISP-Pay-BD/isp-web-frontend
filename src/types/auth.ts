@@ -15,7 +15,6 @@ export interface User {
   status: UserStatus;
   tenantId: string;
   organizationName?: string;
-  permissions: PermissionMap;
 }
 
 export interface AuthSession {

@@ -58,8 +58,6 @@ import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '../shared/
 
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
-const MENU = 'inventory_purchess';
-
 type Translate = ReturnType<typeof useTranslations>;
 
 function txnTypeOptions(t: Translate): SelectOption[] {
@@ -138,7 +136,7 @@ function InventoryStockView() {
           { label: t('admin.inventory.stock.crumb', 'Stock Levels') },
         ]}
         actions={
-          <Can menu={MENU} action="create">
+          <Can code="Inventory.Create">
             <div className="flex items-center gap-2.5">
               <DropdownMenu>
                 <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-background px-3 text-sm font-medium hover:bg-accent/60 transition-colors">
@@ -154,10 +152,12 @@ function InventoryStockView() {
                     <SlidersHorizontal className="h-3.5 w-3.5 mr-2" />
                     {t('admin.inventory.stock.menuAdjust', 'Adjust / Audit Count')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setMovement({ type: 'transfer', prefill: { locationId } })}>
-                    <ArrowRightLeft className="h-3.5 w-3.5 mr-2" />
-                    {t('admin.inventory.stock.type.transfer', 'Transfer')}
-                  </DropdownMenuItem>
+                  <Can code="Inventory.Transfer">
+                    <DropdownMenuItem onClick={() => setMovement({ type: 'transfer', prefill: { locationId } })}>
+                      <ArrowRightLeft className="h-3.5 w-3.5 mr-2" />
+                      {t('admin.inventory.stock.type.transfer', 'Transfer')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button size="sm" onClick={() => setMovement({ type: 'in', prefill: { locationId } })} className="h-9">
@@ -371,7 +371,7 @@ function OnHandTable({
           const r = row.original;
           const prefill = { itemId: r.itemId, locationId: r.locationId };
           return (
-            <Can menu={MENU} action="create">
+            <Can code="Inventory.Create">
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={t('admin.inventory.common.rowActions', 'Row actions')}
@@ -390,10 +390,12 @@ function OnHandTable({
                     <PackageMinus className="h-3.5 w-3.5 mr-2" />
                     {t('admin.inventory.stock.menuOut', 'Stock Out')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onMovement({ type: 'transfer', prefill })}>
-                    <ArrowRightLeft className="h-3.5 w-3.5 mr-2" />
-                    {t('admin.inventory.stock.menuTransfer', 'Transfer to Another Store')}
-                  </DropdownMenuItem>
+                  <Can code="Inventory.Transfer">
+                    <DropdownMenuItem onClick={() => onMovement({ type: 'transfer', prefill })}>
+                      <ArrowRightLeft className="h-3.5 w-3.5 mr-2" />
+                      {t('admin.inventory.stock.menuTransfer', 'Transfer to Another Store')}
+                    </DropdownMenuItem>
+                  </Can>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => onMovement({ type: 'adjust', prefill })}>
                     <SlidersHorizontal className="h-3.5 w-3.5 mr-2" />

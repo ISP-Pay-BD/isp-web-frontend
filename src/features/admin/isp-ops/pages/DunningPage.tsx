@@ -26,6 +26,8 @@ import {
 } from '@/features/admin/sms/hooks/use-dunning';
 import { useSmsOverview, useSmsTemplateOptions, useTestSms } from '@/features/admin/sms/hooks/use-sms';
 import type { DunningRule, DunningRuleInput, MessageChannel } from '@/features/admin/sms/types';
+import { Can } from '@/components/shared/Can';
+import { useCan, useIsPopScoped } from '@/lib/permissions';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -53,6 +55,9 @@ export function DunningPage() {
   const deleteRule = useDeleteDunningRule();
   const runDunning = useRunDunning();
   const testSms = useTestSms();
+  // Rules and runs are ISP-level.
+  const popScoped = useIsPopScoped();
+  const canEdit = useCan()('Dunning.Edit') && !popScoped;
 
   const [editing, setEditing] = useState<DunningRule | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -155,28 +160,32 @@ export function DunningPage() {
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={runDunning.isPending || enabledCount === 0}
-              onClick={() =>
-                runDunning.mutate(undefined, {
-                  onSuccess: (res) =>
-                    toast.success(t('admin.ops.dunning.runDone', '{queued} reminder(s) queued from {rules} active rule(s)', { queued: res.queued, rules: res.rules })),
-                })
-              }
-              className="text-xs h-8 border-border/80 hover:bg-accent"
-            >
-              <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5 text-muted-foreground', runDunning.isPending && 'animate-spin')} />
-              {t('admin.ops.dunning.runToday', "Run Today's Reminders")}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => openEditor(null)}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
-            >
-              <Plus className="h-3.5 w-3.5" /> {t('admin.ops.dunning.addStep', 'Add Escalation Step')}
-            </Button>
+            {canEdit && (<>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={runDunning.isPending || enabledCount === 0}
+                onClick={() =>
+                  runDunning.mutate(undefined, {
+                    onSuccess: (res) =>
+                      toast.success(t('admin.ops.dunning.runDone', '{queued} reminder(s) queued from {rules} active rule(s)', { queued: res.queued, rules: res.rules })),
+                  })
+                }
+                className="text-xs h-8 border-border/80 hover:bg-accent"
+              >
+                <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5 text-muted-foreground', runDunning.isPending && 'animate-spin')} />
+                {t('admin.ops.dunning.runToday', "Run Today's Reminders")}
+              </Button>
+            </>)}
+            {canEdit && (<>
+              <Button
+                size="sm"
+                onClick={() => openEditor(null)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('admin.ops.dunning.addStep', 'Add Escalation Step')}
+              </Button>
+            </>)}
           </div>
         }
       />
@@ -185,8 +194,8 @@ export function DunningPage() {
         <EmptyState
           title={t('admin.ops.dunning.emptyTitle', 'No dunning steps yet')}
           description={t('admin.ops.dunning.emptyHint', 'Add a step such as “3 days before expiry, SMS reminder” — it runs automatically every day.')}
-          actionLabel={t('admin.ops.dunning.addStep', 'Add Escalation Step')}
-          onAction={() => openEditor(null)}
+          actionLabel={canEdit ? t('admin.ops.dunning.addStep', 'Add Escalation Step') : undefined}
+          onAction={canEdit ? () => openEditor(null) : undefined}
         />
       ) : (
         <>
@@ -251,7 +260,7 @@ export function DunningPage() {
 
             <ul className="divide-y divide-border/60 md:hidden">
               {steps.map((step) => (
-                <li key={step.id} onClick={() => openEditor(step)} className="cursor-pointer space-y-2.5 p-4 transition-colors hover:bg-muted/30">
+                <li key={step.id} onClick={() => canEdit && openEditor(step)} className="cursor-pointer space-y-2.5 p-4 transition-colors hover:bg-muted/30">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <span className="font-mono text-xs font-bold text-foreground">{offsetShort(t, step.daysOffset)}</span>
@@ -273,21 +282,25 @@ export function DunningPage() {
                     {t('admin.ops.dunning.lastRun', 'Last run: {when}', { when: step.lastRunAt ? formatDateTime(step.lastRunAt) : t('admin.ops.dunning.never', 'Never') })}
                   </p>
                   <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                    <StepToggle step={step} pending={saveRule.isPending} onToggle={handleToggle} />
+                    <StepToggle step={step} pending={saveRule.isPending || !canEdit} onToggle={handleToggle} />
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openEditor(step)} className="h-8 gap-1 px-2 text-xs font-medium text-primary hover:bg-primary/10">
-                        <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteId(step.id)}
-                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                        title={t('admin.ops.dunning.deleteStep', 'Delete step')}
-                        aria-label={t('admin.ops.dunning.deleteStep', 'Delete step')}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canEdit && (<>
+                        <Button variant="ghost" size="sm" onClick={() => openEditor(step)} className="h-8 gap-1 px-2 text-xs font-medium text-primary hover:bg-primary/10">
+                          <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                        </Button>
+                      </>)}
+                      {canEdit && (<>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteId(step.id)}
+                          className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          title={t('admin.ops.dunning.deleteStep', 'Delete step')}
+                          aria-label={t('admin.ops.dunning.deleteStep', 'Delete step')}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>)}
                     </div>
                   </div>
                 </li>
@@ -309,7 +322,7 @@ export function DunningPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {steps.map((step) => (
-                    <tr key={step.id} onClick={() => openEditor(step)} className="hover:bg-muted/30 cursor-pointer transition-colors group">
+                    <tr key={step.id} onClick={() => canEdit && openEditor(step)} className="hover:bg-muted/30 cursor-pointer transition-colors group">
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-xs text-foreground">{offsetShort(t, step.daysOffset)}</span>
                       </td>
@@ -334,28 +347,32 @@ export function DunningPage() {
                         {step.lastRunAt ? formatDateTime(step.lastRunAt) : t('admin.ops.dunning.never', 'Never')}
                       </td>
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <StepToggle step={step} pending={saveRule.isPending} onToggle={handleToggle} />
+                        <StepToggle step={step} pending={saveRule.isPending || !canEdit} onToggle={handleToggle} />
                       </td>
                       <td className="py-3.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditor(step)}
-                            className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
-                          >
-                            <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setDeleteId(step.id)}
-                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                            title={t('admin.ops.dunning.deleteStep', 'Delete step')}
-                            aria-label={t('admin.ops.dunning.deleteStep', 'Delete step')}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {canEdit && (<>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditor(step)}
+                              className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
+                            >
+                              <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                            </Button>
+                          </>)}
+                          {canEdit && (<>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setDeleteId(step.id)}
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                              title={t('admin.ops.dunning.deleteStep', 'Delete step')}
+                              aria-label={t('admin.ops.dunning.deleteStep', 'Delete step')}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </>)}
                         </div>
                       </td>
                     </tr>
@@ -460,14 +477,16 @@ export function DunningPage() {
                 <label className="font-semibold text-foreground">{t('admin.ops.dunning.testSms', 'Send a test SMS')}</label>
                 <div className="flex gap-2">
                   <Input value={testPhone} onChange={(e) => setTestPhone(e.target.value)} placeholder="017xxxxxxxx" className="h-9 text-xs font-mono" />
-                  <Button
-                    type="button"
-                    onClick={handleTestSend}
-                    disabled={testSms.isPending}
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5"
-                  >
-                    <Play className="h-3.5 w-3.5" /> {t('admin.ops.dunning.test', 'Test')}
-                  </Button>
+                  <Can code="Sms.Send">
+                    <Button
+                      type="button"
+                      onClick={handleTestSend}
+                      disabled={testSms.isPending}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5"
+                    >
+                      <Play className="h-3.5 w-3.5" /> {t('admin.ops.dunning.test', 'Test')}
+                    </Button>
+                  </Can>
                 </div>
               </div>
             )}

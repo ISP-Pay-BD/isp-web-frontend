@@ -28,6 +28,7 @@ import { RadiusNav } from '../components/RadiusNav';
 import { RadiusStat } from '../components/RadiusStat';
 import { useCoaLog, useRadiusStatus, useSyncAll } from '../hooks/useRadius';
 import { coaTone, when, type CoaLogRow, type RadiusStatus } from '../types';
+import { Can } from '@/lib/permissions';
 
 function ServerHealth({ status }: { status: RadiusStatus }) {
   const { t } = useLocale();
@@ -255,10 +256,12 @@ export function RadiusOverviewPage() {
           { label: 'RADIUS' },
         ]}
         actions={
-          <Button size="sm" onClick={runSync} disabled={sync.isPending || !d.settings.enabled}>
-            <RefreshCw className={cn('mr-1.5 h-4 w-4', sync.isPending && 'animate-spin')} />
-            {t('admin.radius.overview.syncAll', 'Sync all customers')}
-          </Button>
+          <Can code="Radius.Settings">
+            <Button size="sm" onClick={runSync} disabled={sync.isPending || !d.settings.enabled}>
+              <RefreshCw className={cn('mr-1.5 h-4 w-4', sync.isPending && 'animate-spin')} />
+              {t('admin.radius.overview.syncAll', 'Sync all customers')}
+            </Button>
+          </Can>
         }
       />
       <RadiusNav />

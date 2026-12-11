@@ -3,6 +3,8 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { GO_SHORTCUTS } from '@/hooks/use-global-shortcuts';
 import { useTranslations } from '@/i18n/locale-context';
+import { canOpen } from '@/lib/permissions';
+import { useAccessStore } from '@/stores/access-store';
 
 function Keys({ children }: { children: string[] }) {
   return (
@@ -18,10 +20,11 @@ function Keys({ children }: { children: string[] }) {
 
 export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations();
+  const permissions = useAccessStore((s) => s.permissions);
   const rows: { keys: string[]; label: string }[] = [
     { keys: ['⌘', 'K'], label: t('common.shortcuts.palette', 'Quick jump to any screen') },
     { keys: ['/'], label: t('common.shortcuts.search', 'Focus the search box') },
-    ...GO_SHORTCUTS.map((s) => ({ keys: ['g', s.key], label: t(`common.shortcuts.go_${s.key}`, `Go to ${s.label}`) })),
+    ...GO_SHORTCUTS.filter((s) => canOpen(s.href, permissions)).map((s) => ({ keys: ['g', s.key], label: t(`common.shortcuts.go_${s.key}`, `Go to ${s.label}`) })),
     { keys: ['?'], label: t('common.shortcuts.help', 'Show this list') },
   ];
   return (

@@ -1,4 +1,5 @@
 import { num, str } from '@/lib/api/case';
+import { utcToLocal } from '@/lib/format';
 import type { RawRow } from '@/lib/api/services/employee.service';
 import { titleCase } from '../../shared/format';
 import type {
@@ -58,13 +59,13 @@ export function mapEmployeeSummary(r: RawRow): EmployeeSummary {
 }
 
 function mapAttendanceLog(r: RawRow, idx?: number): AttendanceLog {
-  const checkIn = str(r.check_in);
-  const date = str(r.date) || checkIn.slice(0, 10);
+  const checkIn = utcToLocal(str(r.check_in));
+  const date = checkIn.slice(0, 10) || str(r.date);
   return {
     id: str(r.id) || (checkIn ? `att-${checkIn}-${idx ?? 0}` : `att-${date}-${idx ?? 0}`),
     date,
-    checkIn: str(r.check_in),
-    checkOut: str(r.check_out),
+    checkIn,
+    checkOut: utcToLocal(str(r.check_out)),
     status: str(r.status),
     notes: str(r.notes),
   };

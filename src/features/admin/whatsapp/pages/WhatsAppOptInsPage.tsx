@@ -30,8 +30,11 @@ import { useTranslations } from '@/i18n/locale-context';
 import { WhatsAppNavLinks } from './WhatsAppInboxPage';
 import { useDeleteOptIn, useSaveOptIn, useWhatsAppOptIns } from '../hooks/use-whatsapp';
 import type { WaOptIn } from '../types';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 export function WhatsAppOptInsPage() {
+  const can = useCan();
   const t = useTranslations();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -113,6 +116,7 @@ export function WhatsAppOptInsPage() {
             <div className="flex items-center gap-3">
               <Switch
                 checked={opt.optedIn}
+                disabled={!can('WhatsApp.Campaigns')}
                 aria-label={t('admin.whatsapp.optIns.toggleConsent', 'Marketing consent for {phone}', { phone: opt.phone })}
                 onCheckedChange={() =>
                   saveOptIn.mutate(
@@ -146,16 +150,18 @@ export function WhatsAppOptInsPage() {
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-destructive hover:bg-destructive/10"
-            onClick={() => setDeleteId(row.original.id)}
-            title={t('admin.whatsapp.optIns.deleteRecord', 'Delete Record')}
-            aria-label={t('admin.whatsapp.optIns.deleteRecord', 'Delete Record')}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <Can code="WhatsApp.Campaigns">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+              onClick={() => setDeleteId(row.original.id)}
+              title={t('admin.whatsapp.optIns.deleteRecord', 'Delete Record')}
+              aria-label={t('admin.whatsapp.optIns.deleteRecord', 'Delete Record')}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </Can>
         ),
       },
     ],
@@ -189,10 +195,12 @@ export function WhatsAppOptInsPage() {
           { label: t('nav.wa-optins', 'Opt-ins') },
         ]}
         actions={
-          <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setAddModalOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t('admin.whatsapp.optIns.add', 'Add Opt-in')}
-          </Button>
+          <Can code="WhatsApp.Campaigns">
+            <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setAddModalOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t('admin.whatsapp.optIns.add', 'Add Opt-in')}
+            </Button>
+          </Can>
         }
       />
 
@@ -261,10 +269,12 @@ export function WhatsAppOptInsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => setAddModalOpen(true)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.whatsapp.optIns.add', 'Add Opt-in')}
-              </Button>
+              <Can code="WhatsApp.Campaigns">
+                <Button size="sm" onClick={() => setAddModalOpen(true)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.whatsapp.optIns.add', 'Add Opt-in')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

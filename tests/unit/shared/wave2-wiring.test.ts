@@ -1,29 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  allowsAction,
-  mapPermissionCodes,
-} from '@/features/employee/operations/lib/permission-codes';
 import { toPaymentBody } from '@/features/employee/operations/schemas/collect-payment.schema';
 import { serverTime } from '@/features/platform/cron/api/cron.api';
 import { mapStats, mapTestResult } from '@/features/platform/ai-knowledge/types';
-
-describe('employee permission codes (GET /v1/permissions/me, lane W2-R13)', () => {
-  it('allows an action only with its menu.action code when the menu lists actions', () => {
-    const codes = ['support_ticket', 'support_ticket.read', 'support_ticket.send_msg'];
-    expect(allowsAction(codes, 'support_ticket', 'send_msg')).toBe(true);
-    expect(allowsAction(codes, 'support_ticket', 'update')).toBe(false);
-  });
-
-  it('treats a bare menu code (role shell) as every action', () => {
-    expect(allowsAction(['support_ticket'], 'support_ticket', 'update')).toBe(true);
-    expect(allowsAction(['customer'], 'support_ticket', 'read')).toBe(false);
-  });
-
-  it('reads the code list and ignores junk', () => {
-    expect(mapPermissionCodes({ permissions: ['a', 1, 'b.c'] })).toEqual(['a', 'b.c']);
-    expect(mapPermissionCodes(null)).toEqual([]);
-  });
-});
 
 describe('collect payment body (POST /v1/payments)', () => {
   it('sends cents and drops empty optional fields', () => {

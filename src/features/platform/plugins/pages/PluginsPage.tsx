@@ -24,6 +24,7 @@ import { formatBdt, formatCount } from '@/lib/format';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import type { PlatformPluginItem, PluginInput } from '@/features/platform/types';
 import { pluginFormSchema, type PluginFormValues } from '../schemas/plugin.schema';
+import { Can, useCan } from '@/lib/permissions';
 
 const PER_PAGE = 30;
 
@@ -176,6 +177,7 @@ function PluginDialog({
 }
 
 export function PluginsPage() {
+  const canManage = useCan()('Platform.Plugins.Manage');
   const t = useTranslations();
   const qc = useQueryClient();
   const [category, setCategory] = useState('');
@@ -245,15 +247,17 @@ export function PluginsPage() {
           { label: t('platform.plugins.page.crumb', 'Plugins & Addons') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" /> {t('platform.plugins.page.newTitle', 'New plugin')}
-          </Button>
+          <Can code="Platform.Plugins.Manage">
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.plugins.page.newTitle', 'New plugin')}
+            </Button>
+          </Can>
         }
       />
 
@@ -350,7 +354,7 @@ export function PluginsPage() {
                   </div>
                   <Switch
                     checked={plugin.published}
-                    disabled={toggle.isPending}
+                    disabled={!canManage || toggle.isPending}
                     onCheckedChange={() => toggle.mutate(plugin)}
                     aria-label={plugin.published ? t('platform.plugins.page.unpublish', 'Unpublish') : t('platform.plugins.page.publish', 'Publish')}
                   />
@@ -369,27 +373,31 @@ export function PluginsPage() {
                   <span className="text-xs text-muted-foreground font-mono">{t('platform.plugins.page.enabledTenants', '{n} enabled tenants', { n: formatCount(plugin.installs) })}</span>
                 </div>
                 <div className="flex justify-end gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2 text-xs"
-                    onClick={() => {
-                      setEditing(plugin);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    <Pencil className="mr-1 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2 text-xs text-destructive hover:text-destructive"
-                    disabled={plugin.installs > 0}
-                    title={plugin.installs > 0 ? t('platform.plugins.page.inUse', 'Tenants have this plugin enabled') : undefined}
-                    onClick={() => setDeleting(plugin)}
-                  >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
-                  </Button>
+                  <Can code="Platform.Plugins.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2 text-xs"
+                      onClick={() => {
+                        setEditing(plugin);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="mr-1 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Plugins.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2 text-xs text-destructive hover:text-destructive"
+                      disabled={plugin.installs > 0}
+                      title={plugin.installs > 0 ? t('platform.plugins.page.inUse', 'Tenants have this plugin enabled') : undefined}
+                      onClick={() => setDeleting(plugin)}
+                    >
+                      <Trash2 className="mr-1 h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
+                    </Button>
+                  </Can>
                 </div>
               </CardContent>
             </Card>

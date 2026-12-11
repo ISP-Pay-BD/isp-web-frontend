@@ -67,8 +67,6 @@ import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '@/features
 import { formatCount } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
 import { cpeAssignSchema, cpeReturnSchema, type CpeAssignValues, type CpeReturnValues } from '../schemas/billing-ops.schema';
-const MENU = 'inventory_purchess';
-
 type Translate = ReturnType<typeof useLocale>['t'];
 
 const statusOptions = (t: Translate) => [
@@ -220,7 +218,7 @@ export function CpeAssignPage() {
           const r = row.original;
           if (r.status !== 'assigned') return null;
           return (
-            <Can menu={MENU} action="update">
+            <Can code="Inventory.Assign">
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={t('admin.ops.cpeAssign.deviceActions', 'Device Actions')}
@@ -260,7 +258,7 @@ export function CpeAssignPage() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.ops.cpeAssign.exporting', 'Exporting…') : t('admin.ops.cpeAssign.exportRegistry', 'Export Registry')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Inventory.Assign">
               <Button size="sm" onClick={() => setAssignOpen(true)} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.ops.cpeAssign.assign', 'Assign CPE')}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -151,20 +152,22 @@ export function GuestAutoPayoutPage() {
         cell: ({ row }) =>
           row.original.status === 'manual' && row.original.payoutStatus === 'requested' ? (
             <div className="flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={send.isPending}
-                onClick={() =>
-                  send.mutate(row.original.payoutId, {
-                    onSuccess: () =>
-                      toast.success(t('admin.guestPay.auto.requeued', 'Queued for bKash')),
-                  })
-                }
-              >
-                <Send className="mr-1.5 h-3.5 w-3.5" />
-                {t('admin.guestPay.auto.retry', 'Try again')}
-              </Button>
+              <Can code="GuestPayouts.SendNow">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={send.isPending}
+                  onClick={() =>
+                    send.mutate(row.original.payoutId, {
+                      onSuccess: () =>
+                        toast.success(t('admin.guestPay.auto.requeued', 'Queued for bKash')),
+                    })
+                  }
+                >
+                  <Send className="mr-1.5 h-3.5 w-3.5" />
+                  {t('admin.guestPay.auto.retry', 'Try again')}
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -269,9 +272,11 @@ export function GuestAutoPayoutPage() {
           )}
         </div>
         <div className="flex justify-end">
-          <Button type="submit" disabled={save.isPending || settings.isLoading}>
-            {t('common.save', 'Save')}
-          </Button>
+          <Can code="GuestPayouts.Configure">
+            <Button type="submit" disabled={save.isPending || settings.isLoading}>
+              {t('common.save', 'Save')}
+            </Button>
+          </Can>
         </div>
       </form>
 

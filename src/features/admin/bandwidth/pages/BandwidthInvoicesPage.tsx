@@ -29,6 +29,7 @@ import { PaymentDialog } from '../components/PaymentDialog';
 import { OptionSelect } from '../components/OptionSelect';
 import { RefreshState } from '../components/RefreshState';
 import { dayText, paidDueLabel, paymentMethodLabel, periodLabel, type Translate } from '../utils';
+import { Can } from '@/components/shared/Can';
 
 const methodLabel = (t: Translate, v: string) => paymentMethodLabel(t, v, SELL_PAYMENT_METHODS.find((m) => m.value === v)?.label ?? v);
 
@@ -152,15 +153,21 @@ export function BandwidthInvoicesPage() {
             <Button variant="outline" size="sm" className="h-7 text-xs border-border/80" onClick={() => setViewRid(row.original.requisitionId)}>
               {t('admin.bandwidth.shared.view', 'View')}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-emerald-600" aria-label={t('admin.bandwidth.payment.title', 'Receive payment')} onClick={() => setPaying(toPayable(row.original))}>
-              <Wallet className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ rid: row.original.requisitionId })}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="BandwidthSell.Invoice">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-emerald-600" aria-label={t('admin.bandwidth.payment.title', 'Receive payment')} onClick={() => setPaying(toPayable(row.original))}>
+                <Wallet className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthSell.Edit">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ rid: row.original.requisitionId })}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthSell.Delete">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -188,9 +195,11 @@ export function BandwidthInvoicesPage() {
           { label: t('nav.bw-sell-invoices', 'Invoices') },
         ]}
         actions={
-          <Button size="sm" onClick={() => setForm({ rid: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.invoices.new', 'New Invoice')}
-          </Button>
+          <Can code="BandwidthSell.Invoice">
+            <Button size="sm" onClick={() => setForm({ rid: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.invoices.new', 'New Invoice')}
+            </Button>
+          </Can>
         }
       />
 

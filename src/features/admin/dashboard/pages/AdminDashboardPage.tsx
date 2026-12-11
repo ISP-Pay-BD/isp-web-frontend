@@ -175,17 +175,17 @@ export function AdminDashboardPage() {
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
                 {t('admin.dashboard.refresh', 'Refresh')}
               </Button>
-              <Can menu="sms_message" action="read">
+              <Can code="Sms.View">
                 <Button size="sm" variant="ghost" className="ui-press text-xs text-muted-foreground" render={<Link href="/admin/sms" />}>
                     <Send className="mr-1.5 h-3.5 w-3.5" /> {t('admin.dashboard.dueSms', 'Due SMS')}
                   </Button>
               </Can>
-              <Can menu="customer_payment" action="create">
+              <Can code="Payments.Collect">
                 <Button size="sm" variant="outline" className="ui-press text-xs" render={<Link href="/admin/customer-payments/new" />}>
                     <Receipt className="mr-1.5 h-3.5 w-3.5" /> {t('admin.dashboard.recordPayment', 'Record payment')}
                   </Button>
               </Can>
-              <Can menu="customer" action="create">
+              <Can code="Customers.Create">
                 <Button size="sm" className="ui-press text-xs font-medium bg-landing-cta text-white hover:bg-landing-cta-hover" render={<Link href="/admin/customers/new" />}>
                     <UserPlus className="mr-1.5 h-3.5 w-3.5" /> {t('admin.dashboard.addCustomer', 'Add customer')}
                   </Button>

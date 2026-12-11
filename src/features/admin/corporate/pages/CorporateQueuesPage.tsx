@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
+import { useIsPopScoped } from '@/lib/permissions';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DataTable } from '@/features/shared/data-table';
 import { formatCount } from '@/lib/format';
@@ -29,12 +30,22 @@ import {
   type QueueFilter,
 } from '../hooks/useCorporateQueues';
 import { corporateImportSchema, type CorporateImportValues } from '../schemas/import.schema';
+import { Can } from '@/components/shared/Can';
 
 const FILTERS: QueueFilter[] = ['all', 'linked', 'unlinked', 'disabled'];
 const selectClass =
   'h-9 w-full rounded-lg border border-border/70 bg-background/80 px-2.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
 
 export function CorporateQueuesPage() {
+  const { t } = useLocale();
+  // The router queue endpoints are ISP-level: a POP login gets 404.
+  if (useIsPopScoped()) {
+    return <EmptyState title={t('admin.corporate.queues.ispOnly', 'Corporate queues are managed by the ISP')} />;
+  }
+  return <CorporateQueues />;
+}
+
+function CorporateQueues() {
   const { t, te } = useLocale();
   const routers = useRouterOptions({ ownedOnly: true });
   const [routerId, setRouterId] = useState('');
@@ -185,10 +196,12 @@ export function CorporateQueuesPage() {
         cell: ({ row }) =>
           !row.original.linked && row.original.ipAddress ? (
             <div className="flex items-center gap-2 justify-end">
-              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => openImport([row.original])}>
-                <Download className="mr-1.5 h-3 w-3" />
-                {t('admin.corporate.queues.import', 'Import')}
-              </Button>
+              <Can code="Customers.Import">
+                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => openImport([row.original])}>
+                  <Download className="mr-1.5 h-3 w-3" />
+                  {t('admin.corporate.queues.import', 'Import')}
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -240,15 +253,17 @@ export function CorporateQueuesPage() {
               <RotateCw className={`mr-1.5 h-3.5 w-3.5 ${queues.isFetching ? 'animate-spin' : ''}`} />
               {t('admin.corporate.queues.refresh', 'Refresh')}
             </Button>
-            <Button
-              size="sm"
-              disabled={unlinkedOnPage.length === 0}
-              onClick={() => openImport(unlinkedOnPage)}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20"
-            >
-              <Link2 className="mr-1.5 h-3.5 w-3.5" />
-              {t('admin.corporate.queues.importUnlinked', 'Import unlinked ({n})', { n: formatCount(unlinkedOnPage.length) })}
-            </Button>
+            <Can code="Customers.Import">
+              <Button
+                size="sm"
+                disabled={unlinkedOnPage.length === 0}
+                onClick={() => openImport(unlinkedOnPage)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs shadow-sm shadow-primary/20"
+              >
+                <Link2 className="mr-1.5 h-3.5 w-3.5" />
+                {t('admin.corporate.queues.importUnlinked', 'Import unlinked ({n})', { n: formatCount(unlinkedOnPage.length) })}
+              </Button>
+            </Can>
           </div>
         }
       />

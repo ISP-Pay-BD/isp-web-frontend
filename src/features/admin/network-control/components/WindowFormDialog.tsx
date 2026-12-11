@@ -26,6 +26,7 @@ import { useDeleteWindow, useSaveWindow } from '../hooks/useNetworkControl';
 import type { Day, SpeedWindow } from '../types';
 import { DayPicker } from './DayPicker';
 import { Field, SwitchRow } from './Field';
+import { Can } from '@/lib/permissions';
 
 export const ALL = 'all';
 
@@ -219,32 +220,36 @@ export function WindowFormDialog({
           />
           <DialogFooter className="gap-2">
             {editing ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive mr-auto"
-                disabled={remove.isPending}
-                onClick={() =>
-                  remove.mutate(editing.id, {
-                    onSuccess: () => {
-                      toast.success(
-                        t('admin.networkControl.speed.deleted', 'Speed window deleted'),
-                      );
-                      onOpenChange(false);
-                    },
-                    onError: (error) => handleApiError(error),
-                  })
-                }
-              >
-                {t('common.delete', 'Delete')}
-              </Button>
+              <Can code="NetworkControl.Edit">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-destructive mr-auto"
+                  disabled={remove.isPending}
+                  onClick={() =>
+                    remove.mutate(editing.id, {
+                      onSuccess: () => {
+                        toast.success(
+                          t('admin.networkControl.speed.deleted', 'Speed window deleted'),
+                        );
+                        onOpenChange(false);
+                      },
+                      onError: (error) => handleApiError(error),
+                    })
+                  }
+                >
+                  {t('common.delete', 'Delete')}
+                </Button>
+              </Can>
             ) : null}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {t('common.save', 'Save')}
-            </Button>
+            <Can code="NetworkControl.Edit">
+              <Button type="submit" disabled={save.isPending}>
+                {t('common.save', 'Save')}
+              </Button>
+            </Can>
           </DialogFooter>
         </form>
       </DialogContent>

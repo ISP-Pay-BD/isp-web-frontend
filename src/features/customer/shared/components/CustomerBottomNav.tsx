@@ -21,6 +21,8 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { useMemo, useState } from 'react';
+import { canOpen } from '@/lib/permissions';
+import { useAccessStore } from '@/stores/access-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSupportContact } from '../hooks/use-customer-account';
 import { whatsappHref } from '@/lib/api/adapters/customer.adapter';
@@ -80,8 +82,13 @@ export function CustomerBottomNav() {
   const { data: support } = useSupportContact();
   const whatsapp = support?.whatsapp ? whatsappHref(support.whatsapp) : '';
 
-  const primaryTabs = isExpired ? expiredPrimaryTabs : activePrimaryTabs;
-  const moreLinks = isExpired ? expiredMoreLinks : activeMoreLinks;
+  // Only the pages this account's permissions open.
+  const permissions = useAccessStore((s) => s.permissions);
+  const primaryTabs = (isExpired ? expiredPrimaryTabs : activePrimaryTabs).filter((l) => canOpen(l.href, permissions));
+  const moreLinks = useMemo(
+    () => (isExpired ? expiredMoreLinks : activeMoreLinks).filter((l) => canOpen(l.href, permissions)),
+    [isExpired, permissions],
+  );
 
   const moreIsActive = useMemo(() => {
     const moreHrefs = moreLinks.map((l) => l.href);

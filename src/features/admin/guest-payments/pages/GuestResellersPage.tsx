@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -128,15 +129,17 @@ export function GuestResellersPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('admin.guestPay.resellers.pay', 'Pay commission')}
-              disabled={row.original.balanceCents <= 0}
-              onClick={() => setPaying(row.original)}
-            >
-              <HandCoins className="h-4 w-4" />
-            </Button>
+            <Can code="GuestPayouts.Approve">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('admin.guestPay.resellers.pay', 'Pay commission')}
+                disabled={row.original.balanceCents <= 0}
+                onClick={() => setPaying(row.original)}
+              >
+                <HandCoins className="h-4 w-4" />
+              </Button>
+            </Can>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -145,25 +148,29 @@ export function GuestResellersPage() {
             >
               <BookOpen className="h-4 w-4" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.edit', 'Edit')}
-              onClick={() => {
-                setEditing(row.original);
-                setFormOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.delete', 'Delete')}
-              onClick={() => setDeleting(row.original)}
-            >
-              <Trash2 className="text-destructive h-4 w-4" />
-            </Button>
+            <Can code="GuestPayouts.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setFormOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.delete', 'Delete')}
+                onClick={() => setDeleting(row.original)}
+              >
+                <Trash2 className="text-destructive h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -229,10 +236,12 @@ export function GuestResellersPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => setAssigning(row.original)}>
-              <Store className="mr-1.5 h-3.5 w-3.5" />
-              {t('admin.guestPay.batches.assign', 'Assign')}
-            </Button>
+            <Can code="GuestPayouts.Configure">
+              <Button variant="outline" size="sm" onClick={() => setAssigning(row.original)}>
+                <Store className="mr-1.5 h-3.5 w-3.5" />
+                {t('admin.guestPay.batches.assign', 'Assign')}
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -287,25 +296,29 @@ export function GuestResellersPage() {
         cell: ({ row }) =>
           row.original.status === 'pending' ? (
             <div className="flex justify-end gap-1">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setReference('');
-                  setDeciding({ payout: row.original, action: 'paid' });
-                }}
-              >
-                {t('admin.guestPay.payouts.markPaid', 'Mark paid')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setReference('');
-                  setDeciding({ payout: row.original, action: 'cancel' });
-                }}
-              >
-                {t('admin.guestPay.payouts.cancel', 'Cancel')}
-              </Button>
+              <Can code="GuestPayouts.Approve">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setReference('');
+                    setDeciding({ payout: row.original, action: 'paid' });
+                  }}
+                >
+                  {t('admin.guestPay.payouts.markPaid', 'Mark paid')}
+                </Button>
+              </Can>
+              <Can code="GuestPayouts.Approve">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setReference('');
+                    setDeciding({ payout: row.original, action: 'cancel' });
+                  }}
+                >
+                  {t('admin.guestPay.payouts.cancel', 'Cancel')}
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -329,15 +342,17 @@ export function GuestResellersPage() {
           { label: 'Resellers' },
         ]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.guestPay.resellers.add', 'Add reseller')}
-          </Button>
+          <Can code="GuestPayouts.Configure">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.guestPay.resellers.add', 'Add reseller')}
+            </Button>
+          </Can>
         }
       />
       <GuestNav />

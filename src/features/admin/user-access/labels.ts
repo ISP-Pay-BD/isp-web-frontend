@@ -1,173 +1,101 @@
 import type { useLocale } from '@/i18n/locale-context';
-import type { PermissionSectionDef } from './types';
+import { ApiError } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/utils/error-handler';
+import type { AccessScope, CatalogPermission, PermissionSource } from './types';
+import type { MatrixModule } from './lib/matrix';
 
 export type Translate = ReturnType<typeof useLocale>['t'];
+type Locale = ReturnType<typeof useLocale>['locale'];
 
-/** Role names the access screens know about; anything else keeps the label the API sent. */
-export function roleLabel(t: Translate, role: string, fallback?: string): string {
-  switch (role) {
-    case 'all':
-      return t('admin.userAccess.role.all', 'All Roles');
+export const moduleLabel = (locale: Locale, m: MatrixModule) => (locale === 'bn' ? m.labelBn : m.labelEn);
+export const actionLabel = (locale: Locale, p: CatalogPermission) => (locale === 'bn' ? p.labelBn : p.labelEn);
+
+/** "Customers: Delete" for lists that only have the code. */
+export function codeLabel(locale: Locale, catalog: CatalogPermission[], code: string): string {
+  const p = catalog.find((c) => c.code === code);
+  if (!p) return code;
+  return `${locale === 'bn' ? p.moduleLabelBn : p.moduleLabelEn}: ${actionLabel(locale, p)}`;
+}
+
+export const groupLabel = (t: Translate, group: string) =>
+  t(`admin.userAccess.group.${group.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, group);
+
+export function portalLabel(t: Translate, portal: string): string {
+  switch (portal) {
+    case 'platform':
+      return t('admin.userAccess.portal.platform', 'Platform');
     case 'admin':
-      return t('admin.userAccess.role.admin', 'Admin');
-    case 'resellerAdmin':
-      return t('admin.userAccess.role.reseller', 'Reseller / POP');
+      return t('admin.userAccess.portal.admin', 'Admin');
+    case 'reseller':
+      return t('admin.userAccess.portal.reseller', 'Reseller / POP');
     case 'employee':
-      return t('admin.userAccess.role.employee', 'Employee');
-    case 'user':
-      return t('admin.userAccess.role.customer', 'Customer');
-    default:
-      return fallback ?? role;
-  }
-}
-
-export function categoryLabel(t: Translate, id: string): string {
-  switch (id) {
-    case 'all':
-      return t('admin.userAccess.category.all', 'All Modules');
-    case 'core':
-      return t('admin.userAccess.category.core', 'Customer & Ops');
-    case 'finance':
-      return t('admin.userAccess.category.finance', 'Billing & Accounting');
-    case 'network':
-      return t('admin.userAccess.category.network', 'Network & Infra');
-    case 'hr':
-      return t('admin.userAccess.category.hr', 'Staff & Payroll');
-    case 'system':
-      return t('admin.userAccess.category.system', 'System & Messaging');
-    default:
-      return id;
-  }
-}
-
-/** Short human labels for permission actions; unknown actions keep the label the catalogue sent. */
-export function actionLabel(t: Translate, key: string, fallback: string): string {
-  switch (key) {
-    case 'read':
-      return t('admin.userAccess.action.read', 'View');
-    case 'create':
-      return t('admin.userAccess.action.create', 'Create');
-    case 'update':
-      return t('admin.userAccess.action.update', 'Edit');
-    case 'delete':
-      return t('admin.userAccess.action.delete', 'Delete');
-    case 'update_subscription':
-      return t('admin.userAccess.action.updateSubscription', 'Update Subscription');
-    case 'update_conn':
-      return t('admin.userAccess.action.updateConn', 'Update Connection');
-    case 'free_customer_create':
-      return t('admin.userAccess.action.freeCustomerCreate', 'Free User Create');
-    case 'self_recharge':
-      return t('admin.userAccess.action.selfRecharge', 'Self Recharge');
-    case 'daily_payment_generate':
-      return t('admin.userAccess.action.dailyPaymentGenerate', 'Daily Bill Generate');
-    case 'invoice':
-      return t('admin.userAccess.action.invoice', 'Invoice Download');
-    case 'send_msg':
-      return t('admin.userAccess.action.sendMsg', 'Send Message');
-    case 'restore':
-      return t('admin.userAccess.action.restore', 'Restore');
-    case 'delete_forever':
-      return t('admin.userAccess.action.deleteForever', 'Delete Forever');
-    case 'empty':
-      return t('admin.userAccess.action.empty', 'Empty Trash');
-    case 'sync':
-      return t('admin.userAccess.action.sync', 'Sync Users');
-    case 'payment':
-      return t('admin.userAccess.action.payment', 'Online Payment');
-    case 'renew':
-      return t('admin.userAccess.action.renew', 'Renew Subscription');
-    case 'chat':
-      return t('admin.userAccess.action.chat', 'Access AI');
-    case 'ai':
-      return t('admin.userAccess.action.ai', 'AI Auto-reply');
-    case 'utility':
-      return t('admin.userAccess.action.utility', 'Utility Templates');
-    case 'authentication':
-      return t('admin.userAccess.action.authentication', 'Auth OTP');
-    case 'marketing':
-      return t('admin.userAccess.action.marketing', 'Marketing Campaigns');
-    default:
-      return fallback;
-  }
-}
-
-/** Module name for a permission section: the sidebar's wording where the module has a menu entry. */
-export function sectionLabel(t: Translate, section: PermissionSectionDef): string {
-  const fb = section.label;
-  switch (section.key) {
-    case 'area':
-      return t('nav.areas', fb);
-    case 'packages':
-      return t('nav.packages', fb);
+      return t('admin.userAccess.portal.employee', 'Employee');
     case 'customer':
-      return t('nav.customers', fb);
-    case 'employee':
-      return t('admin.userAccess.section.employee', fb);
-    case 'employee_attendance':
-      return t('nav.hr-attendance', fb);
-    case 'advance_salary':
-      return t('nav.hr-advance', fb);
-    case 'Resellers':
-      return t('nav.pop', fb);
-    case 'customer_payment':
-      return t('nav.customers-payments', fb);
-    case 'employee_payment':
-      return t('nav.hr-salaries', fb);
-    case 'inventory_purchess':
-      return t('admin.userAccess.section.inventoryPurchase', fb);
-    case 'bandwidth_buy':
-      return t('nav.bandwidth-buy', fb);
-    case 'bandwidth_sell':
-      return t('nav.bandwidth-sell', fb);
-    case 'network':
-      return t('nav.network', fb);
-    case 'hotspot':
-      return t('nav.hotspot', fb);
-    case 'olt':
-      return t('nav.olt', fb);
-    case 'accounting':
-      return t('nav.accounting', fb);
-    case 'support_ticket':
-      return t('nav.support', fb);
-    case 'referral':
-      return t('admin.userAccess.section.referral', fb);
-    case 'recycle_bin':
-      return t('nav.recycle-bin', fb);
-    case 'sms_message':
-      return t('nav.sms', fb);
-    case 'reports':
-      return t('nav.reports', fb);
-    case 'software_settings':
-      return t('admin.userAccess.section.softwareSettings', fb);
-    case 'routers':
-      return t('admin.userAccess.section.routers', fb);
-    case 'profile_update':
-      return t('admin.userAccess.section.profileUpdate', fb);
-    case 'password_change':
-      return t('admin.userAccess.section.passwordChange', fb);
-    case 'ai_chat':
-      return t('nav.ai-chat', fb);
-    case 'whatsapp_business':
-      return t('nav.whatsapp', fb);
-    case 'payment':
-      return t('admin.userAccess.section.paymentRecords', fb);
-    case 'subscription':
-      return t('nav.subscription', fb);
+      return t('admin.userAccess.portal.customer', 'Customer');
     default:
-      return fb;
+      return portal;
   }
 }
 
-/** True when the query matches the module (shown or API name, key) or any of its actions. */
-export function sectionMatches(t: Translate, section: PermissionSectionDef, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const has = (text: string) => text.toLowerCase().includes(q);
-  return (
-    has(sectionLabel(t, section)) ||
-    has(section.label) ||
-    has(section.key) ||
-    Object.entries(section.actions).some(([key, label]) => has(label) || has(actionLabel(t, key, label)))
-  );
+/** The server's two refusals get a plain explanation; anything else keeps its own message. */
+export function accessErrorMessage(t: Translate, error: unknown): string {
+  const code = error instanceof ApiError ? error.code : '';
+  if (code === 'LAST_ACCESS_MANAGER') {
+    return t(
+      'admin.userAccess.error.lastManager',
+      'At least one user must keep "Access: Manage". Give it to someone else first.',
+    );
+  }
+  if (code === 'ROLE_IN_USE') {
+    return t(
+      'admin.userAccess.error.roleInUse',
+      'This template is still assigned to users. Move them to another template first.',
+    );
+  }
+  return errorMessage(error);
+}
+
+export function scopeLabel(t: Translate, scope: AccessScope | null): string {
+  switch (scope?.type) {
+    case 'tenant':
+      return t('admin.userAccess.scope.tenant', 'Whole ISP');
+    case 'pop_subtree':
+      return scope.pop_id
+        ? t('admin.userAccess.scope.popId', 'POP #{id} and below', { id: scope.pop_id })
+        : t('admin.userAccess.scope.noPop', 'No POP set');
+    case 'self':
+      return t('admin.userAccess.scope.self', 'Own records only');
+    default:
+      return t('admin.userAccess.scope.none', 'Not set');
+  }
+}
+
+export function sourceLabel(t: Translate, source: PermissionSource): string {
+  switch (source) {
+    case 'role':
+      return t('admin.userAccess.source.role', 'Template');
+    case 'grant':
+      return t('admin.userAccess.source.grant', 'Granted');
+    default:
+      return t('admin.userAccess.source.dependency', 'Required by another');
+  }
+}
+
+export function auditActionLabel(t: Translate, action: string): string {
+  switch (action) {
+    case 'user.access':
+      return t('admin.userAccess.audit.userAccess', 'Changed a user’s access');
+    case 'role.create':
+      return t('admin.userAccess.audit.roleCreate', 'Created a template');
+    case 'role.update':
+      return t('admin.userAccess.audit.roleUpdate', 'Renamed a template');
+    case 'role.permissions':
+      return t('admin.userAccess.audit.rolePermissions', 'Changed template permissions');
+    case 'role.delete':
+      return t('admin.userAccess.audit.roleDelete', 'Deleted a template');
+    case 'role.legacy_default':
+      return t('admin.userAccess.audit.roleDefault', 'Changed role defaults');
+    default:
+      return action;
+  }
 }

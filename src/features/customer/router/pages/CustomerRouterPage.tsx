@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Router, Wifi, RefreshCw, Globe, Zap, Smartphone, Activity, Power, ExternalLink, Loader2 } from 'lucide-react';
@@ -99,15 +100,17 @@ export function CustomerRouterPage() {
         <CardDescription className="text-sm">{description}</CardDescription>
       </CardHeader>
       <CardContent className="p-4 pt-2">
-        <Button
-          variant="outline"
-          disabled={action.isPending}
-          onClick={() => (tool === 'flush-dns' ? runTool(tool) : setConfirmTool(tool))}
-          className="h-11 w-full gap-2 font-semibold"
-        >
-          {runningTool === tool ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {runningTool === tool ? busy : cta}
-        </Button>
+        <Can code="Portal.Router.Manage">
+          <Button
+            variant="outline"
+            disabled={action.isPending}
+            onClick={() => (tool === 'flush-dns' ? runTool(tool) : setConfirmTool(tool))}
+            className="h-11 w-full gap-2 font-semibold"
+          >
+            {runningTool === tool ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {runningTool === tool ? busy : cta}
+          </Button>
+        </Can>
       </CardContent>
     </Card>
   );
@@ -125,10 +128,12 @@ export function CustomerRouterPage() {
             <Wifi className="text-primary h-4 w-4" />
             {t('customer.router.wifiSettings', 'Wi-Fi settings')}
           </Button>
-          <Button className="h-11 gap-2" render={<Link href="/customer/router/devices" />}>
-            <Smartphone className="h-4 w-4" />
-            {t('customer.router.devicesLink', 'Connection & devices')}
-          </Button>
+          <Can code="Portal.Devices.View">
+            <Button className="h-11 gap-2" render={<Link href="/customer/router/devices" />}>
+              <Smartphone className="h-4 w-4" />
+              {t('customer.router.devicesLink', 'Connection & devices')}
+            </Button>
+          </Can>
         </div>
       }
     >
@@ -220,10 +225,12 @@ export function CustomerRouterPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 p-4 pt-2">
-                <Button variant="outline" disabled={ping.isPending} onClick={() => ping.mutate()} className="h-11 w-full gap-2 font-semibold">
-                  {ping.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {ping.isPending ? t('customer.router.ping.busy', 'Testing…') : t('customer.router.ping.cta', 'Run check')}
-                </Button>
+                <Can code="Portal.Router.Manage">
+                  <Button variant="outline" disabled={ping.isPending} onClick={() => ping.mutate()} className="h-11 w-full gap-2 font-semibold">
+                    {ping.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {ping.isPending ? t('customer.router.ping.busy', 'Testing…') : t('customer.router.ping.cta', 'Run check')}
+                  </Button>
+                </Can>
                 {ping.data && (
                   <div className="text-muted-foreground space-y-0.5 text-sm">
                     <div>
@@ -279,9 +286,11 @@ export function CustomerRouterPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" className="h-11 w-full font-semibold" render={<Link href="/customer/router/devices" />}>
-                {t('customer.router.devicesCard.cta', 'View connection & devices')}
-              </Button>
+              <Can code="Portal.Devices.View">
+                <Button variant="outline" className="h-11 w-full font-semibold" render={<Link href="/customer/router/devices" />}>
+                  {t('customer.router.devicesCard.cta', 'View connection & devices')}
+                </Button>
+              </Can>
             </CardContent>
           </Card>
         </div>

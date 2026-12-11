@@ -37,6 +37,8 @@ import { useSmsRecipients, useSmsTemplateOptions } from '@/features/admin/sms/ho
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import type { MessageChannel, ReminderRow } from '@/features/admin/sms/types';
 import { sendReminderSchema, type SendReminderValues } from '../schemas/crm-ops.schema';
+import { Can } from '@/components/shared/Can';
+import { useCan, useIsPopScoped } from '@/lib/permissions';
 
 type ChannelFilter = 'all' | MessageChannel;
 type StatusFilter = 'all' | 'queued' | 'sent' | 'failed';
@@ -97,6 +99,9 @@ export function RemindersPage() {
   };
   const sendNow = useSendReminderNow();
   const resend = useResendReminder();
+  const canSend = useCan()('Dunning.Edit');
+  // A POP may remind its own customers; re-sending a logged reminder is ISP-level.
+  const popScoped = useIsPopScoped();
 
   const rows = reminders.data?.items ?? [];
   const stats = reminders.data?.stats;
@@ -289,13 +294,15 @@ export function RemindersPage() {
             >
               <Download className="h-3.5 w-3.5" /> {t('admin.ops.reminders.exportPage', 'Export Page')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => setIsNewBroadcastOpen(true)}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-sm gap-1.5"
-            >
-              <Send className="h-3.5 w-3.5" /> {t('admin.ops.reminders.sendReminder', 'Send Reminder')}
-            </Button>
+            <Can code="Dunning.Edit">
+              <Button
+                size="sm"
+                onClick={() => setIsNewBroadcastOpen(true)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-sm gap-1.5"
+              >
+                <Send className="h-3.5 w-3.5" /> {t('admin.ops.reminders.sendReminder', 'Send Reminder')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -375,8 +382,8 @@ export function RemindersPage() {
         <EmptyState
           title={t('admin.ops.reminders.emptyTitle', 'No reminders found')}
           description={t('admin.ops.reminders.emptyNone', 'Automated reminders appear here once a dunning rule fires; you can also send one manually.')}
-          actionLabel={t('admin.ops.reminders.sendNew', 'Send New Reminder')}
-          onAction={() => setIsNewBroadcastOpen(true)}
+          actionLabel={canSend ? t('admin.ops.reminders.sendNew', 'Send New Reminder') : undefined}
+          onAction={canSend ? () => setIsNewBroadcastOpen(true) : undefined}
         />
       ) : (
         <DataTable
@@ -531,24 +538,28 @@ export function RemindersPage() {
               </div>
 
               <div className="space-y-2 pt-4 border-t border-border/60">
-                <Button
-                  disabled={resend.isPending}
-                  onClick={() =>
-                    resend.mutate(selectedReminder.id, {
-                      onSuccess: () => {
-                        toast.success(
-                          t('admin.ops.reminders.toast.resent', 'Reminder re-sent to {name}', {
-                            name: selectedReminder.customerName || selectedReminder.mobile,
-                          }),
-                        );
-                        setSelectedReminder(null);
-                      },
-                    })
-                  }
-                  className="w-full bg-primary text-primary-foreground text-xs font-semibold h-9"
-                >
-                  <Send className="h-3.5 w-3.5 mr-1.5" /> {resend.isPending ? t('admin.ops.reminders.sending', 'Sending…') : t('admin.ops.reminders.resend', 'Resend Notification Now')}
-                </Button>
+                {!popScoped && (
+                  <Can code="Dunning.Edit">
+                    <Button
+                      disabled={resend.isPending}
+                      onClick={() =>
+                        resend.mutate(selectedReminder.id, {
+                          onSuccess: () => {
+                            toast.success(
+                              t('admin.ops.reminders.toast.resent', 'Reminder re-sent to {name}', {
+                                name: selectedReminder.customerName || selectedReminder.mobile,
+                              }),
+                            );
+                            setSelectedReminder(null);
+                          },
+                        })
+                      }
+                      className="w-full bg-primary text-primary-foreground text-xs font-semibold h-9"
+                    >
+                      <Send className="h-3.5 w-3.5 mr-1.5" /> {resend.isPending ? t('admin.ops.reminders.sending', 'Sending…') : t('admin.ops.reminders.resend', 'Resend Notification Now')}
+                    </Button>
+                  </Can>
+                )}
                 <Button variant="outline" onClick={() => setSelectedReminder(null)} className="w-full text-xs h-9">
                   {t('common.close', 'Close')}
                 </Button>

@@ -24,6 +24,7 @@ import { WatchNav } from '../components/WatchNav';
 import { useIncidents, useResolveIncident } from '../hooks/useNetworkWatch';
 import { formatDuration } from '../utils';
 import type { Incident, TargetKind } from '../types';
+import { Can } from '@/lib/permissions';
 
 const ALL = 'all';
 const PAGE_SIZE = 50;
@@ -118,10 +119,12 @@ export function IncidentsPage() {
         enableHiding: false,
         cell: ({ row }) =>
           row.original.status === 'open' ? (
-            <Button size="sm" variant="outline" onClick={() => setResolving(row.original)}>
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-              {t('admin.networkWatch.incidents.resolve', 'Mark resolved')}
-            </Button>
+            <Can code="NetworkWatch.Edit">
+              <Button size="sm" variant="outline" onClick={() => setResolving(row.original)}>
+                <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                {t('admin.networkWatch.incidents.resolve', 'Mark resolved')}
+              </Button>
+            </Can>
           ) : null,
       },
     ],

@@ -1,11 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import Image from 'next/image';
-import { brandAssets } from '@/config/assets';
-import { siteConfig } from '@/config/site';
 import { ShieldCheck, Zap, Server, ArrowUpRight } from 'lucide-react';
 import { useTranslations } from '@/i18n/locale-context';
+import { usePortalBrand } from '../hooks/use-portal-brand';
 
 interface AuthBrandPanelProps {
   variant?: 'login' | 'forgot';
@@ -14,6 +12,7 @@ interface AuthBrandPanelProps {
 export function AuthBrandPanel({ variant = 'login' }: AuthBrandPanelProps) {
   const t = useTranslations();
   const isLogin = variant === 'login';
+  const brand = usePortalBrand();
   const [headlineLead, headlineTail] = t('auth.brand.loginHeadline', 'Run your ISP from {em}', { em: '\n' }).split('\n');
 
   return (
@@ -41,11 +40,13 @@ export function AuthBrandPanel({ variant = 'login' }: AuthBrandPanelProps) {
         className="group relative z-10 inline-flex items-center gap-3.5 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.99] w-fit"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06] p-2 ring-1 ring-white/15 backdrop-blur-md transition group-hover:ring-landing-cta/50 group-hover:bg-white/[0.1]">
-          <Image src={brandAssets.logo} alt={t('common.sidebar.logoAlt', '{name} logo', { name: siteConfig.name })} width={28} height={28} priority />
+          {/* A tenant logo lives on any host; next/image would need a remotePatterns entry. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={brand.logo} alt={t('common.sidebar.logoAlt', '{name} logo', { name: brand.name })} width={28} height={28} />
         </div>
         <div>
           <p className="font-landing-display text-lg font-semibold tracking-tight text-white group-hover:text-landing-accent transition-colors">
-            {siteConfig.name}
+            {brand.name}
           </p>
           <p className="text-xs font-medium text-white/50">{t('auth.brand.tagline', 'ISP Billing & Operations Cloud')}</p>
         </div>
@@ -107,7 +108,7 @@ export function AuthBrandPanel({ variant = 'login' }: AuthBrandPanelProps) {
 
       {/* Footer Metrics */}
       <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-6 text-xs text-white/60">
-        <p>{t('auth.brand.rights', '© {year} {name}. All rights reserved.', { year: new Date().getFullYear(), name: siteConfig.name })}</p>
+        <p>{t('auth.brand.rights', '© {year} {name}. All rights reserved.', { year: new Date().getFullYear(), name: brand.name })}</p>
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5 text-emerald-400">
             <ShieldCheck className="h-3.5 w-3.5" /> 99.98% SLA

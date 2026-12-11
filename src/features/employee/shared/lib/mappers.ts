@@ -1,4 +1,5 @@
 import { num, str } from '@/lib/api/case';
+import { utcToLocal } from '@/lib/format';
 import type { RawRow } from '@/lib/api/services/employee.service';
 import type {
   AdvanceStatus,
@@ -39,11 +40,11 @@ export function mapSalary(r: RawRow): EmployeeSalary {
 export function mapAdvance(r: RawRow): EmployeeAdvanceRequest {
   return {
     id: str(r.id),
-    amount: num(r.amount),
+    amount: num(r.amount_cents) / 100,
     reason: str(r.reason),
     status: oneOf<AdvanceStatus>(str(r.status), ['pending', 'approved', 'rejected', 'deducted'], 'pending'),
-    requestedAt: str(r.created_at),
-    approvedAt: str(r.approved_at),
+    requestedAt: str(r.requested_at),
+    approvedAt: str(r.decided_at),
     deductMonth: str(r.deduct_month),
     rejectionReason: str(r.rejection_reason),
   };
@@ -77,8 +78,8 @@ export function mapSummary(r: RawRow): EmployeeSummary {
     employeeName: str(r.employee_name),
     checkedInToday: flag(r.checked_in_today),
     checkedOutToday: flag(r.checked_out_today),
-    todayCheckIn: today ? str(today.check_in) : '',
-    todayCheckOut: today ? str(today.check_out) : '',
+    todayCheckIn: today ? utcToLocal(str(today.check_in)) : '',
+    todayCheckOut: today ? utcToLocal(str(today.check_out)) : '',
     lastLocation:
       last && lat !== null && lng !== null
         ? { latitude: lat, longitude: lng, address: str(last.address), createdAt: str(last.created_at) }
@@ -91,11 +92,12 @@ export function mapSummary(r: RawRow): EmployeeSummary {
 }
 
 export function mapAttendanceRow(r: RawRow): EmployeeAttendanceRow {
+  const checkIn = utcToLocal(str(r.check_in));
   return {
     id: str(r.id),
-    date: str(r.date),
-    checkIn: str(r.check_in),
-    checkOut: str(r.check_out),
+    date: checkIn.slice(0, 10) || str(r.date),
+    checkIn,
+    checkOut: utcToLocal(str(r.check_out)),
     status: str(r.status),
     notes: str(r.notes),
   };

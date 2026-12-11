@@ -29,6 +29,7 @@ import {
   PowerOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Can } from '@/lib/permissions';
 
 const RX_STYLE: Record<ReturnType<typeof rxBand>, { icon: string; chip: string }> = {
   good: {
@@ -244,22 +245,24 @@ export function OltOnusPage() {
               {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               {t('admin.ops.oltOnus.exportCsv', 'Export CSV')}
             </Button>
-            <Button
-              size="sm"
-              onClick={handleSync}
-              disabled={sync.isPending || !olt?.syncSupported}
-              title={
-                olt?.syncSupported
-                  ? t('admin.ops.oltOnus.syncHint', 'Read every ONU from the OLT now')
-                  : t('admin.ops.oltOnus.noDriver', 'No sync driver on this server for {brand}', {
-                      brand: olt?.brand || t('admin.ops.oltOnus.thisBrand', 'this brand'),
-                    })
-              }
-              className="h-9"
-            >
-              <RefreshCw className={cn('mr-2 h-4 w-4', sync.isPending && 'animate-spin')} />
-              {sync.isPending ? t('admin.ops.oltOnus.syncing', 'Syncing… (up to a minute)') : t('admin.ops.oltOnus.sync', 'Sync from OLT')}
-            </Button>
+            <Can code="Olt.Edit">
+              <Button
+                size="sm"
+                onClick={handleSync}
+                disabled={sync.isPending || !olt?.syncSupported}
+                title={
+                  olt?.syncSupported
+                    ? t('admin.ops.oltOnus.syncHint', 'Read every ONU from the OLT now')
+                    : t('admin.ops.oltOnus.noDriver', 'No sync driver on this server for {brand}', {
+                        brand: olt?.brand || t('admin.ops.oltOnus.thisBrand', 'this brand'),
+                      })
+                }
+                className="h-9"
+              >
+                <RefreshCw className={cn('mr-2 h-4 w-4', sync.isPending && 'animate-spin')} />
+                {sync.isPending ? t('admin.ops.oltOnus.syncing', 'Syncing… (up to a minute)') : t('admin.ops.oltOnus.sync', 'Sync from OLT')}
+              </Button>
+            </Can>
           </div>
         }
       />

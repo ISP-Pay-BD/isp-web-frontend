@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useState, useMemo } from 'react';
 import { LifeBuoy, Plus, Search, Filter, ArrowRight, MessageSquare, HelpCircle, ChevronLeft, ChevronRight, Phone } from 'lucide-react';
@@ -89,10 +90,12 @@ export function CustomerSupportPage() {
       subtitle={t('customer.support.subtitle', 'Open technical issues, report line problems, or request a technician visit.')}
       breadcrumbs={crumbs}
       actions={
-        <Button className="h-11 w-full gap-2 font-semibold shadow-sm sm:w-auto" render={<Link href="/customer/support/new" />}>
-          <Plus className="h-4 w-4" />
-          {newTicketLabel}
-        </Button>
+        <Can code="Portal.Tickets.Create">
+          <Button className="h-11 w-full gap-2 font-semibold shadow-sm sm:w-auto" render={<Link href="/customer/support/new" />}>
+            <Plus className="h-4 w-4" />
+            {newTicketLabel}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-6">
@@ -155,10 +158,12 @@ export function CustomerSupportPage() {
                 : t('customer.support.emptyFiltered', 'No tickets on this page match your search or filter.')
             }
             action={
-              <Button className="h-11 gap-2 font-semibold" render={<Link href="/customer/support/new" />}>
-                <Plus className="h-4 w-4" />
-                {t('customer.support.createTicket', 'Create ticket')}
-              </Button>
+              <Can code="Portal.Tickets.Create">
+                <Button className="h-11 gap-2 font-semibold" render={<Link href="/customer/support/new" />}>
+                  <Plus className="h-4 w-4" />
+                  {t('customer.support.createTicket', 'Create ticket')}
+                </Button>
+              </Can>
             }
           />
         ) : (
@@ -204,15 +209,21 @@ export function CustomerSupportPage() {
                           </Badge>
                         )}
                         <span>
-                          {t('customer.support.lastMessage', 'Last message {time}', {
-                            time: lastMsg?.sentAt || formatDate(ticket.createdAt),
-                          })}
+                          {lastMsg
+                            ? t('customer.support.lastMessage', 'Last message {time}', {
+                                time: lastMsg.sentAt || formatDate(ticket.createdAt),
+                              })
+                            : t('customer.ticket.opened', 'Opened {date}', { date: formatDate(ticket.createdAt) })}
                         </span>
                         <span className="ml-auto flex items-center gap-1">
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          {count === 1
-                            ? t('customer.support.messageOne', '1 message')
-                            : t('customer.support.messageMany', '{n} messages', { n: formatCount(count) })}
+                          {count > 0 && (
+                            <>
+                              <MessageSquare className="h-3.5 w-3.5" />
+                              {count === 1
+                                ? t('customer.support.messageOne', '1 message')
+                                : t('customer.support.messageMany', '{n} messages', { n: formatCount(count) })}
+                            </>
+                          )}
                           <ArrowRight className="text-primary ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                         </span>
                       </div>

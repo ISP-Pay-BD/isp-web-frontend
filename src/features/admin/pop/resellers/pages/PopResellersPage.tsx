@@ -20,6 +20,7 @@ import { downloadCsv } from '@/features/admin/accounting/shared/table-utils';
 
 import { formatCount } from '@/lib/format';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 type StatusFilter = '' | 'active' | 'inactive';
 type Translate = ReturnType<typeof useTranslations>;
@@ -160,16 +161,18 @@ export function PopResellersPage() {
         size: 170,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 px-2.5 text-xs hover:bg-primary/10 hover:text-primary gap-1"
-              disabled={row.original.status !== 'active'}
-              title={row.original.status !== 'active' ? t('admin.pop.resellers.inactiveNoAccess', 'Inactive POPs cannot be accessed') : undefined}
-              onClick={() => setLoginAs(row.original)}
-            >
-              {t('admin.pop.resellers.loginAs', 'Log in as')}
-            </Button>
+            <Can code="Pops.LoginAs">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2.5 text-xs hover:bg-primary/10 hover:text-primary gap-1"
+                disabled={row.original.status !== 'active'}
+                title={row.original.status !== 'active' ? t('admin.pop.resellers.inactiveNoAccess', 'Inactive POPs cannot be accessed') : undefined}
+                onClick={() => setLoginAs(row.original)}
+              >
+                {t('admin.pop.resellers.loginAs', 'Log in as')}
+              </Button>
+            </Can>
             <Button
               size="sm"
               variant="ghost"
@@ -218,13 +221,15 @@ export function PopResellersPage() {
             >
               <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" /> {t('admin.pop.resellers.exportPage', 'Export Page')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => setAddDialogOpen(true)}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" /> {t('admin.pop.resellers.addPartner', 'Add POP Partner')}
-            </Button>
+            <Can code="Pops.Create">
+              <Button
+                size="sm"
+                onClick={() => setAddDialogOpen(true)}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('admin.pop.resellers.addPartner', 'Add POP Partner')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -369,31 +374,35 @@ export function PopResellersPage() {
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={toggleNegative.isPending}
-                  onClick={async () => {
-                    const res = await toggleNegative.mutateAsync(selectedReseller.id);
-                    setSelectedReseller((prev) =>
-                      prev ? { ...prev, allowNegative: res.allow_negative } : prev,
-                    );
-                  }}
-                  className="text-xs mr-auto"
-                >
-                  {selectedReseller.allowNegative
-                    ? t('admin.pop.resellers.disableNegative', 'Disable Negative')
-                    : t('admin.pop.resellers.allowNegative', 'Allow Negative')}
-                </Button>
+                <Can code="Pops.Edit">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={toggleNegative.isPending}
+                    onClick={async () => {
+                      const res = await toggleNegative.mutateAsync(selectedReseller.id);
+                      setSelectedReseller((prev) =>
+                        prev ? { ...prev, allowNegative: res.allow_negative } : prev,
+                      );
+                    }}
+                    className="text-xs mr-auto"
+                  >
+                    {selectedReseller.allowNegative
+                      ? t('admin.pop.resellers.disableNegative', 'Disable Negative')
+                      : t('admin.pop.resellers.allowNegative', 'Allow Negative')}
+                  </Button>
+                </Can>
                 <Button size="sm" variant="outline" onClick={() => setSelectedReseller(null)} className="text-xs">
                   {t('common.close', 'Close')}
                 </Button>
-                <Link
-                  href="/admin/pop/funding"
-                  className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  <CreditCard className="mr-1.5 h-3.5 w-3.5" /> {t('admin.pop.resellers.fundWallet', 'Fund Wallet')}
-                </Link>
+                <Can code="PopFunding.View">
+                  <Link
+                    href="/admin/pop/funding"
+                    className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                  >
+                    <CreditCard className="mr-1.5 h-3.5 w-3.5" /> {t('admin.pop.resellers.fundWallet', 'Fund Wallet')}
+                  </Link>
+                </Can>
               </div>
             </div>
           )}

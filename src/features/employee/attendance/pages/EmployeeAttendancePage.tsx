@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState } from 'react';
 import { LogIn, LogOut, MapPin, Navigation } from 'lucide-react';
 import { toast } from 'sonner';
@@ -95,14 +96,16 @@ export function EmployeeAttendancePage() {
         subtitle={t('employee.attendance.subtitle', 'Clock in/out with your device location')}
         breadcrumb={[{ label: t('employee.common.breadcrumb', 'Employee') }, { label: t('employee.attendance.breadcrumb', 'Attendance') }]}
         actions={
-          <Button className="h-11 w-full sm:w-auto" onClick={punch} disabled={busy || summary.isLoading}>
-            {canCheckOut ? <LogOut aria-hidden /> : <LogIn aria-hidden />}
-            {locating
-              ? t('employee.attendance.locating', 'Getting location…')
-              : action.isPending
-                ? t('employee.common.saving', 'Saving…')
-                : label}
-          </Button>
+          <Can code="Self.Attendance.CheckIn">
+            <Button className="h-11 w-full sm:w-auto" onClick={punch} disabled={busy || summary.isLoading}>
+              {canCheckOut ? <LogOut aria-hidden /> : <LogIn aria-hidden />}
+              {locating
+                ? t('employee.attendance.locating', 'Getting location…')
+                : action.isPending
+                  ? t('employee.common.saving', 'Saving…')
+                  : label}
+            </Button>
+          </Can>
         }
       />
 

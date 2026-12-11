@@ -19,6 +19,7 @@ import { RadiusNav } from '../components/RadiusNav';
 import { coaResultText } from '../components/coa-text';
 import { useDisconnectSession, useRadiusSessions } from '../hooks/useRadius';
 import { formatDuration, sessionSeconds, when, type RadiusSession } from '../types';
+import { Can } from '@/lib/permissions';
 
 function daysAgo(n: number): string {
   const d = new Date(Date.now() - n * 86_400_000);
@@ -152,15 +153,17 @@ export function RadiusSessionsPage({ mode }: { mode: 'online' | 'all' }) {
       cell: ({ row }) =>
         row.original.acctstoptime ? null : (
           <div className="flex justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => setKick(row.original)}
-            >
-              <Power className="text-destructive mr-1 h-3.5 w-3.5" />
-              {t('admin.radius.sessions.disconnect', 'Disconnect')}
-            </Button>
+            <Can code="Radius.Disconnect">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => setKick(row.original)}
+              >
+                <Power className="text-destructive mr-1 h-3.5 w-3.5" />
+                {t('admin.radius.sessions.disconnect', 'Disconnect')}
+              </Button>
+            </Can>
           </div>
         ),
     });

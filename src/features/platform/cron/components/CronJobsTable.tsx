@@ -16,6 +16,7 @@ import {
 import { platformDateTime } from '@/features/platform/shared';
 import { useTranslations } from '@/i18n/locale-context';
 import type { CronJob } from '../api/cron.api';
+import { Can } from '@/lib/permissions';
 
 interface Props {
   jobs: CronJob[];
@@ -68,18 +69,20 @@ function JobStatus({ job }: { job: CronJob }) {
 function RunButton({ job, runningJob, disabled, onRun }: Omit<Props, 'jobs'> & { job: CronJob }) {
   const t = useTranslations();
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={disabled || !job.canRun || job.running || job.locked || runningJob !== null}
-      onClick={() => onRun(job.name)}
-      aria-label={t('platform.cron.runAria', 'Run {job} now', { job: job.label })}
-    >
-      <Play className="mr-1 h-3.5 w-3.5" />
-      {runningJob === job.name
-        ? t('platform.cron.starting', 'Starting…')
-        : t('platform.cron.runNow', 'Run now')}
-    </Button>
+    <Can code="Platform.Crons.Manage">
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={disabled || !job.canRun || job.running || job.locked || runningJob !== null}
+        onClick={() => onRun(job.name)}
+        aria-label={t('platform.cron.runAria', 'Run {job} now', { job: job.label })}
+      >
+        <Play className="mr-1 h-3.5 w-3.5" />
+        {runningJob === job.name
+          ? t('platform.cron.starting', 'Starting…')
+          : t('platform.cron.runNow', 'Run now')}
+      </Button>
+    </Can>
   );
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -235,9 +236,11 @@ export function GuestOverviewPage() {
           </div>
         </div>
         <div className="flex justify-end">
-          <Button type="submit" disabled={save.isPending || settings.isLoading}>
-            {t('common.save', 'Save')}
-          </Button>
+          <Can code="GuestPayouts.Configure">
+            <Button type="submit" disabled={save.isPending || settings.isLoading}>
+              {t('common.save', 'Save')}
+            </Button>
+          </Can>
         </div>
       </form>
     </div>

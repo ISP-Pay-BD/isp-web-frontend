@@ -121,7 +121,7 @@ function BrandingEditor({ initial, onRefresh, refreshing }: { initial: GeneralSe
               <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
               {t('admin.paymentGateways.list.refresh', 'Refresh')}
             </Button>
-            <Can menu="software_settings" action="update">
+            <Can code="Settings.Edit">
               <Button
                 size="sm"
                 onClick={handleSave}
@@ -187,7 +187,7 @@ function BrandingEditor({ initial, onRefresh, refreshing }: { initial: GeneralSe
                         </span>
                       )}
                     </div>
-                    <Can menu="software_settings" action="update">
+                    <Can code="Settings.Edit">
                       <input
                         ref={ref}
                         type="file"

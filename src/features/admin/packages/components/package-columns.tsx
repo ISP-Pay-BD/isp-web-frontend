@@ -120,7 +120,7 @@ export function buildPackageColumns({
       enableHiding: false,
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1">
-          <Can menu="packages" action="update">
+          <Can code="Packages.Edit">
             <Button
               variant="ghost"
               size="icon"
@@ -131,7 +131,7 @@ export function buildPackageColumns({
               <Edit className="h-3.5 w-3.5" />
             </Button>
           </Can>
-          <Can menu="packages" action="delete">
+          <Can code="Packages.Delete">
             <Button
               variant="ghost"
               size="icon"

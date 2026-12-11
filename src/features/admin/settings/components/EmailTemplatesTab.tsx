@@ -209,7 +209,7 @@ function TemplateForm({ spec, locale, current }: { spec: EmailTemplateSpec; loca
           })}
         </p>
       ) : null}
-      <Can menu="software_settings" action="update">
+      <Can code="Settings.Edit">
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={!isDirty || save.isPending} className="text-xs">
             <Save className="mr-1.5 h-3.5 w-3.5" />
@@ -253,10 +253,12 @@ function TestSendForm({ code, locale }: { code: EmailTemplateCode; locale: Email
           className="h-9 text-xs font-mono flex-1"
           {...register('toEmail')}
         />
-        <Button type="submit" size="sm" disabled={send.isPending} className="h-9 text-xs shrink-0">
-          <Send className="mr-1.5 h-3.5 w-3.5" />
-          {send.isPending ? t('admin.settings.email.sending', 'Sending…') : t('admin.settings.emailTpl.sendTest', 'Send test')}
-        </Button>
+        <Can code="Settings.Edit">
+          <Button type="submit" size="sm" disabled={send.isPending} className="h-9 text-xs shrink-0">
+            <Send className="mr-1.5 h-3.5 w-3.5" />
+            {send.isPending ? t('admin.settings.email.sending', 'Sending…') : t('admin.settings.emailTpl.sendTest', 'Send test')}
+          </Button>
+        </Can>
       </div>
       {errors.toEmail && <p className="text-xs text-destructive">{te(errors.toEmail.message ?? '')}</p>}
     </form>

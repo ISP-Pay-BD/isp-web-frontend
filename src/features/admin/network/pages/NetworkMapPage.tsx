@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
 import { toast } from 'sonner';
+import { Can } from '@/lib/permissions';
 
 // leaflet is browser-only (touches window/document): load the shared map on the client only.
 const GeoMap = dynamic(() => import('@/components/shared/GeoMap').then((m) => m.GeoMap), {
@@ -358,15 +359,17 @@ export function NetworkMapPage() {
                       className="h-8 font-mono text-xs"
                     />
                   </div>
-                  <Button
-                    size="sm"
-                    className="w-full text-xs"
-                    onClick={handleSaveLocation}
-                    disabled={updateLocation.isPending || !latInput || !lngInput}
-                  >
-                    {updateLocation.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-                    {t('admin.network.map.saveLocation', 'Save location')}
-                  </Button>
+                  <Can code="NetworkMap.Edit">
+                    <Button
+                      size="sm"
+                      className="w-full text-xs"
+                      onClick={handleSaveLocation}
+                      disabled={updateLocation.isPending || !latInput || !lngInput}
+                    >
+                      {updateLocation.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+                      {t('admin.network.map.saveLocation', 'Save location')}
+                    </Button>
+                  </Can>
                 </div>
 
                 <Button

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -120,22 +121,26 @@ export function GuestPayoutsPage() {
               {row.original.method === 'bkash' && row.original.account ? (
                 <SendByBkashButton payoutId={row.original.id} />
               ) : null}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('admin.guestWifi.payouts.approve', 'Mark paid')}
-                onClick={() => setDeciding({ payout: row.original, approve: true })}
-              >
-                <Check className="h-4 w-4 text-emerald-600" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('admin.guestWifi.payouts.reject', 'Reject')}
-                onClick={() => setDeciding({ payout: row.original, approve: false })}
-              >
-                <X className="text-destructive h-4 w-4" />
-              </Button>
+              <Can code="GuestPayouts.Approve">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.guestWifi.payouts.approve', 'Mark paid')}
+                  onClick={() => setDeciding({ payout: row.original, approve: true })}
+                >
+                  <Check className="h-4 w-4 text-emerald-600" />
+                </Button>
+              </Can>
+              <Can code="GuestPayouts.Approve">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.guestWifi.payouts.reject', 'Reject')}
+                  onClick={() => setDeciding({ payout: row.original, approve: false })}
+                >
+                  <X className="text-destructive h-4 w-4" />
+                </Button>
+              </Can>
             </div>
           ) : null,
       },

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CalendarClock, CheckCircle2, MapPin, Phone, Play, StickyNote } from 'lucide-react';
@@ -220,22 +221,24 @@ export function EmployeeInstallationsPage() {
                     ) : null}
                   </CardContent>
                   {canAct ? (
-                    <CardFooter className="flex-col items-stretch gap-2">
-                      {j.status === 'assigned' ? (
-                        <Button className="h-11 w-full" disabled={busy} onClick={() => startJob(j)}>
-                          <Play aria-hidden />
-                          {busy ? t('employee.installations.starting', 'Starting…') : t('employee.installations.start', 'Start')}
+                    <Can code="Self.Jobs.Update">
+                      <CardFooter className="flex-col items-stretch gap-2">
+                        {j.status === 'assigned' ? (
+                          <Button className="h-11 w-full" disabled={busy} onClick={() => startJob(j)}>
+                            <Play aria-hidden />
+                            {busy ? t('employee.installations.starting', 'Starting…') : t('employee.installations.start', 'Start')}
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant={j.status === 'assigned' ? 'outline' : 'default'}
+                          className="h-11 w-full"
+                          onClick={() => setCompleting(j)}
+                        >
+                          <CheckCircle2 aria-hidden />
+                          {t('employee.installations.complete', 'Complete')}
                         </Button>
-                      ) : null}
-                      <Button
-                        variant={j.status === 'assigned' ? 'outline' : 'default'}
-                        className="h-11 w-full"
-                        onClick={() => setCompleting(j)}
-                      >
-                        <CheckCircle2 aria-hidden />
-                        {t('employee.installations.complete', 'Complete')}
-                      </Button>
-                    </CardFooter>
+                      </CardFooter>
+                    </Can>
                   ) : null}
                 </Card>
               );

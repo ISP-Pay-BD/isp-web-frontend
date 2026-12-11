@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -218,10 +219,12 @@ export function CustomerWifiSettingsPage() {
                 <Button variant="ghost" type="button" className="h-11 w-full sm:w-auto" render={<Link href="/customer/router" />}>
                   {t('common.cancel', 'Cancel')}
                 </Button>
-                <Button type="submit" disabled={changeWifi.isPending} className="h-11 w-full gap-2 font-semibold sm:w-auto">
-                  {changeWifi.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                  {changeWifi.isPending ? t('customer.wifi.sending', 'Sending…') : t('customer.wifi.save', 'Save Wi-Fi settings')}
-                </Button>
+                <Can code="Portal.Router.Manage">
+                  <Button type="submit" disabled={changeWifi.isPending} className="h-11 w-full gap-2 font-semibold sm:w-auto">
+                    {changeWifi.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                    {changeWifi.isPending ? t('customer.wifi.sending', 'Sending…') : t('customer.wifi.save', 'Save Wi-Fi settings')}
+                  </Button>
+                </Can>
               </div>
             </CardContent>
           </Card>

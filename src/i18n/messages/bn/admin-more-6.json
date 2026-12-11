@@ -508,6 +508,7 @@
     },
     "corporate": {
       "queues": {
+        "ispOnly": "করপোরেট কিউ ISP পরিচালনা করে",
         "title": "করপোরেট কিউ ও ব্যান্ডউইথ সিঙ্ক",
         "subtitle": "ডেডিকেটেড করপোরেট লিংকের MikroTik simple queue, বিলিং কাস্টমারের সাথে মেলানো",
         "crumbCorporate": "করপোরেট",

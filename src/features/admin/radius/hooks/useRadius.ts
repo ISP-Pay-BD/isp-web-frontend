@@ -67,9 +67,10 @@ export function useRadiusStatus() {
   });
 }
 
-export function useRadiusSettings() {
+export function useRadiusSettings(enabled = true) {
   return useQuery({
     queryKey: radiusKeys.settings,
+    enabled,
     queryFn: async ({ signal }) =>
       camel<RadiusSettings>(await http.get<unknown>(`${BASE}/settings`, undefined, signal)),
   });

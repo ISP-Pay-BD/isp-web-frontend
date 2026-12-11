@@ -31,6 +31,7 @@ import {
 import { useNetOpsOptions } from '../hooks/use-network-ops';
 import { useServerTable } from '../hooks/use-server-table';
 import { CustomerPicker, OptionSelect } from '../components/NetOpsControls';
+import { Can } from '@/components/shared';
 
 const typeLabel: Record<VpnType, string> = {
   l2tp: 'L2TP',
@@ -187,21 +188,29 @@ export function VpnPage() {
         return (
           <div className="flex items-center justify-end gap-1.5">
             {a.canProvision && a.status === 'pending_provision' && (
-              <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={provision.isPending || !a.routerId} onClick={() => provision.mutate(a.id)} title={a.routerId ? t('admin.ops.vpn.provisionHint', 'Create the secret on the router') : t('admin.ops.vpn.assignRouterFirst', 'Assign a router first')}>
-                <Zap className="h-3 w-3 text-amber-500" /> {t('admin.ops.vpn.provision', 'Provision')}
-              </Button>
+              <Can code="Vpn.Manage">
+                <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={provision.isPending || !a.routerId} onClick={() => provision.mutate(a.id)} title={a.routerId ? t('admin.ops.vpn.provisionHint', 'Create the secret on the router') : t('admin.ops.vpn.assignRouterFirst', 'Assign a router first')}>
+                  <Zap className="h-3 w-3 text-amber-500" /> {t('admin.ops.vpn.provision', 'Provision')}
+                </Button>
+              </Can>
             )}
             {a.status !== 'active' && (
-              <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={save.isPending} onClick={() => toggleDisabled(a)}>
-                {a.status === 'disabled' ? t('admin.ops.vpn.enable', 'Enable') : t('admin.ops.vpn.disable', 'Disable')}
-              </Button>
+              <Can code="Vpn.Manage">
+                <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={save.isPending} onClick={() => toggleDisabled(a)}>
+                  {a.status === 'disabled' ? t('admin.ops.vpn.enable', 'Enable') : t('admin.ops.vpn.disable', 'Disable')}
+                </Button>
+              </Can>
             )}
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(a)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(a)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Vpn.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(a)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="Vpn.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(a)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         );
       },
@@ -233,10 +242,12 @@ export function VpnPage() {
           { label: 'VPN' },
         ]}
         actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('admin.ops.vpn.create', 'Create VPN Account')}
-          </Button>
+          <Can code="Vpn.Manage">
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t('admin.ops.vpn.create', 'Create VPN Account')}
+            </Button>
+          </Can>
         }
       />
 

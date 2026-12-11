@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
@@ -362,9 +363,11 @@ export function GuestBrandingPage() {
                     allowInherit={false}
                   />
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={save.isPending || settings.isLoading}>
-                      {t('common.save', 'Save')}
-                    </Button>
+                    <Can code="GuestWifi.Configure">
+                      <Button type="submit" disabled={save.isPending || settings.isLoading}>
+                        {t('common.save', 'Save')}
+                      </Button>
+                    </Can>
                   </div>
                 </form>
               </CardContent>
@@ -432,27 +435,31 @@ export function GuestBrandingPage() {
                       allowInherit
                     />
                     <div className="flex justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={clearSpot.isPending || !spotBranding.data}
-                        onClick={() =>
-                          clearSpot.mutate(spotId, {
-                            onSuccess: () =>
-                              toast.success(
-                                t(
-                                  'admin.guestExperience.branding.spotCleared',
-                                  'Spot uses the ISP look again',
+                      <Can code="GuestWifi.Configure">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={clearSpot.isPending || !spotBranding.data}
+                          onClick={() =>
+                            clearSpot.mutate(spotId, {
+                              onSuccess: () =>
+                                toast.success(
+                                  t(
+                                    'admin.guestExperience.branding.spotCleared',
+                                    'Spot uses the ISP look again',
+                                  ),
                                 ),
-                              ),
-                          })
-                        }
-                      >
-                        {t('admin.guestExperience.branding.clear', 'Use the ISP look')}
-                      </Button>
-                      <Button type="submit" disabled={saveSpot.isPending}>
-                        {t('common.save', 'Save')}
-                      </Button>
+                            })
+                          }
+                        >
+                          {t('admin.guestExperience.branding.clear', 'Use the ISP look')}
+                        </Button>
+                      </Can>
+                      <Can code="GuestWifi.Configure">
+                        <Button type="submit" disabled={saveSpot.isPending}>
+                          {t('common.save', 'Save')}
+                        </Button>
+                      </Can>
                     </div>
                   </form>
                 ) : null}

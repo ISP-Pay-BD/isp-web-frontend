@@ -20,7 +20,7 @@ export const ROLE_PREFIX: Record<UserRole, string> = {
 export const EXPIRED_ALLOWED_PREFIXES: Record<UserRole, string[]> = {
   admin: ['/admin/packages', '/admin/subscription', '/admin/payment'],
   resellerAdmin: ['/admin/subscription', '/admin/payment'],
-  user: ['/customer/packages', '/customer/subscription', '/customer/payments'],
+  user: ['/customer/packages', '/customer/subscription', '/customer/payments', '/customer/fix-wifi'],
   employee: [
     '/employee/dashboard',
     '/employee/salaries',
@@ -29,42 +29,6 @@ export const EXPIRED_ALLOWED_PREFIXES: Record<UserRole, string[]> = {
   ],
   super_admin: ['/platform'],
 };
-
-export function getRoleForPath(pathname: string): UserRole | null {
-  if (pathname.startsWith('/platform')) return 'super_admin';
-  if (pathname.startsWith('/admin')) return null;
-  if (pathname.startsWith('/customer')) return 'user';
-  if (pathname.startsWith('/employee')) return 'employee';
-  return null;
-}
-
-/** Admin routes that are tenant-admin only and must be blocked for resellerAdmin. */
-export const RESELLER_BLOCKED_PREFIXES = [
-  '/admin/inventory',
-  '/admin/purchase',
-  '/admin/user-access',
-  '/admin/wallet',
-  '/admin/recycle-bin',
-  '/admin/developers',
-  '/admin/pop/package-profit',
-  '/admin/reports/btrc',
-  '/admin/reports/usage',
-  '/admin/collections/cashbook',
-  // L4: tenant-wide billing config, dunning / usage-alert rules and general
-  // settings now return 403 to resellers on the API.
-  '/admin/billing/policies',
-  '/admin/billing/tax',
-  '/admin/billing/deposits',
-  '/admin/billing/dunning',
-  '/admin/payments/credits',
-  '/admin/contracts',
-  '/admin/notifications/usage-alerts',
-  '/admin/settings',
-];
-
-export function isResellerBlockedPath(pathname: string): boolean {
-  return RESELLER_BLOCKED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-}
 
 export function isRoleAllowedForPrefix(role: UserRole, pathname: string): boolean {
   if (role === 'employee' && (pathname.startsWith('/employee') || pathname.startsWith('/admin'))) {
@@ -97,10 +61,6 @@ export function canAccessPath(
   pathname: string,
 ): { allowed: boolean; reason?: 'unauthenticated' | 'wrong_role' | 'expired' } {
   if (!isRoleAllowedForPrefix(role, pathname)) {
-    return { allowed: false, reason: 'wrong_role' };
-  }
-
-  if (role === 'resellerAdmin' && isResellerBlockedPath(pathname)) {
     return { allowed: false, reason: 'wrong_role' };
   }
 

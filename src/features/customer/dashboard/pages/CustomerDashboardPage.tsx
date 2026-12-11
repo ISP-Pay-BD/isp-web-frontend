@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import {
   CreditCard,
@@ -138,17 +139,19 @@ export function CustomerDashboardPage() {
             />
             {t('customer.dashboard.refresh', 'Refresh')}
           </Button>
-          <Button
-            className="bg-primary text-primary-foreground hover:bg-primary/90 hidden h-9 font-semibold sm:inline-flex"
-            render={<Link href="/customer/payments/pay" />}
-          >
-            <CreditCard className="mr-2 h-4 w-4" />
-            {pkg.priceBdt > 0
-              ? t('customer.dashboard.payAmount', 'Pay {amount}', {
-                  amount: formatBdtWithSymbol(pkg.priceBdt),
-                })
-              : t('customer.dashboard.payBill', 'Pay bill')}
-          </Button>
+          <Can code="Portal.Pay.View">
+            <Button
+              className="bg-primary text-primary-foreground hover:bg-primary/90 hidden h-9 font-semibold sm:inline-flex"
+              render={<Link href="/customer/payments/pay" />}
+            >
+              <CreditCard className="mr-2 h-4 w-4" />
+              {pkg.priceBdt > 0
+                ? t('customer.dashboard.payAmount', 'Pay {amount}', {
+                    amount: formatBdtWithSymbol(pkg.priceBdt),
+                  })
+                : t('customer.dashboard.payBill', 'Pay bill')}
+            </Button>
+          </Can>
         </div>
       }
     >
@@ -176,14 +179,16 @@ export function CustomerDashboardPage() {
                 </p>
               </div>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0 border-amber-500/50 text-xs font-semibold hover:bg-amber-500/20"
-              render={<Link href="/customer/payments/pay" />}
-            >
-              {t('customer.dashboard.renewNow', 'Renew now')}
-            </Button>
+            <Can code="Portal.Pay.View">
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 border-amber-500/50 text-xs font-semibold hover:bg-amber-500/20"
+                render={<Link href="/customer/payments/pay" />}
+              >
+                {t('customer.dashboard.renewNow', 'Renew now')}
+              </Button>
+            </Can>
           </div>
         )}
 
@@ -208,17 +213,21 @@ export function CustomerDashboardPage() {
                 </p>
               </div>
             </div>
-            <Button
-              size="sm"
-              className="shrink-0 bg-rose-600 text-xs font-semibold text-white shadow-xs hover:bg-rose-700"
-              render={<Link href="/customer/payments/pay" />}
-            >
-              {t('customer.dashboard.renewNow', 'Renew now')}
-            </Button>
+            <Can code="Portal.Pay.View">
+              <Button
+                size="sm"
+                className="shrink-0 bg-rose-600 text-xs font-semibold text-white shadow-xs hover:bg-rose-700"
+                render={<Link href="/customer/payments/pay" />}
+              >
+                {t('customer.dashboard.renewNow', 'Renew now')}
+              </Button>
+            </Can>
           </div>
         )}
 
-        <FixWifiEntryCard />
+        <Can code="Portal.FixWifi.View">
+          <FixWifiEntryCard />
+        </Can>
 
         {/* Hero Bento: Current Plan & live session */}
         <div className="grid gap-6 lg:grid-cols-12">
@@ -269,24 +278,28 @@ export function CustomerDashboardPage() {
             </div>
 
             <div className="border-border mt-6 flex flex-wrap gap-2.5 border-t pt-4 dark:border-white/15">
-              <Button
-                className="ui-press bg-primary text-primary-foreground hover:bg-primary/90 h-12 w-full min-w-[160px] flex-1 gap-2 text-base font-semibold"
-                render={<Link href="/customer/payments/pay" />}
-              >
-                <CreditCard className="h-5 w-5" />
-                {pkg.priceBdt > 0
-                  ? t('customer.dashboard.payAmount', 'Pay {amount}', {
-                      amount: formatBdtWithSymbol(pkg.priceBdt),
-                    })
-                  : t('customer.dashboard.payBill', 'Pay bill')}
-              </Button>
-              <Button
-                variant="outline"
-                className="border-border hover:bg-accent h-12 w-full min-w-[160px] flex-1 font-semibold"
-                render={<Link href="/customer/subscription" />}
-              >
-                {t('customer.dashboard.subscriptionDetails', 'Subscription details')}
-              </Button>
+              <Can code="Portal.Pay.View">
+                <Button
+                  className="ui-press bg-primary text-primary-foreground hover:bg-primary/90 h-12 w-full min-w-[160px] flex-1 gap-2 text-base font-semibold"
+                  render={<Link href="/customer/payments/pay" />}
+                >
+                  <CreditCard className="h-5 w-5" />
+                  {pkg.priceBdt > 0
+                    ? t('customer.dashboard.payAmount', 'Pay {amount}', {
+                        amount: formatBdtWithSymbol(pkg.priceBdt),
+                      })
+                    : t('customer.dashboard.payBill', 'Pay bill')}
+                </Button>
+              </Can>
+              <Can code="Portal.Subscription.View">
+                <Button
+                  variant="outline"
+                  className="border-border hover:bg-accent h-12 w-full min-w-[160px] flex-1 font-semibold"
+                  render={<Link href="/customer/subscription" />}
+                >
+                  {t('customer.dashboard.subscriptionDetails', 'Subscription details')}
+                </Button>
+              </Can>
             </div>
           </div>
 
@@ -363,13 +376,15 @@ export function CustomerDashboardPage() {
                         })
                       : t('customer.dashboard.noRouter', 'No router linked')}
                   </span>
-                  <Link
-                    href="/customer/router"
-                    className="text-primary group flex items-center gap-1 font-semibold hover:underline"
-                  >
-                    {t('customer.dashboard.routerDiagnostics', 'Router diagnostics')}
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
+                  <Can code="Portal.Router.View">
+                    <Link
+                      href="/customer/router"
+                      className="text-primary group flex items-center gap-1 font-semibold hover:underline"
+                    >
+                      {t('customer.dashboard.routerDiagnostics', 'Router diagnostics')}
+                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                  </Can>
                 </div>
               </CardContent>
             </Card>
@@ -386,12 +401,14 @@ export function CustomerDashboardPage() {
               <span className="text-primary text-sm font-medium">৳</span>
               <NumberFlow locales={numberLocale()} value={pkg.priceBdt} />
             </p>
-            <Link
-              href="/customer/payments/pay"
-              className="text-primary mt-1 inline-flex items-center text-xs font-medium hover:underline"
-            >
-              {t('customer.dashboard.payNow', 'Pay now')} <ArrowRight className="ml-1 h-3 w-3" />
-            </Link>
+            <Can code="Portal.Pay.View">
+              <Link
+                href="/customer/payments/pay"
+                className="text-primary mt-1 inline-flex items-center text-xs font-medium hover:underline"
+              >
+                {t('customer.dashboard.payNow', 'Pay now')} <ArrowRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Can>
           </div>
           <div>
             <p className="text-muted-foreground text-xs font-medium tracking-wide">
@@ -407,12 +424,14 @@ export function CustomerDashboardPage() {
                 ? t('customer.dashboard.statusActive', 'Active')
                 : t('customer.dashboard.statusInactive', titleCase(data.subscriptionStatus))}
             </p>
-            <Link
-              href="/customer/subscription"
-              className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
-            >
-              {t('customer.dashboard.details', 'Details')} <ArrowRight className="ml-1 h-3 w-3" />
-            </Link>
+            <Can code="Portal.Subscription.View">
+              <Link
+                href="/customer/subscription"
+                className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
+              >
+                {t('customer.dashboard.details', 'Details')} <ArrowRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Can>
           </div>
           <div>
             <p className="text-muted-foreground text-xs font-medium tracking-wide">
@@ -424,13 +443,15 @@ export function CustomerDashboardPage() {
                 {t('customer.dashboard.open', 'open')}
               </span>
             </p>
-            <Link
-              href="/customer/support"
-              className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
-            >
-              {t('customer.dashboard.viewTickets', 'View tickets')}{' '}
-              <ArrowRight className="ml-1 h-3 w-3" />
-            </Link>
+            <Can code="Portal.Tickets.View">
+              <Link
+                href="/customer/support"
+                className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
+              >
+                {t('customer.dashboard.viewTickets', 'View tickets')}{' '}
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Can>
           </div>
           <div>
             <p className="text-muted-foreground text-xs font-medium tracking-wide">
@@ -439,15 +460,17 @@ export function CustomerDashboardPage() {
             <p className="mt-0.5 font-mono text-base font-semibold tabular-nums">
               {lastPaid ? formatBdtWithSymbol(lastPaid.amountBdt) : '—'}
             </p>
-            <Link
-              href="/customer/payments"
-              className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
-            >
-              {lastPaid
-                ? formatDate(lastPaid.paidAt)
-                : t('customer.dashboard.paymentHistory', 'Payment history')}{' '}
-              <ArrowRight className="ml-1 h-3 w-3" />
-            </Link>
+            <Can code="Portal.Payments.View">
+              <Link
+                href="/customer/payments"
+                className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center text-xs font-medium hover:underline"
+              >
+                {lastPaid
+                  ? formatDate(lastPaid.paidAt)
+                  : t('customer.dashboard.paymentHistory', 'Payment history')}{' '}
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Can>
           </div>
         </div>
 
@@ -464,62 +487,68 @@ export function CustomerDashboardPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  disabled={quickReset.isPending}
-                  className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 w-full items-center justify-between rounded-xl border p-3 text-left transition"
-                >
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-semibold">
-                      {t('customer.dashboard.resetTitle', 'Reset my connection')}
+                <Can code="Portal.Router.Manage">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    disabled={quickReset.isPending}
+                    className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 w-full items-center justify-between rounded-xl border p-3 text-left transition"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold">
+                        {t('customer.dashboard.resetTitle', 'Reset my connection')}
+                      </div>
+                      <div className="text-muted-foreground text-sm">
+                        {quickReset.data?.message ||
+                          t(
+                            'customer.dashboard.resetDesc',
+                            'Re-establish your PPPoE session on the network',
+                          )}
+                      </div>
                     </div>
-                    <div className="text-muted-foreground text-sm">
-                      {quickReset.data?.message ||
-                        t(
-                          'customer.dashboard.resetDesc',
-                          'Re-establish your PPPoE session on the network',
-                        )}
-                    </div>
-                  </div>
-                  <span className="text-primary inline-flex h-8 shrink-0 items-center px-2.5 text-xs font-medium">
-                    {quickReset.isPending ? (
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      t('customer.dashboard.run', 'Run')
-                    )}
-                  </span>
-                </button>
+                    <span className="text-primary inline-flex h-8 shrink-0 items-center px-2.5 text-xs font-medium">
+                      {quickReset.isPending ? (
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        t('customer.dashboard.run', 'Run')
+                      )}
+                    </span>
+                  </button>
+                </Can>
 
-                <Link
-                  href="/customer/router/wifi"
-                  className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 items-center justify-between rounded-xl border p-3 transition"
-                >
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-semibold">
-                      {t('customer.dashboard.wifiTitle', 'Change Wi-Fi name & password')}
+                <Can code="Portal.Router.View">
+                  <Link
+                    href="/customer/router/wifi"
+                    className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 items-center justify-between rounded-xl border p-3 transition"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold">
+                        {t('customer.dashboard.wifiTitle', 'Change Wi-Fi name & password')}
+                      </div>
+                      <div className="text-muted-foreground text-sm">
+                        {t('customer.dashboard.wifiDesc', 'Update your wireless credentials')}
+                      </div>
                     </div>
-                    <div className="text-muted-foreground text-sm">
-                      {t('customer.dashboard.wifiDesc', 'Update your wireless credentials')}
-                    </div>
-                  </div>
-                  <ArrowRight className="text-muted-foreground h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
+                    <ArrowRight className="text-muted-foreground h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Can>
 
-                <Link
-                  href="/customer/router/devices"
-                  className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 items-center justify-between rounded-xl border p-3 transition"
-                >
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-semibold">
-                      {t('customer.dashboard.devicesTitle', 'Connection & devices')}
+                <Can code="Portal.Devices.View">
+                  <Link
+                    href="/customer/router/devices"
+                    className="border-border/80 hover:border-primary/40 hover:bg-accent/50 group flex min-h-14 items-center justify-between rounded-xl border p-3 transition"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold">
+                        {t('customer.dashboard.devicesTitle', 'Connection & devices')}
+                      </div>
+                      <div className="text-muted-foreground text-sm">
+                        {t('customer.dashboard.devicesDesc', 'Session status and connected devices')}
+                      </div>
                     </div>
-                    <div className="text-muted-foreground text-sm">
-                      {t('customer.dashboard.devicesDesc', 'Session status and connected devices')}
-                    </div>
-                  </div>
-                  <ArrowRight className="text-muted-foreground h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
+                    <ArrowRight className="text-muted-foreground h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Can>
               </CardContent>
             </Card>
           </div>
@@ -533,13 +562,15 @@ export function CustomerDashboardPage() {
                     <Newspaper className="text-primary h-4 w-4" />
                     {t('customer.dashboard.noticesTitle', 'Provider notices')}
                   </CardTitle>
-                  <Link
-                    href="/customer/news"
-                    className="text-primary flex items-center gap-0.5 text-xs font-semibold hover:underline"
-                  >
-                    {t('customer.dashboard.allNews', 'All news')}{' '}
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
+                  <Can code="Portal.News.View">
+                    <Link
+                      href="/customer/news"
+                      className="text-primary flex items-center gap-0.5 text-xs font-semibold hover:underline"
+                    >
+                      {t('customer.dashboard.allNews', 'All news')}{' '}
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </Can>
                 </div>
                 <CardDescription className="text-xs">
                   {t('customer.dashboard.noticesDesc', 'Maintenance alerts & announcements')}

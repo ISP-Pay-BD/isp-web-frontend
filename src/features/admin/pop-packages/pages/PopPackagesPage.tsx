@@ -201,7 +201,7 @@ export function PopPackagesPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Can menu="Resellers" action="update">
+            <Can code="PopPackages.Manage">
               <Button
                 size="sm"
                 variant="ghost"
@@ -270,7 +270,7 @@ export function PopPackagesPage() {
         ]}
         actions={
           popId ? (
-            <Can menu="Resellers" action="update">
+            <Can code="PopPackages.Manage">
               <Button
                 size="sm"
                 variant="outline"

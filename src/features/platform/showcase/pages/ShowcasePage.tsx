@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import type { ProductShowcaseItem } from '@/features/platform/types';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { showcaseFormSchema, type ShowcaseFormValues } from '../schemas/showcase.schema';
+import { Can } from '@/lib/permissions';
 
 const EMPTY: ShowcaseFormValues = { name: '', target: 'website', bullets: '', sort_order: '0', status: 'active' };
 
@@ -177,15 +178,17 @@ export function ShowcasePage() {
           { label: t('platform.showcase.page.crumb', 'Showcase') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" /> {t('platform.showcase.page.newSection', 'New section')}
-          </Button>
+          <Can code="Platform.Content.Manage">
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.showcase.page.newSection', 'New section')}
+            </Button>
+          </Can>
         }
       />
 
@@ -289,27 +292,31 @@ export function ShowcasePage() {
                   · {platformDate(item.createdAt)}
                 </span>
                 <span className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs"
-                    aria-label={t('platform.showcase.page.edit', 'Edit section')}
-                    onClick={() => {
-                      setEditing(item);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                    aria-label={t('platform.showcase.page.delete', 'Delete section')}
-                    onClick={() => setDeleting(item)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      aria-label={t('platform.showcase.page.edit', 'Edit section')}
+                      onClick={() => {
+                        setEditing(item);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                      aria-label={t('platform.showcase.page.delete', 'Delete section')}
+                      onClick={() => setDeleting(item)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </Can>
                 </span>
               </div>
             </Card>

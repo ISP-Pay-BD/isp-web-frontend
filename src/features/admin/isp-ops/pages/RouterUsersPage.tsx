@@ -23,6 +23,7 @@ import {
   type PppoeRow,
   type SessionMode,
 } from '@/features/admin/routers/hooks/useRouterSessions';
+import { Can } from '@/components/shared';
 
 function mb(bytes: number) {
   return bytes > 0 ? (bytes / 1_048_576).toFixed(1) : '—';
@@ -98,9 +99,11 @@ export function RouterUsersPage() {
         header: '',
         cell: ({ row }) =>
           row.original.active && row.original.sessionId ? (
-            <Button size="sm" variant="outline" onClick={() => setKickTarget(row.original)}>
-              {t('admin.ops.routerUsers.kick', 'Kick')}
-            </Button>
+            <Can code="Routers.Control">
+              <Button size="sm" variant="outline" onClick={() => setKickTarget(row.original)}>
+                {t('admin.ops.routerUsers.kick', 'Kick')}
+              </Button>
+            </Can>
           ) : null,
       },
     ],
