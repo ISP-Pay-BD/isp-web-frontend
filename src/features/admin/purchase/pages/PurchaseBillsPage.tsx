@@ -48,8 +48,6 @@ import { DateRangeFilter } from '../components/DateRangeFilter';
 
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
-const MENU = 'inventory_purchess';
-
 type PaymentStatusFilter = NonNullable<PurchaseBillListParams['paymentStatus']>;
 
 export function PurchaseBillsPage() {
@@ -234,20 +232,20 @@ function PurchaseBillsView() {
                   {t('admin.purchase.bills.viewBill', 'View Bill & Payments')}
                 </DropdownMenuItem>
                 {b.dueAmount > 0 ? (
-                  <Can menu={MENU} action="create">
+                  <Can code="Purchase.Edit">
                     <DropdownMenuItem onClick={() => setPaying(b.requisitionId)}>
                       <CreditCard className="h-3.5 w-3.5 mr-2 text-emerald-500" />
                       {t('admin.purchase.bills.recordPayment', 'Record Payment')}
                     </DropdownMenuItem>
                   </Can>
                 ) : null}
-                <Can menu={MENU} action="update">
+                <Can code="Purchase.Edit">
                   <DropdownMenuItem onClick={() => setEditor({ docId: b.requisitionId })}>
                     <Edit className="h-3.5 w-3.5 mr-2" />
                     {t('admin.purchase.bills.editBill', 'Edit Bill')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Purchase.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleting(b)}>
                     <Trash2 className="h-3.5 w-3.5 mr-2" />
@@ -279,7 +277,7 @@ function PurchaseBillsView() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.customers.list.exporting', 'Exporting…') : t('admin.purchase.bills.exportPayables', 'Export Payables')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Purchase.Create">
               <Button size="sm" onClick={() => setEditor({ docId: null })} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.purchase.bills.newBill', 'New Bill')}

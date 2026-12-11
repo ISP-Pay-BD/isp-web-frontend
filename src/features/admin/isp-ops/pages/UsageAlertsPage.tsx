@@ -41,6 +41,7 @@ import {
 } from '@/features/admin/sms/hooks/use-dunning';
 import { useSmsTemplateOptions } from '@/features/admin/sms/hooks/use-sms';
 import type { MessageChannel, UsageAlertInput, UsageAlertLogRow, UsageAlertRule } from '@/features/admin/sms/types';
+import { Can, useCan } from '@/lib/permissions';
 
 const EMPTY_RULE: UsageAlertInput = {
   name: '',
@@ -84,6 +85,7 @@ export function UsageAlertsPage() {
   const saveRule = useSaveUsageAlertRule();
   const deleteRule = useDeleteUsageAlertRule();
   const runAlerts = useRunUsageAlerts();
+  const can = useCan();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<UsageAlertRule | null>(null);
@@ -219,7 +221,7 @@ export function UsageAlertsPage() {
         size: 140,
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
-            <Switch aria-label={t('admin.ops.usageAlerts.ruleActive', 'Rule active')} checked={row.original.active} onCheckedChange={() => toggleRule(row.original)} />
+            <Switch aria-label={t('admin.ops.usageAlerts.ruleActive', 'Rule active')} checked={row.original.active} disabled={!can('UsageAlerts.Edit')} onCheckedChange={() => toggleRule(row.original)} />
             <Badge
               variant={row.original.active ? 'default' : 'secondary'}
               tone={row.original.active ? 'success' : undefined} className="text-xs font-mono"
@@ -237,25 +239,29 @@ export function UsageAlertsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('admin.ops.usageAlerts.editRule', 'Edit rule')} aria-label={t('admin.ops.usageAlerts.editRule', 'Edit rule')}>
-              <Edit className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteId(row.original.id)}
-              title={t('admin.ops.usageAlerts.deleteRule', 'Delete rule')}
-              aria-label={t('admin.ops.usageAlerts.deleteRule', 'Delete rule')}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <Can code="UsageAlerts.Edit">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('admin.ops.usageAlerts.editRule', 'Edit rule')} aria-label={t('admin.ops.usageAlerts.editRule', 'Edit rule')}>
+                <Edit className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="UsageAlerts.Edit">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                onClick={() => setDeleteId(row.original.id)}
+                title={t('admin.ops.usageAlerts.deleteRule', 'Delete rule')}
+                aria-label={t('admin.ops.usageAlerts.deleteRule', 'Delete rule')}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t],
+    [t, can],
   );
 
   const logColumns = useMemo<LegacyColumnDef<UsageAlertLogRow, unknown>[]>(
@@ -323,20 +329,24 @@ export function UsageAlertsPage() {
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              disabled={runAlerts.isPending || !stats?.activeRules}
-              onClick={() => runAlerts.mutate(undefined, { onSuccess: (r) => toast.success(t('admin.ops.usageAlerts.alertsQueued', '{n} usage alert(s) queued', { n: r.alerted })) })}
-            >
-              <Play className="h-4 w-4" />
-              {t('admin.ops.usageAlerts.evaluateNow', 'Evaluate Now')}
-            </Button>
-            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
-              <Plus className="h-4 w-4" />
-              {t('admin.ops.usageAlerts.createRule', 'Create Alert Rule')}
-            </Button>
+            <Can code="UsageAlerts.Edit">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={runAlerts.isPending || !stats?.activeRules}
+                onClick={() => runAlerts.mutate(undefined, { onSuccess: (r) => toast.success(t('admin.ops.usageAlerts.alertsQueued', '{n} usage alert(s) queued', { n: r.alerted })) })}
+              >
+                <Play className="h-4 w-4" />
+                {t('admin.ops.usageAlerts.evaluateNow', 'Evaluate Now')}
+              </Button>
+            </Can>
+            <Can code="UsageAlerts.Edit">
+              <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
+                <Plus className="h-4 w-4" />
+                {t('admin.ops.usageAlerts.createRule', 'Create Alert Rule')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -387,10 +397,12 @@ export function UsageAlertsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.ops.usageAlerts.newRule', 'New Rule')}
-              </Button>
+              <Can code="UsageAlerts.Edit">
+                <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.ops.usageAlerts.newRule', 'New Rule')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

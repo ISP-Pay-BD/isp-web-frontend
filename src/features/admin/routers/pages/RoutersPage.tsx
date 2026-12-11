@@ -21,6 +21,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { Plus, Router, RefreshCw, CheckCircle2, Edit, Trash2, Zap, Users } from 'lucide-react';
 
 import { formatCount } from '@/lib/format';
+import { Can } from '@/components/shared';
 function liveLabel(r: RouterRow) {
   if (r.cachedStatus === 'online') return 'online';
   if (r.cachedStatus === 'offline') return 'offline';
@@ -181,31 +182,37 @@ export function RoutersPage() {
               >
                 <Users className="h-4 w-4 text-primary" />
               </Link>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('admin.routers.list.testConnection', 'Test Connection')}
-                aria-label={t('admin.routers.list.testConnection', 'Test Connection')}
-                disabled={testingId === router.id}
-                onClick={() => handleTestConnection(router)}
-              >
-                <Zap className={cn('h-4 w-4 text-amber-500', testingId === router.id && 'animate-pulse')} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('admin.routers.list.editConfig', 'Edit Configuration')}
-                aria-label={t('admin.routers.list.editConfig', 'Edit Configuration')}
-                onClick={() => {
-                  setSelectedRouter(router);
-                  setModalOpen(true);
-                }}
-              >
-                <Edit className="h-4 w-4 text-muted-foreground" />
-              </Button>
-              <Button variant="ghost" size="icon" title={t('admin.routers.list.deactivateRouter', 'Deactivate Router')} aria-label={t('admin.routers.list.deactivateRouter', 'Deactivate Router')} onClick={() => setDeleteTarget(router)}>
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
+              <Can code="Routers.Test">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={t('admin.routers.list.testConnection', 'Test Connection')}
+                  aria-label={t('admin.routers.list.testConnection', 'Test Connection')}
+                  disabled={testingId === router.id}
+                  onClick={() => handleTestConnection(router)}
+                >
+                  <Zap className={cn('h-4 w-4 text-amber-500', testingId === router.id && 'animate-pulse')} />
+                </Button>
+              </Can>
+              <Can code="Routers.Edit">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={t('admin.routers.list.editConfig', 'Edit Configuration')}
+                  aria-label={t('admin.routers.list.editConfig', 'Edit Configuration')}
+                  onClick={() => {
+                    setSelectedRouter(router);
+                    setModalOpen(true);
+                  }}
+                >
+                  <Edit className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </Can>
+              <Can code="Routers.Delete">
+                <Button variant="ghost" size="icon" title={t('admin.routers.list.deactivateRouter', 'Deactivate Router')} aria-label={t('admin.routers.list.deactivateRouter', 'Deactivate Router')} onClick={() => setDeleteTarget(router)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -257,10 +264,12 @@ export function RoutersPage() {
               <RefreshCw className={`h-4 w-4 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
               {t('admin.routers.list.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t('admin.routers.list.newRouter', 'New Router')}
-            </Button>
+            <Can code="Routers.Create">
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('admin.routers.list.newRouter', 'New Router')}
+              </Button>
+            </Can>
           </>
         }
       />
@@ -323,10 +332,12 @@ export function RoutersPage() {
         emptyDescription={t('admin.routers.list.emptyDesc', 'Connect a router to push PPPoE users, read live traffic, and monitor CPU.')}
         server={table.server(list.data?.meta.total ?? 0)}
         toolbarActions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('admin.routers.list.newRouter', 'New Router')}
-          </Button>
+          <Can code="Routers.Create">
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t('admin.routers.list.newRouter', 'New Router')}
+            </Button>
+          </Can>
         }
       />
 

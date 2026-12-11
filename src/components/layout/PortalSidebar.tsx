@@ -22,9 +22,9 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { useFilteredNav } from '@/hooks/use-filtered-nav';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccessStore } from '@/stores/access-store';
 import { useAuthHydrated } from '@/hooks/use-auth-hydrated';
 import type { NavItem } from '@/config/navigation/index';
-import { adminSectionOrder } from '@/config/navigation/admin';
 import { brandAssets } from '@/config/assets';
 import { siteConfig } from '@/config/site';
 import Image from 'next/image';
@@ -39,11 +39,6 @@ import { cn } from '@/lib/utils';
 
 interface PortalSidebarProps {
   portal: 'admin' | 'customer' | 'platform' | 'employee';
-}
-
-/** `Billing & Collections` -> `billing_collections`: the key of a sidebar group name under `nav.section`. */
-function sectionSlug(section: string): string {
-  return section.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
 function NavIcon({ name, className }: { name?: string; className?: string }) {
@@ -103,7 +98,7 @@ function NavTree({ items, currentPath, isPinnable, pinnedHrefs, onTogglePin }: N
         const isExpanded = expandedIds.has(item.id);
         const isLeafActive = item.href === currentPath;
         const isLeafPinned = Boolean(item.href && pinnedHrefs?.has(item.href));
-        const itemLabel = t(`nav.${item.id}`, item.label);
+        const itemLabel = item.label;
 
         return item.children?.length ? (
           <SidebarMenuItem key={item.id}>
@@ -155,7 +150,7 @@ function NavTree({ items, currentPath, isPinnable, pinnedHrefs, onTogglePin }: N
                             <span className="absolute inset-y-1.5 left-0 w-[2.5px] rounded-full bg-primary" aria-hidden />
                           </>
                         )}
-                        <span className="truncate">{t(`nav.${child.id}`, child.label)}</span>
+                        <span className="truncate">{child.label}</span>
                       </SidebarMenuSubButton>
 
                       {isPinnable && child.href && !isCollapsed && (
@@ -280,10 +275,9 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
     const q = query.toLowerCase();
     const match = (n: NavItem): boolean =>
       n.label.toLowerCase().includes(q) ||
-      t(`nav.${n.id}`, n.label).toLowerCase().includes(q) ||
       (n.children?.some(match) ?? false);
     return items.filter(match);
-  }, [items, query, t]);
+  }, [items, query]);
 
   const sections = useMemo(() => {
     const map = new Map<string, NavItem[]>();
@@ -292,17 +286,16 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(item);
     }
-    const order = portal === 'admin' ? adminSectionOrder : [];
-    const rank = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
-    return [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));
-  }, [filtered, portal]);
+    return [...map.entries()];
+  }, [filtered]);
 
   const activeHref = useMemo(() => pickActiveHref(items, pathname), [items, pathname]);
 
-  const showNavSkeleton = !hydrated;
+  const accessStatus = useAccessStore((s) => s.status);
+  const showNavSkeleton = !hydrated || accessStatus === 'idle' || accessStatus === 'loading';
 
   // Admin portal: the user's pinned shortcuts on top + the tenant's saved theme.
-  const isAdminPortal = portal === 'admin' && (user?.role === 'admin' || user?.role === 'resellerAdmin');
+  const isAdminPortal = portal === 'admin' && Boolean(user);
   const pins = useSidebarPins(hydrated && portal === 'admin' && Boolean(user));
   const togglePinMutation = useToggleSidebarPin();
   const pinnedHrefs = useMemo(() => new Set((pins.data ?? []).map((p) => p.href)), [pins.data]);
@@ -330,10 +323,10 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
     [pinnedHrefs, togglePinMutation, t],
   );
 
-  const navIdByHref = useMemo(() => {
+  const navLabelByHref = useMemo(() => {
     const map = new Map<string, string>();
     const visit = (item: NavItem) => {
-      if (item.href) map.set(item.href, item.id);
+      if (item.href) map.set(item.href, item.label);
       item.children?.forEach(visit);
     };
     items.forEach(visit);
@@ -341,16 +334,16 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
   }, [items]);
   const pinnedItems = useMemo<NavItem[]>(
     () =>
-      (pins.data ?? []).map((p) => {
-        const navId = navIdByHref.get(p.href);
-        return {
+      // A pin to a page that left the menu (permission revoked) is not offered.
+      (pins.data ?? [])
+        .filter((p) => navLabelByHref.has(p.href))
+        .map((p) => ({
           id: `pin-${p.id}`,
-          label: navId ? t(`nav.${navId}`, p.label) : p.label,
+          label: navLabelByHref.get(p.href) ?? p.label,
           href: p.href,
           icon: p.icon || 'Pin',
-        };
-      }),
-    [pins.data, navIdByHref, t],
+        })),
+    [pins.data, navLabelByHref],
   );
 
   return (
@@ -429,12 +422,11 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
               </SidebarGroup>
             )}
             {sections.map(([section, sectionItems], idx) => {
-              const sectionLabel = t(`nav.section.${sectionSlug(section)}`, section);
               return (
                 <SidebarGroup key={section}>
                   {idx > 0 && <div className="border-sidebar-border/30 mx-3 my-1 border-t" />}
                   <SidebarGroupLabel className="text-muted-foreground/60 px-3 pt-3.5 pb-1 text-xs font-medium tracking-normal select-none">
-                    {sectionLabel}
+                    {section}
                   </SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
@@ -451,7 +443,11 @@ export function PortalSidebar({ portal }: PortalSidebarProps) {
               );
             })}
             {filtered.length === 0 ? (
-              <p className="text-muted-foreground px-4 py-2 text-sm">{t('common.sidebar.noMatch', 'No menu matches')}</p>
+              <p className="text-muted-foreground px-4 py-2 text-sm">
+                {query.trim()
+                  ? t('common.sidebar.noMatch', 'No menu matches')
+                  : t('common.sidebar.noAccess', 'No menu yet. Ask your administrator for access.')}
+              </p>
             ) : null}
           </>
         )}

@@ -1,9 +1,12 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse, PageMeta, PageResult } from './types';
+import { onCustomDomain } from './portal-host';
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL
-  ? `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, '')}/api`
-  : 'http://localhost:8080/api';
+export const API_BASE_URL = onCustomDomain()
+  ? `${window.location.origin}/api`
+  : process.env.NEXT_PUBLIC_API_URL
+    ? `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, '')}/api`
+    : 'http://localhost:8080/api';
 
 const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'app', 'admin', 'platform']);
 
@@ -13,7 +16,7 @@ const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'app', 'admin', 'platform']);
  * Returns `null` on apex domains (`isppaybd.com`, `localhost`, IPs).
  */
 export function getTenantSlugFromHost(): string | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || onCustomDomain()) return null;
   const host = window.location.hostname.toLowerCase();
   if (!host || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null;
 
@@ -71,6 +74,7 @@ export class ApiError extends Error {
 }
 
 type ErrorBody = {
+  code?: unknown;
   message?: unknown;
   error?: { code?: unknown; message?: unknown; details?: unknown } | string | null;
   messages?: unknown;
@@ -103,7 +107,8 @@ function toApiError(error: unknown): ApiError {
         : body.messages && typeof body.messages === 'object'
           ? (body.messages as Record<string, string[] | string>)
           : undefined;
-    return new ApiError(fromBody || fallback, status, typeof err?.code === 'string' ? err.code : 'REQUEST_FAILED', details);
+    const code = [err?.code, body.code].find((c): c is string => typeof c === 'string') ?? 'REQUEST_FAILED';
+    return new ApiError(fromBody || fallback, status, code, details);
   }
   if (error instanceof Error) return new ApiError(error.message, 0);
   return new ApiError('Unexpected error', 0);
@@ -130,6 +135,12 @@ export function registerAuthHandlers(handlers: {
   onSessionExpired = handlers.onSessionExpired;
   onTokenRefreshed = handlers.onTokenRefreshed;
   isAuthenticatedCheck = handlers.isAuthenticated ?? null;
+}
+
+/** `403 PERMISSION_DENIED` hook, wired by the access store (avoids an import cycle). */
+let onPermissionDenied: (() => void) | null = null;
+export function registerPermissionDeniedHandler(handler: () => void) {
+  onPermissionDenied = handler;
 }
 
 let refreshPromise: Promise<string> | null = null;
@@ -252,7 +263,17 @@ apiClient.interceptors.response.use(
       }
     }
 
-    return Promise.reject(toApiError(error));
+    // A blob download carries its JSON error body as a Blob.
+    if (error.response?.data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await error.response.data.text());
+      } catch {
+        /* not JSON: keep the generic message */
+      }
+    }
+    const apiError = toApiError(error);
+    if (apiError.status === 403 && apiError.code === 'PERMISSION_DENIED') onPermissionDenied?.();
+    return Promise.reject(apiError);
   },
 );
 

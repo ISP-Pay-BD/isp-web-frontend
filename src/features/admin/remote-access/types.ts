@@ -1,4 +1,4 @@
-export type RemoteStatus = 'pending' | 'paired' | 'ended' | 'expired';
+export type RemoteStatus = 'requested' | 'pending' | 'paired' | 'ended' | 'expired';
 
 export interface RemoteSession {
   id: number;
@@ -18,6 +18,11 @@ export interface RemoteSession {
   bytesRelayed: number;
   createdAt: string;
   relayOnline: boolean;
+  /** The pairing phone was logged in as this session's customer. */
+  pairerVerified?: boolean;
+  /** Opening needs the customer's 4-digit code (granted from the old app). */
+  needsCode?: boolean;
+  openedByName?: string | null;
 }
 
 export interface CreatedRemote {
@@ -42,7 +47,7 @@ export function utcMs(value: string | null | undefined): number | null {
 
 /** Seconds until the session's current deadline (pairing window or session end). */
 export function secondsLeft(s: RemoteSession, now = Date.now()): number {
-  const deadline = s.status === 'pending' ? utcMs(s.pairExpiresAt) : utcMs(s.expiresAt);
+  const deadline = s.status === 'paired' ? utcMs(s.expiresAt) : utcMs(s.pairExpiresAt);
   if (deadline == null) return 0;
   return Math.max(0, Math.floor((deadline - now) / 1000));
 }
@@ -59,11 +64,12 @@ export function spacedCode(code: string): string {
 }
 
 export function isLive(s: RemoteSession): boolean {
-  return s.status === 'pending' || s.status === 'paired';
+  return s.status === 'requested' || s.status === 'pending' || s.status === 'paired';
 }
 
 export function statusTone(s: RemoteSession): 'success' | 'warning' | 'info' | 'neutral' {
   if (s.status === 'paired') return s.relayOnline ? 'success' : 'warning';
+  if (s.status === 'requested') return 'warning';
   if (s.status === 'pending') return 'info';
   return 'neutral';
 }
@@ -79,7 +85,9 @@ export function lanUrlOk(value: string): boolean {
   if (
     !['http:', 'https:'].includes(u.protocol) ||
     u.username ||
-    (u.pathname !== '/' && u.pathname !== '')
+    (u.pathname !== '/' && u.pathname !== '') ||
+    // `port` is empty for 80 / 443.
+    !['', '80', '443', '8080', '8443'].includes(u.port)
   )
     return false;
   const h = u.hostname.toLowerCase();
@@ -105,4 +113,10 @@ export function lanUrlOk(value: string): boolean {
       'miwifi.com',
     ].includes(h)
   );
+}
+
+/** The customer router's own panel, by its client IP (as the old customer page did). */
+export function routerPanelUrl(ip: string | null | undefined): string | null {
+  const v4 = ip?.trim().match(/^(\d{1,3})(\.\d{1,3}){3}$/);
+  return v4 && v4[0].split('.').every((n) => Number(n) <= 255) ? `http://${v4[0]}` : null;
 }

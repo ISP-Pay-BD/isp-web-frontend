@@ -193,14 +193,15 @@ export interface SmsTemplateRow {
 
 export function mapTemplate(raw: unknown): SmsTemplateRow {
   const r = obj(raw);
-  const body = str(r.message_body);
+  const body = str(r.body);
   const vars = Array.from(new Set(Array.from(body.matchAll(/\{+([A-Za-z_]+)\}+/g), (m) => m[1] ?? '').filter(Boolean)));
   return {
     id: str(r.id),
-    templateName: str(r.template_name),
+    templateName: str(r.name),
     messageBody: body,
-    templateType: str(r.template_type) === 'default' ? 'default' : 'custom',
-    editable: Boolean(r.editable),
+    // Rust lists only the tenant's own rows: no shared defaults, all editable.
+    templateType: 'custom',
+    editable: true,
     variables: vars,
     createdAt: isoDate(r.created_at),
   };

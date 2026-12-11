@@ -32,6 +32,8 @@ import {
 } from '../../catalog.types';
 import { AssignAddonDialog } from './AssignAddonDialog';
 import { billingLabel } from './addon-helpers';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 export function SubscriptionsCard() {
   const t = useTranslations();
@@ -51,6 +53,7 @@ export function SubscriptionsCard() {
   }, []);
 
   const { mutate: saveSub } = save;
+  const canPurchase = useCan()('Addons.Purchase');
   const statusLabels = useMemo<Record<SubscriptionStatus, string>>(
     () => ({
       active: t('status.active', 'Active'),
@@ -118,6 +121,7 @@ export function SubscriptionsCard() {
           <Select
             items={statusLabels}
             value={row.original.status}
+            disabled={!canPurchase}
             onValueChange={(v) =>
               v &&
               v !== row.original.status &&
@@ -156,19 +160,21 @@ export function SubscriptionsCard() {
         header: '',
         size: 60,
         cell: ({ row }) => (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:bg-destructive/10 h-7 px-2"
-            onClick={() => setRemoving(row.original)}
-            aria-label={t('admin.ops.addons.removeSub', 'Remove subscription')}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <Can code="Addons.Purchase">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive hover:bg-destructive/10 h-7 px-2"
+              onClick={() => setRemoving(row.original)}
+              aria-label={t('admin.ops.addons.removeSub', 'Remove subscription')}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
         ),
       },
     ],
-    [saveSub, t, statusLabels],
+    [saveSub, t, statusLabels, canPurchase],
   );
 
   const summary = subs.data?.summary;
@@ -195,9 +201,11 @@ export function SubscriptionsCard() {
               : t('admin.ops.addons.subsHint', 'Which customers have which add-ons')}
           </CardDescription>
         </div>
-        <Button size="sm" className="gap-1.5 text-xs" onClick={() => setAssignOpen(true)}>
-          <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.addons.assignBtn', 'Assign Add-on')}
-        </Button>
+        <Can code="Addons.Purchase">
+          <Button size="sm" className="gap-1.5 text-xs" onClick={() => setAssignOpen(true)}>
+            <UserPlus className="h-3.5 w-3.5" /> {t('admin.ops.addons.assignBtn', 'Assign Add-on')}
+          </Button>
+        </Can>
       </CardHeader>
       <CardContent>
         {subs.isError ? (

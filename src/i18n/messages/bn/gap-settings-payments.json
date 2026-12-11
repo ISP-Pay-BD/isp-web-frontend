@@ -93,6 +93,41 @@
         "clearSelection": "নির্বাচন বাতিল",
         "deleteSelected": "নির্বাচিতগুলো মুছুন ({n})"
       }
+    },
+    "smsDevices": {
+      "title": "SMS রিলে ডিভাইস",
+      "subtitle": "যেসব ফোন bKash পেমেন্ট SMS ফরওয়ার্ড করে। বাতিল বা অচেনা ডিভাইসের মেসেজ গ্রহণ করা হয় না।",
+      "add": "ডিভাইস যোগ করুন",
+      "ispOnly": "SMS রিলে ডিভাইস ISP পরিচালনা করে",
+      "loadFailed": "SMS রিলে ডিভাইস লোড করা যায়নি",
+      "empty": "এখনও কোনো রিলে ডিভাইস নেই",
+      "emptyDesc": "ডিভাইস যোগ করে তার key ও secret ফোনের রিলে অ্যাপে বসান।",
+      "colDevice": "ডিভাইস",
+      "colStatus": "অবস্থা",
+      "colLastUsed": "শেষ ব্যবহার",
+      "colAdded": "যোগ হয়েছে",
+      "active": "সক্রিয়",
+      "statusRevoked": "বাতিল",
+      "never": "কখনও না",
+      "revoke": "বাতিল করুন",
+      "revoked": "ডিভাইস বাতিল হয়েছে",
+      "label": "নাম (ঐচ্ছিক)",
+      "create": "তৈরি করুন",
+      "secretTitle": "ডিভাইস key ও secret",
+      "secretHint": "secret এখনই কপি করুন: এটি একবারই দেখানো হয়। হারালে এই ডিভাইস বাতিল করে নতুন ডিভাইস যোগ করুন।",
+      "deviceKey": "ডিভাইস key",
+      "secret": "Secret",
+      "copy": "কপি",
+      "copied": "কপি হয়েছে",
+      "signing": "রিলে অ্যাপ X-Device-Key, X-Timestamp (unix seconds) ও X-Signature পাঠায়: secret দিয়ে \"timestamp.body\"-এর hex HMAC-SHA256।",
+      "done": "সংরক্ষণ করেছি",
+      "revokeTitle": "এই ডিভাইস বাতিল করবেন?",
+      "revokeDesc": "{name} থেকে আসা পেমেন্ট SMS আর গ্রহণ করা হবে না। এটি ফিরিয়ে আনা যাবে না।"
+    },
+    "customers": {
+      "toast": {
+        "pingFailed": "পিং ব্যর্থ: রাউটারে পৌঁছানো যাচ্ছে না"
+      }
     }
   },
   "validation": {

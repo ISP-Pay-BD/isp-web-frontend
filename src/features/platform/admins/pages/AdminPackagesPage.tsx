@@ -31,6 +31,7 @@ import {
   type AdminPackageFormValues,
   type PricingSettingsValues,
 } from '../schemas/package.schema';
+import { Can } from '@/lib/permissions';
 
 const selectClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
 
@@ -308,9 +309,11 @@ function PricingSettings({ months, percent }: { months: number; percent: number 
           <Input id="yp" type="number" min={0} max={99} {...register('percent')} aria-invalid={Boolean(errors.percent) || undefined} className="h-8 w-24" />
           {errorOf('percent')}
         </div>
-        <Button type="submit" size="sm" disabled={save.isPending}>
-          {save.isPending ? t('platform.admins.billing.saving', 'Saving…') : t('platform.admins.packages.saveDiscount', 'Save discount')}
-        </Button>
+        <Can code="Platform.Packages.Edit">
+          <Button type="submit" size="sm" disabled={save.isPending}>
+            {save.isPending ? t('platform.admins.billing.saving', 'Saving…') : t('platform.admins.packages.saveDiscount', 'Save discount')}
+          </Button>
+        </Can>
       </CardContent>
       </form>
     </Card>
@@ -365,15 +368,17 @@ export function AdminPackagesPage() {
             <Button variant="outline" size="sm" render={<Link href="/platform/admins" />}>
                 {t('platform.admins.packages.backToAdmins', 'Back to Admins')}
               </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditing(null);
-                setDialogOpen(true);
-              }}
-            >
-              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.admins.packages.newPackage', 'New package')}
-            </Button>
+            <Can code="Platform.Packages.Create">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setDialogOpen(true);
+                }}
+              >
+                <Plus className="mr-1.5 h-4 w-4" /> {t('platform.admins.packages.newPackage', 'New package')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -437,27 +442,31 @@ export function AdminPackagesPage() {
                 ) : null}
               </CardContent>
               <div className="flex justify-end gap-1.5 border-t border-border/40 px-4 py-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 px-2 text-xs"
-                  onClick={() => {
-                    setEditing(pkg);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 px-2 text-xs text-destructive hover:text-destructive"
-                  disabled={pkg.tenantCount > 0}
-                  title={pkg.tenantCount > 0 ? t('platform.admins.packages.moveTenants', 'Move tenants off this package before deleting it') : undefined}
-                  onClick={() => setDeleting(pkg)}
-                >
-                  <Trash2 className="mr-1 h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
-                </Button>
+                <Can code="Platform.Packages.Edit">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-xs"
+                    onClick={() => {
+                      setEditing(pkg);
+                      setDialogOpen(true);
+                    }}
+                  >
+                    <Pencil className="mr-1 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                  </Button>
+                </Can>
+                <Can code="Platform.Packages.Delete">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-xs text-destructive hover:text-destructive"
+                    disabled={pkg.tenantCount > 0}
+                    title={pkg.tenantCount > 0 ? t('platform.admins.packages.moveTenants', 'Move tenants off this package before deleting it') : undefined}
+                    onClick={() => setDeleting(pkg)}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
+                  </Button>
+                </Can>
               </div>
             </Card>
           ))}

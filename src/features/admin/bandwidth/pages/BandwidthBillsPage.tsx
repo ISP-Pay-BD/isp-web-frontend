@@ -24,6 +24,8 @@ import { BillFormDialog } from '../components/BillFormDialog';
 import { OptionSelect } from '../components/OptionSelect';
 import { RefreshState } from '../components/RefreshState';
 import { dayText, paidDueLabel, paymentMethodLabel, periodLabel } from '../utils';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 const statusKey = (s: BandwidthPurchaseBill['paymentStatus']) => (s === 'Paid' ? 'paid' : 'pending');
 
@@ -45,6 +47,7 @@ export function BandwidthBillsPage() {
   });
   const providers = useBandwidthProviderOptions();
   const remove = useDeleteBandwidthBills();
+  const canDelete = useCan()('BandwidthBuy.Delete');
   const [voucher, setVoucher] = useState<BandwidthPurchaseBill | null>(null);
   const [form, setForm] = useState<{ bill: BandwidthPurchaseBill | null } | null>(null);
   const [toDelete, setToDelete] = useState<BandwidthPurchaseBill[] | null>(null);
@@ -144,12 +147,16 @@ export function BandwidthBillsPage() {
             <Button variant="ghost" size="sm" className="h-7 text-xs text-primary hover:bg-primary/10" onClick={() => setVoucher(row.original)}>
               {t('admin.bandwidth.bills.voucher', 'Voucher')}
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ bill: row.original })}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete([row.original])}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="BandwidthBuy.Edit">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ bill: row.original })}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthBuy.Delete">
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete([row.original])}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -177,9 +184,11 @@ export function BandwidthBillsPage() {
           { label: t('admin.bandwidth.buyHub.modBills', 'Purchase Bills') },
         ]}
         actions={
-          <Button size="sm" onClick={() => setForm({ bill: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.bills.record', 'Record Purchase Bill')}
-          </Button>
+          <Can code="BandwidthBuy.Create">
+            <Button size="sm" onClick={() => setForm({ bill: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.bills.record', 'Record Purchase Bill')}
+            </Button>
+          </Can>
         }
       />
 
@@ -248,8 +257,8 @@ export function BandwidthBillsPage() {
         data={bills}
         getRowId={(row) => String(row.id)}
         searchPlaceholder={t('admin.bandwidth.bills.search', 'Search invoice #, provider, or remarks...')}
-        enableRowSelection
-        onDeleteSelected={(rows) => setToDelete(rows)}
+        enableRowSelection={canDelete}
+        onDeleteSelected={canDelete ? (rows) => setToDelete(rows) : undefined}
         server={table.server(data?.meta.total ?? 0)}
         emptyTitle={filtered ? t('admin.bandwidth.bills.emptyFiltered', 'No bills match these filters') : t('admin.bandwidth.bills.emptyNone', 'No purchase bills')}
         emptyDescription={filtered ? undefined : t('admin.bandwidth.bills.emptyHint', 'Record a provider bill to get started.')}

@@ -44,6 +44,8 @@ import {
   useSendPushCampaign,
   useSendTestPush,
 } from '../hooks/use-push-campaigns';
+import { Can } from '@/lib/permissions';
+import { useAccessStore } from '@/stores/access-store';
 
 export function PushCampaignPage() {
   const statusQuery = usePushStatus();
@@ -59,6 +61,8 @@ export function PushCampaignPage() {
   const [audience, setAudience] = useState<'all' | 'customers' | 'resellers' | 'employees'>('all');
   const [actionUrl, setActionUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const platform = useAccessStore((s) => s.portal === 'platform');
+  const sendCode = platform ? 'Platform.Push.Send' : 'Push.Send';
   const sendCampaign = useSendPushCampaign();
   const sendTest = useSendTestPush();
   const sending = sendCampaign.isPending;
@@ -264,24 +268,28 @@ export function PushCampaignPage() {
             </div>
           </CardContent>
           <CardFooter className="flex items-center justify-between border-t pt-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSendTest}
-              disabled={testing || sending}
-              className="text-xs"
-            >
-              {testing ? 'Sending Test...' : 'Send Test to My Device'}
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSendCampaign}
-              disabled={sending || testing}
-              className="gap-2 text-xs"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {sending ? 'Broadcasting...' : 'Broadcast Push Notification'}
-            </Button>
+            <Can code={sendCode}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSendTest}
+                disabled={testing || sending}
+                className="text-xs"
+              >
+                {testing ? 'Sending Test...' : 'Send Test to My Device'}
+              </Button>
+            </Can>
+            <Can code={sendCode}>
+              <Button
+                size="sm"
+                onClick={handleSendCampaign}
+                disabled={sending || testing}
+                className="gap-2 text-xs"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {sending ? 'Broadcasting...' : 'Broadcast Push Notification'}
+              </Button>
+            </Can>
           </CardFooter>
         </Card>
 

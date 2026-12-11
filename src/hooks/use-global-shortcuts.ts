@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { canOpen } from '@/lib/permissions';
 
 const CHORD_MS = 1200;
 
@@ -57,7 +58,7 @@ export function useGlobalShortcuts({ enabled, onHelp }: { enabled: boolean; onHe
       if (Date.now() - chordAt.current < CHORD_MS) {
         const target = GO_SHORTCUTS.find((s) => s.key === e.key);
         chordAt.current = 0;
-        if (target) {
+        if (target && canOpen(target.href)) {
           e.preventDefault();
           router.push(target.href);
         }

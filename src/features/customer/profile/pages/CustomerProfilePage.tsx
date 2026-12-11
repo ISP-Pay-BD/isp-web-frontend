@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -101,10 +102,12 @@ export function CustomerProfilePage() {
         { label: t('customer.profile.crumb', 'Profile') },
       ]}
       actions={
-        <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" render={<Link href="/customer/change-password" />}>
-          <KeyRound className="h-4 w-4" />
-          {t('customer.profile.changePassword', 'Change password')}
-        </Button>
+        <Can code="Password.Change">
+          <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" render={<Link href="/customer/change-password" />}>
+            <KeyRound className="h-4 w-4" />
+            {t('customer.profile.changePassword', 'Change password')}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-6">
@@ -199,12 +202,14 @@ export function CustomerProfilePage() {
                 </div>
 
                 <div className="flex justify-end border-t pt-4">
-                  <Button type="submit" disabled={updateProfileMutation.isPending} className="h-11 w-full gap-2 font-bold sm:w-auto">
-                    <Save className="h-4 w-4" />
-                    {updateProfileMutation.isPending
-                      ? t('customer.profile.saving', 'Saving…')
-                      : t('customer.profile.save', 'Update profile information')}
-                  </Button>
+                  <Can code="Profile.Edit">
+                    <Button type="submit" disabled={updateProfileMutation.isPending} className="h-11 w-full gap-2 font-bold sm:w-auto">
+                      <Save className="h-4 w-4" />
+                      {updateProfileMutation.isPending
+                        ? t('customer.profile.saving', 'Saving…')
+                        : t('customer.profile.save', 'Update profile information')}
+                    </Button>
+                  </Can>
                 </div>
               </CardContent>
             </Card>

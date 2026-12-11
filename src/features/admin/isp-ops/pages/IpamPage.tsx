@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useCallback, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/admin/shared';
@@ -155,10 +156,12 @@ export function IpamPage() {
         actions={
           <div className="flex items-center gap-2">
             <SyncPoolsMenu />
-            <Button size="sm" onClick={() => setModalOpen(true)}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t('admin.ops.ipam.addSubnet', 'Add Subnet')}
-            </Button>
+            <Can code="Ipam.Create">
+              <Button size="sm" onClick={() => setModalOpen(true)}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('admin.ops.ipam.addSubnet', 'Add Subnet')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -237,10 +240,12 @@ export function IpamPage() {
           onSearchChange,
         }}
         toolbarActions={
-          <Button size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('admin.ops.ipam.addSubnet', 'Add Subnet')}
-          </Button>
+          <Can code="Ipam.Create">
+            <Button size="sm" onClick={() => setModalOpen(true)}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t('admin.ops.ipam.addSubnet', 'Add Subnet')}
+            </Button>
+          </Can>
         }
       />
 

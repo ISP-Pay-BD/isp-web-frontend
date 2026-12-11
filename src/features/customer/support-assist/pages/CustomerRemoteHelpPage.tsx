@@ -1,5 +1,6 @@
 'use client';
 
+import { useCan } from '@/lib/permissions';
 import { useEffect, useMemo, useState } from 'react';
 import { Headset, KeyRound, ScreenShare } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +21,12 @@ import {
   sessionSecondsLeft,
   type CustomerRemoteSession,
 } from '@/features/shared/support-assist/types';
-import { useMyRemoteSessions } from '../hooks/use-support-assist';
+import {
+  useAppStoreUrl,
+  useEndMyRemoteSession,
+  useMyRemoteSessions,
+  useRequestRemoteHelp,
+} from '../hooks/use-support-assist';
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -34,6 +40,7 @@ function useNow(active: boolean) {
 
 function SessionChat({ session }: { session: CustomerRemoteSession }) {
   const chat = useChatStream(`/v1/support-assist/my/remote-sessions/${session.id}`);
+  const canWrite = useCan()('Portal.RemoteHelp.Use');
   return (
     <ChatThread
       viewer="customer"
@@ -43,6 +50,7 @@ function SessionChat({ session }: { session: CustomerRemoteSession }) {
       error={chat.error}
       onSend={(body) => chat.send(body)}
       onTyping={chat.typing}
+      readOnly={!canWrite}
     />
   );
 }
@@ -55,6 +63,10 @@ export function CustomerRemoteHelpPage() {
   const past = rows.filter((s) => !s.live);
   const [viewing, setViewing] = useState<number | null>(null);
   const now = useNow(active != null);
+  const canUse = useCan()('Portal.RemoteHelp.Use');
+  const requestHelp = useRequestRemoteHelp();
+  const endSession = useEndMyRemoteSession();
+  const storeUrl = useAppStoreUrl().data;
   const shown = viewing != null ? (rows.find((s) => s.id === viewing) ?? null) : active;
 
   const title = t('supportAssist.remote.title', 'Remote help');
@@ -78,14 +90,24 @@ export function CustomerRemoteHelpPage() {
     );
   }
 
+  const askButton =
+    canUse && !active ? (
+      <Button disabled={requestHelp.isPending} onClick={() => requestHelp.mutate()}>
+        <Headset className="mr-1.5 h-4 w-4" aria-hidden />
+        {t('supportAssist.remote.ask', 'Ask for help')}
+      </Button>
+    ) : null;
+
   const statusLabel = (s: CustomerRemoteSession) =>
-    s.status === 'pending'
-      ? t('supportAssist.remote.status.pending', 'Waiting for the code')
-      : s.status === 'paired'
-        ? t('supportAssist.remote.status.paired', 'Connected')
-        : s.status === 'ended'
-          ? t('supportAssist.remote.status.ended', 'Ended')
-          : t('supportAssist.remote.status.expired', 'Expired');
+    s.status === 'requested'
+      ? t('supportAssist.remote.status.requested', 'Waiting for support')
+      : s.status === 'pending'
+        ? t('supportAssist.remote.status.pending', 'Waiting for the code')
+        : s.status === 'paired'
+          ? t('supportAssist.remote.status.paired', 'Connected')
+          : s.status === 'ended'
+            ? t('supportAssist.remote.status.ended', 'Ended')
+            : t('supportAssist.remote.status.expired', 'Expired');
 
   return (
     <CustomerPageShell
@@ -97,6 +119,7 @@ export function CustomerRemoteHelpPage() {
       breadcrumbs={crumbs}
     >
       <div className="space-y-6">
+        {shown && askButton ? <div>{askButton}</div> : null}
         {shown ? (
           <Card>
             <CardHeader className="pb-3">
@@ -111,6 +134,13 @@ export function CustomerRemoteHelpPage() {
                       : t('supportAssist.remote.session', 'Remote session')}
                   </CardTitle>
                   <CardDescription className="font-mono text-xs">{shown.routerUrl}</CardDescription>
+                  {shown.viewerName ? (
+                    <p className="text-muted-foreground text-xs">
+                      {t('supportAssist.remote.openedBy', '{name} opened your router', {
+                        name: shown.viewerName,
+                      })}
+                    </p>
+                  ) : null}
                   {shown.note ? (
                     <p className="text-muted-foreground text-xs">{shown.note}</p>
                   ) : null}
@@ -125,9 +155,11 @@ export function CustomerRemoteHelpPage() {
                   {shown.live ? (
                     <>
                       <p className="text-muted-foreground mt-1 text-xs">
-                        {shown.status === 'pending'
-                          ? t('supportAssist.remote.codeExpires', 'Code expires in')
-                          : t('supportAssist.remote.endsIn', 'Session ends in')}
+                        {shown.status === 'requested'
+                          ? t('supportAssist.remote.requestExpires', 'Request expires in')
+                          : shown.status === 'pending'
+                            ? t('supportAssist.remote.codeExpires', 'Code expires in')
+                            : t('supportAssist.remote.endsIn', 'Session ends in')}
                       </p>
                       <p className="font-mono text-2xl font-semibold tabular-nums">
                         {mmss(sessionSecondsLeft(shown, now))}
@@ -138,6 +170,14 @@ export function CustomerRemoteHelpPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              {shown.live && shown.status === 'requested' ? (
+                <p className="bg-muted/40 rounded-lg p-4 text-center text-sm">
+                  {t(
+                    'supportAssist.remote.waitingStaff',
+                    'Your request is with our support team. You get a code here when someone takes it.',
+                  )}
+                </p>
+              ) : null}
               {shown.live && shown.status === 'pending' ? (
                 <div className="bg-muted/40 rounded-lg p-4 text-center">
                   {shown.code ? (
@@ -145,7 +185,7 @@ export function CustomerRemoteHelpPage() {
                       <p className="text-muted-foreground text-xs">
                         {t(
                           'supportAssist.remote.enterCode',
-                          'Enter this code in the relay on a phone or laptop on your Wi-Fi',
+                          'Open the ISP app, go to Remote Help while on your Wi-Fi, and connect with this code',
                         )}
                       </p>
                       <p className="my-2 flex items-center justify-center gap-2 font-mono text-4xl font-bold tracking-[0.2em] tabular-nums">
@@ -163,6 +203,28 @@ export function CustomerRemoteHelpPage() {
                   )}
                 </div>
               ) : null}
+              {shown.live && shown.status === 'pending' && storeUrl ? (
+                <p className="text-center text-sm">
+                  <a
+                    href={storeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary font-medium hover:underline"
+                  >
+                    {t('supportAssist.remote.getApp', 'Get the ISP app')}
+                  </a>
+                </p>
+              ) : null}
+              {shown.live && canUse ? (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={endSession.isPending}
+                  onClick={() => endSession.mutate(shown.id)}
+                >
+                  {t('supportAssist.remote.stop', 'End session')}
+                </Button>
+              ) : null}
               <SessionChat key={shown.id} session={shown} />
               {viewing != null && active ? (
                 <Button variant="outline" size="sm" onClick={() => setViewing(null)}>
@@ -172,14 +234,17 @@ export function CustomerRemoteHelpPage() {
             </CardContent>
           </Card>
         ) : (
-          <CustomerEmptyState
-            icon={<Headset className="text-muted-foreground h-5 w-5" />}
-            title={t('supportAssist.remote.noneTitle', 'No remote session right now')}
-            description={t(
-              'supportAssist.remote.noneDesc',
-              'Call support if you need help with your router. When they start a session it appears here.',
-            )}
-          />
+          <div className="space-y-3 text-center">
+            <CustomerEmptyState
+              icon={<Headset className="text-muted-foreground h-5 w-5" />}
+              title={t('supportAssist.remote.noneTitle', 'No remote session right now')}
+              description={t(
+                'supportAssist.remote.noneDesc',
+                'Ask for help with your router. When support takes your request, the session appears here.',
+              )}
+            />
+            {askButton}
+          </div>
         )}
 
         {past.length > 0 ? (

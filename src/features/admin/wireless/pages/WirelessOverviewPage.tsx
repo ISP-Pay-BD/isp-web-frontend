@@ -36,6 +36,8 @@ import {
   useWirelessSites,
 } from '../hooks/useWireless';
 import type { WirelessSite } from '../types';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 function applyBadge(status: string, t: ReturnType<typeof useLocale>['t']) {
   switch (status) {
@@ -147,70 +149,79 @@ function SiteCard({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!site.controllerRouterId || poll.isPending}
-          onClick={() =>
-            poll.mutate(site.id, {
-              onSuccess: (r) =>
-                r.error
-                  ? toast.error(r.error)
-                  : toast.success(
-                      t(
-                        'admin.wireless.sites.polled',
-                        '{aps} APs, {clients} clients, {found} new',
-                        {
-                          aps: r.apsSeen,
-                          clients: r.clients,
-                          found: r.apsDiscovered,
-                        },
+        <Can code="Wireless.Manage">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!site.controllerRouterId || poll.isPending}
+            onClick={() =>
+              poll.mutate(site.id, {
+                onSuccess: (r) =>
+                  r.error
+                    ? toast.error(r.error)
+                    : toast.success(
+                        t(
+                          'admin.wireless.sites.polled',
+                          '{aps} APs, {clients} clients, {found} new',
+                          {
+                            aps: r.apsSeen,
+                            clients: r.clients,
+                            found: r.apsDiscovered,
+                          },
+                        ),
                       ),
-                    ),
-            })
-          }
-        >
-          <RefreshCw
-            className={poll.isPending ? 'mr-1.5 h-4 w-4 animate-spin' : 'mr-1.5 h-4 w-4'}
-          />
-          {t('admin.wireless.sites.pollNow', 'Check now')}
-        </Button>
-        <Button
-          variant={
-            site.applyStatus === 'pending' || site.applyStatus === 'failed' ? 'default' : 'outline'
-          }
-          size="sm"
-          disabled={!site.controllerRouterId || apply.isPending || site.applyStatus === 'queued'}
-          onClick={() =>
-            apply.mutate(site.id, {
-              onSuccess: () =>
-                toast.success(
-                  t('admin.wireless.sites.applyQueued', 'Sending SSIDs to the controller'),
-                ),
-            })
-          }
-        >
-          <Send className="mr-1.5 h-4 w-4" />
-          {t('admin.wireless.sites.apply', 'Apply')}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onEdit}>
-          <Pencil className="mr-1.5 h-4 w-4" />
-          {t('common.edit', 'Edit')}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('admin.wireless.sites.delete', 'Delete site')}
-          onClick={onDelete}
-        >
-          <Trash2 className="text-destructive h-4 w-4" />
-        </Button>
+              })
+            }
+          >
+            <RefreshCw
+              className={poll.isPending ? 'mr-1.5 h-4 w-4 animate-spin' : 'mr-1.5 h-4 w-4'}
+            />
+            {t('admin.wireless.sites.pollNow', 'Check now')}
+          </Button>
+        </Can>
+        <Can code="Wireless.Manage">
+          <Button
+            variant={
+              site.applyStatus === 'pending' || site.applyStatus === 'failed' ? 'default' : 'outline'
+            }
+            size="sm"
+            disabled={!site.controllerRouterId || apply.isPending || site.applyStatus === 'queued'}
+            onClick={() =>
+              apply.mutate(site.id, {
+                onSuccess: () =>
+                  toast.success(
+                    t('admin.wireless.sites.applyQueued', 'Sending SSIDs to the controller'),
+                  ),
+              })
+            }
+          >
+            <Send className="mr-1.5 h-4 w-4" />
+            {t('admin.wireless.sites.apply', 'Apply')}
+          </Button>
+        </Can>
+        <Can code="Wireless.Manage">
+          <Button variant="ghost" size="sm" onClick={onEdit}>
+            <Pencil className="mr-1.5 h-4 w-4" />
+            {t('common.edit', 'Edit')}
+          </Button>
+        </Can>
+        <Can code="Wireless.Manage">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('admin.wireless.sites.delete', 'Delete site')}
+            onClick={onDelete}
+          >
+            <Trash2 className="text-destructive h-4 w-4" />
+          </Button>
+        </Can>
       </div>
     </div>
   );
 }
 
 export function WirelessOverviewPage() {
+  const can = useCan();
   const { t } = useLocale();
   const overview = useWirelessOverview();
   const sites = useWirelessSites();
@@ -230,15 +241,17 @@ export function WirelessOverviewPage() {
         )}
         breadcrumb={[{ label: 'Dashboard', url: '/admin/dashboard' }, { label: 'Wireless' }]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.wireless.sites.add', 'Add site')}
-          </Button>
+          <Can code="Wireless.Manage">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.wireless.sites.add', 'Add site')}
+            </Button>
+          </Can>
         }
       />
       <WirelessNav />
@@ -300,7 +313,7 @@ export function WirelessOverviewPage() {
             'admin.wireless.sites.emptyDesc',
             'Add a site, link the MikroTik router that runs CAPsMAN, and its access points show up within a minute.',
           )}
-          actionLabel={t('admin.wireless.sites.add', 'Add site')}
+          actionLabel={can('Wireless.Manage') ? t('admin.wireless.sites.add', 'Add site') : undefined}
           onAction={() => {
             setEditing(null);
             setFormOpen(true);

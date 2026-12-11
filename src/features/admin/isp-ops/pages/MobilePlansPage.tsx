@@ -47,6 +47,7 @@ import type { MobilePlan } from '../catalog.types';
 import { mobilePlanSchema, type MobilePlanValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol, formatCount } from '@/lib/format';
+import { Can } from '@/components/shared';
 type StatusFilter = 'all' | 'active' | 'inactive';
 
 const CARD_PAGE_SIZE = 12;
@@ -255,10 +256,12 @@ export function MobilePlansPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.ops.mobilePlans.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
-              <Plus className="h-4 w-4" />
-              {t('admin.ops.mobilePlans.newPlan', 'New Plan')}
-            </Button>
+            <Can code="Services.Manage">
+              <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
+                <Plus className="h-4 w-4" />
+                {t('admin.ops.mobilePlans.newPlan', 'New Plan')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -375,16 +378,22 @@ export function MobilePlansPage() {
                         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedPlan(plan); }}>
                           <Eye className="h-3.5 w-3.5 mr-2" /> {t('admin.ops.mobilePlans.inspectDetails', 'Inspect Details')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openForm(plan); }}>
-                          <Pencil className="h-3.5 w-3.5 mr-2" /> {t('common.edit', 'Edit')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); toggleStatus(plan); }}>
-                          <Sliders className="h-3.5 w-3.5 mr-2" /> {plan.active ? t('admin.ops.mobilePlans.disable', 'Disable') : t('admin.ops.mobilePlans.activate', 'Activate')}
-                        </DropdownMenuItem>
+                        <Can code="Services.Manage">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openForm(plan); }}>
+                            <Pencil className="h-3.5 w-3.5 mr-2" /> {t('common.edit', 'Edit')}
+                          </DropdownMenuItem>
+                        </Can>
+                        <Can code="Services.Manage">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); toggleStatus(plan); }}>
+                            <Sliders className="h-3.5 w-3.5 mr-2" /> {plan.active ? t('admin.ops.mobilePlans.disable', 'Disable') : t('admin.ops.mobilePlans.activate', 'Activate')}
+                          </DropdownMenuItem>
+                        </Can>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-rose-400" onClick={(e) => { e.stopPropagation(); setDeleting(plan); }}>
-                          <X className="h-3.5 w-3.5 mr-2" /> {t('common.delete', 'Delete')}
-                        </DropdownMenuItem>
+                        <Can code="Services.Manage">
+                          <DropdownMenuItem className="text-rose-400" onClick={(e) => { e.stopPropagation(); setDeleting(plan); }}>
+                            <X className="h-3.5 w-3.5 mr-2" /> {t('common.delete', 'Delete')}
+                          </DropdownMenuItem>
+                        </Can>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -472,19 +481,23 @@ export function MobilePlansPage() {
                 ))}
               </Card>
               <div className="pt-4 flex gap-2">
-                <Button className="flex-1 font-semibold text-xs" disabled={save.isPending} onClick={() => toggleStatus(selectedPlan)}>
-                  {selectedPlan.active ? t('admin.ops.mobilePlans.disablePlan', 'Disable Plan') : t('admin.ops.mobilePlans.activatePlan', 'Activate Plan')}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="text-xs"
-                  onClick={() => {
-                    openForm(selectedPlan);
-                    setSelectedPlan(null);
-                  }}
-                >
-                  {t('common.edit', 'Edit')}
-                </Button>
+                <Can code="Services.Manage">
+                  <Button className="flex-1 font-semibold text-xs" disabled={save.isPending} onClick={() => toggleStatus(selectedPlan)}>
+                    {selectedPlan.active ? t('admin.ops.mobilePlans.disablePlan', 'Disable Plan') : t('admin.ops.mobilePlans.activatePlan', 'Activate Plan')}
+                  </Button>
+                </Can>
+                <Can code="Services.Manage">
+                  <Button
+                    variant="outline"
+                    className="text-xs"
+                    onClick={() => {
+                      openForm(selectedPlan);
+                      setSelectedPlan(null);
+                    }}
+                  >
+                    {t('common.edit', 'Edit')}
+                  </Button>
+                </Can>
                 <Button variant="outline" className="text-xs" onClick={() => setSelectedPlan(null)}>{t('common.close', 'Close')}</Button>
               </div>
             </div>

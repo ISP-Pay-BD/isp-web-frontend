@@ -265,15 +265,6 @@ export interface ImpersonationResult {
   expires_in: number;
 }
 
-export interface PlatformRole {
-  id: string;
-  name: string;
-  description: string;
-  users: number;
-  permissions: number;
-  modules: number | null;
-}
-
 export interface SupportTicketRow {
   id: string;
   subject: string;

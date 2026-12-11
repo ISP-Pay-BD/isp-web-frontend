@@ -25,6 +25,7 @@ import {
 } from '../lib/billing-months';
 import { useBatchBilling } from '../hooks/use-customer-subscription';
 import { BillingMonthsTable, BillingTotals } from './BillingMonthsTable';
+import { Can } from '@/components/shared/Can';
 
 const RANGES = [1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24] as const;
 const QUICK = [3, 5, 6, 12] as const;
@@ -158,12 +159,14 @@ export function MultiMonthBillingCard({ customerId, price, existing }: MultiMont
               })
             : t('admin.customerBilling.selectHint', 'Tick or edit a month to include it.')}
         </p>
-        <Button type="button" onClick={save} disabled={!selected.length || batch.isPending}>
-          <Save className="mr-1.5 h-4 w-4" />
-          {batch.isPending
-            ? t('admin.customerBilling.saving', 'Saving…')
-            : t('admin.customerBilling.saveMonths', 'Save selected months')}
-        </Button>
+        <Can code="Payments.Collect">
+          <Button type="button" onClick={save} disabled={!selected.length || batch.isPending}>
+            <Save className="mr-1.5 h-4 w-4" />
+            {batch.isPending
+              ? t('admin.customerBilling.saving', 'Saving…')
+              : t('admin.customerBilling.saveMonths', 'Save selected months')}
+          </Button>
+        </Can>
       </CardFooter>
     </Card>
   );

@@ -19,6 +19,7 @@ import { ClientFormDialog } from '../components/ClientFormDialog';
 import { OptionSelect } from '../components/OptionSelect';
 import { RefreshState } from '../components/RefreshState';
 import { activeLabel, dayText } from '../utils';
+import { Can } from '@/components/shared/Can';
 
 export function BandwidthSellClientsPage() {
   const { t } = useLocale();
@@ -122,12 +123,16 @@ export function BandwidthSellClientsPage() {
         size: 90,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ client: row.original })}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="BandwidthSell.Edit">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setForm({ client: row.original })}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthSell.Delete">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete(row.original)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -155,9 +160,11 @@ export function BandwidthSellClientsPage() {
           { label: t('nav.bw-sell-clients', 'Clients') },
         ]}
         actions={
-          <Button size="sm" onClick={() => setForm({ client: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.clients.add', 'Add Client')}
-          </Button>
+          <Can code="BandwidthSell.Create">
+            <Button size="sm" onClick={() => setForm({ client: null })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.clients.add', 'Add Client')}
+            </Button>
+          </Can>
         }
       />
 

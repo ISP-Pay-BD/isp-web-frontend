@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import type { SettingValues, SettingsSection } from '../api/system-settings.api';
 import { useSaveSettingsSection, useSettingsSection } from '../hooks/use-system-settings';
 import { settingsSectionSchema } from '../schemas/system-settings.schema';
+import { Can } from '@/lib/permissions';
 
 export interface FieldDef {
   key: string;
@@ -192,12 +193,14 @@ export function SettingsSectionForm({ section, groups, footer }: Props) {
       {footer ? footer(data) : null}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
-          <Save className="mr-1.5 h-4 w-4" />
-          {save.isPending
-            ? t('platform.systemSettings.saving', 'Saving…')
-            : t('platform.systemSettings.save', 'Save changes')}
-        </Button>
+        <Can code="Platform.Settings.Edit">
+          <Button type="submit" disabled={save.isPending || !form.formState.isDirty}>
+            <Save className="mr-1.5 h-4 w-4" />
+            {save.isPending
+              ? t('platform.systemSettings.saving', 'Saving…')
+              : t('platform.systemSettings.save', 'Save changes')}
+          </Button>
+        </Can>
       </div>
     </form>
   );

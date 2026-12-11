@@ -62,6 +62,7 @@ import {
   type ProfileDetailsValues,
 } from '../schemas/profile.schema';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { Can } from '@/lib/permissions';
 
 const tabs = [
   { id: 'overview', icon: User },
@@ -168,12 +169,16 @@ function ProfilePageInner({ profile }: { profile: AdminProfile }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
-            <Button size="sm" variant={activeTab === 'edit' ? 'default' : 'outline'} onClick={() => setActiveTab('edit')} className="text-xs font-semibold">
-              <Edit3 className="mr-1.5 h-3.5 w-3.5" /> {t('admin.profile.editProfile', 'Edit Profile')}
-            </Button>
-            <Button size="sm" variant={activeTab === 'password' ? 'default' : 'outline'} onClick={() => setActiveTab('password')} className="text-xs font-semibold">
-              <Key className="mr-1.5 h-3.5 w-3.5" /> {t('admin.profile.password', 'Password')}
-            </Button>
+            <Can code="Profile.Edit">
+              <Button size="sm" variant={activeTab === 'edit' ? 'default' : 'outline'} onClick={() => setActiveTab('edit')} className="text-xs font-semibold">
+                <Edit3 className="mr-1.5 h-3.5 w-3.5" /> {t('admin.profile.editProfile', 'Edit Profile')}
+              </Button>
+            </Can>
+            <Can code="Password.Change">
+              <Button size="sm" variant={activeTab === 'password' ? 'default' : 'outline'} onClick={() => setActiveTab('password')} className="text-xs font-semibold">
+                <Key className="mr-1.5 h-3.5 w-3.5" /> {t('admin.profile.password', 'Password')}
+              </Button>
+            </Can>
           </div>
         </CardContent>
       </Card>
@@ -344,9 +349,11 @@ function EditTab({ profile }: { profile: AdminProfile }) {
             <Button type="button" variant="outline" disabled={!dirty || update.isPending} onClick={() => reset()} className="text-xs">
               {t('admin.profile.discard', 'Discard')}
             </Button>
-            <Button type="submit" disabled={!dirty || update.isPending} className="text-xs font-semibold px-8">
-              {update.isPending ? t('admin.profile.saving', 'Saving…') : t('admin.profile.saveChanges', 'Save Changes')}
-            </Button>
+            <Can code="Profile.Edit">
+              <Button type="submit" disabled={!dirty || update.isPending} className="text-xs font-semibold px-8">
+                {update.isPending ? t('admin.profile.saving', 'Saving…') : t('admin.profile.saveChanges', 'Save Changes')}
+              </Button>
+            </Can>
           </div>
         </form>
       </CardContent>
@@ -420,9 +427,11 @@ function PasswordTab() {
           {field('next', t('admin.profile.newPassword', 'New Password'), t('admin.profile.newPlaceholder', 'Minimum 8 characters'))}
           {field('confirm', t('admin.profile.confirmPassword', 'Confirm New Password'), t('admin.profile.confirmPlaceholder', 'Repeat new password'))}
           <div className="pt-3">
-            <Button type="submit" disabled={change.isPending} className="text-xs font-semibold px-8 bg-amber-700 hover:bg-amber-800 text-white">
-              {change.isPending ? t('admin.profile.updating', 'Updating…') : t('admin.profile.passwordTitle', 'Update Password')}
-            </Button>
+            <Can code="Password.Change">
+              <Button type="submit" disabled={change.isPending} className="text-xs font-semibold px-8 bg-amber-700 hover:bg-amber-800 text-white">
+                {change.isPending ? t('admin.profile.updating', 'Updating…') : t('admin.profile.passwordTitle', 'Update Password')}
+              </Button>
+            </Can>
           </div>
         </form>
       </CardContent>

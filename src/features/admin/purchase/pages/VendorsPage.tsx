@@ -55,8 +55,6 @@ import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { vendorFormSchema, type VendorFormValues } from '../schemas/purchase.schema';
-const MENU = 'inventory_purchess';
-
 export function VendorsPage() {
   const t = useTranslations();
   const table = useServerTable();
@@ -192,11 +190,13 @@ export function VendorsPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel>{t('admin.purchase.vendors.actionsLabel', 'Vendor Actions')}</DropdownMenuLabel>
-                <DropdownMenuItem render={<Link href={`/admin/purchase/bills?vendor_id=${encodeURIComponent(v.id)}`} />}>
-                  <Receipt className="h-3.5 w-3.5 mr-2" />
-                  {t('admin.purchase.vendors.viewBills', 'View Purchase Bills')}
-                </DropdownMenuItem>
-                <Can menu={MENU} action="update">
+                <Can code="Purchase.View">
+                  <DropdownMenuItem render={<Link href={`/admin/purchase/bills?vendor_id=${encodeURIComponent(v.id)}`} />}>
+                    <Receipt className="h-3.5 w-3.5 mr-2" />
+                    {t('admin.purchase.vendors.viewBills', 'View Purchase Bills')}
+                  </DropdownMenuItem>
+                </Can>
+                <Can code="Vendors.Manage">
                   <DropdownMenuItem
                     onClick={() => {
                       setEditing(v);
@@ -207,7 +207,7 @@ export function VendorsPage() {
                     {t('admin.purchase.vendors.edit', 'Edit Vendor')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Inventory.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleting(v)}>
                     <Trash2 className="h-3.5 w-3.5 mr-2" />
@@ -239,7 +239,7 @@ export function VendorsPage() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.customers.list.exporting', 'Exporting…') : t('admin.purchase.vendors.exportDirectory', 'Export Directory')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Vendors.Manage">
               <Button
                 size="sm"
                 onClick={() => {

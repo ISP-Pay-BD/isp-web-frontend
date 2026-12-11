@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -128,44 +129,50 @@ export function GuestSpotsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.edit', 'Edit')}
-              onClick={() => {
-                setEditing(row.original);
-                setFormOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('admin.guestWifi.spots.rotate', 'New agent token')}
-              disabled={row.original.status === 'disabled' || rotate.isPending}
-              onClick={() =>
-                rotate.mutate(row.original.id, {
-                  onSuccess: (r) =>
-                    setSecret({
-                      token: r.agentToken,
-                      code: row.original.code,
-                      kind: row.original.deviceKind,
-                    }),
-                })
-              }
-            >
-              <KeyRound className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('admin.guestWifi.spots.disable', 'Disable')}
-              disabled={row.original.status === 'disabled'}
-              onClick={() => setDisabling(row.original)}
-            >
-              <PowerOff className="text-destructive h-4 w-4" />
-            </Button>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('common.edit', 'Edit')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setFormOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('admin.guestWifi.spots.rotate', 'New agent token')}
+                disabled={row.original.status === 'disabled' || rotate.isPending}
+                onClick={() =>
+                  rotate.mutate(row.original.id, {
+                    onSuccess: (r) =>
+                      setSecret({
+                        token: r.agentToken,
+                        code: row.original.code,
+                        kind: row.original.deviceKind,
+                      }),
+                  })
+                }
+              >
+                <KeyRound className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('admin.guestWifi.spots.disable', 'Disable')}
+                disabled={row.original.status === 'disabled'}
+                onClick={() => setDisabling(row.original)}
+              >
+                <PowerOff className="text-destructive h-4 w-4" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -189,15 +196,17 @@ export function GuestSpotsPage() {
           { label: 'Spots' },
         ]}
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.guestWifi.spots.add', 'Add spot')}
-          </Button>
+          <Can code="GuestWifi.Configure">
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.guestWifi.spots.add', 'Add spot')}
+            </Button>
+          </Can>
         }
       />
       <GuestNav />

@@ -44,8 +44,6 @@ import { DateRangeFilter } from '../components/DateRangeFilter';
 
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
-const MENU = 'inventory_purchess';
-
 export function RequisitionsPage() {
   const t = useTranslations();
   const table = useServerTable();
@@ -205,7 +203,7 @@ export function RequisitionsPage() {
                   <Eye className="h-3.5 w-3.5 mr-2" />
                   {t('admin.purchase.requisitions.viewDetails', 'View Details')}
                 </DropdownMenuItem>
-                <Can menu={MENU} action="update">
+                <Can code="Requisitions.Approve">
                   <DropdownMenuItem onClick={() => setEditor({ docId: req.requisitionId })}>
                     <Edit className="h-3.5 w-3.5 mr-2" />
                     {t('admin.purchase.requisitions.edit', 'Edit Requisition')}
@@ -215,7 +213,7 @@ export function RequisitionsPage() {
                     {t('admin.purchase.requisitions.approve', 'Approve → Purchase Bill')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Requisitions.Approve">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setRejecting(req)}>
                     <XCircle className="h-3.5 w-3.5 mr-2" />
@@ -247,7 +245,7 @@ export function RequisitionsPage() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.customers.list.exporting', 'Exporting…') : t('admin.purchase.requisitions.exportCsv', 'Export CSV')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Requisitions.Create">
               <Button size="sm" onClick={() => setEditor({ docId: null })} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.purchase.requisitions.new', 'New Requisition')}

@@ -41,7 +41,6 @@ import {
   Wifi,
   Smartphone,
 } from 'lucide-react';
-import { useAuthStore } from '@/stores/auth-store';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
@@ -61,6 +60,7 @@ import { EmailTemplatesTab } from '../components/EmailTemplatesTab';
 import { ShopSettingsTab } from '../components/ShopSettingsTab';
 import type { GeneralSettings, SettingsGroup, SettingsGroupId } from '../types';
 import { useMovieServers, useTestMovieServer, type ProbeResult } from '@/features/admin/movie-servers/hooks/use-movie-servers';
+import { useCan } from '@/lib/permissions';
 
 function fieldValue(group: SettingsGroup | undefined, key: string): string | boolean | undefined {
   for (const section of group?.sections ?? []) {
@@ -72,12 +72,14 @@ function fieldValue(group: SettingsGroup | undefined, key: string): string | boo
 
 export function SettingsPage() {
   const t = useTranslations();
-  const role = useAuthStore((s) => s.user?.role);
-  const isTenantAdmin = role === 'admin' || role === 'super_admin';
+  const can = useCan();
+  const canSmtp = can('SettingsSmtp.View');
+  const canSms = can('SettingsSms.View');
+  const canPayment = can('SettingsPayment.View');
   const general = useSoftwareSettings();
-  const smtp = useSettingsGroup('smtp', isTenantAdmin);
-  const sms = useSettingsGroup('sms', isTenantAdmin);
-  const payment = useSettingsGroup('payment', isTenantAdmin);
+  const smtp = useSettingsGroup('smtp', canSmtp);
+  const sms = useSettingsGroup('sms', canSms);
+  const payment = useSettingsGroup('payment', canPayment);
 
   if (general.isLoading) return <PageSkeleton variant="form" />;
   if (general.isError || !general.data) {
@@ -103,11 +105,9 @@ export function SettingsPage() {
 
   const refreshAll = () => {
     void general.refetch();
-    if (isTenantAdmin) {
-      void smtp.refetch();
-      void sms.refetch();
-      void payment.refetch();
-    }
+    if (canSmtp) void smtp.refetch();
+    if (canSms) void sms.refetch();
+    if (canPayment) void payment.refetch();
   };
 
   return (
@@ -130,29 +130,31 @@ export function SettingsPage() {
       />
 
       {/* Quick status ribbon — every value is read from the saved settings */}
-      <div className={cn('grid grid-cols-2 gap-3', isTenantAdmin ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-2')}>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <RibbonCard icon={<Building className="h-3 w-3 text-primary" />} label={t('admin.settings.page.company', 'Company Profile')} value={g.appName || t('admin.settings.page.notSet', 'Not set')} />
         <RibbonCard icon={<Phone className="h-3 w-3 text-primary" />} label={t('admin.settings.page.helpline', 'Helpline')} value={g.companyCell || t('admin.settings.page.notSet', 'Not set')} />
-        {isTenantAdmin && (
-          <>
-            <RibbonCard
-              icon={<Mail className="h-3 w-3 text-emerald-400" />}
-              label={t('admin.settings.page.smtpStatus', 'Outbound SMTP')}
-              value={smtp.isLoading ? '…' : smtpHost ? t('admin.settings.page.configured', 'Configured') : t('admin.settings.page.notConfigured', 'Not configured')}
-              tone={smtpHost ? 'ok' : 'warn'}
-            />
-            <RibbonCard
-              icon={<MessageSquare className="h-3 w-3 text-primary" />}
-              label={t('admin.settings.page.smsGateway', 'SMS Gateway')}
-              value={sms.isLoading ? '…' : smsGatewayKey ? smsGatewayLabel || smsGatewayKey : t('admin.settings.page.notConfigured', 'Not configured')}
-              tone={smsGatewayKey ? 'ok' : 'warn'}
-            />
-            <RibbonCard
-              icon={<CreditCard className="h-3 w-3 text-amber-400" />}
-              label={t('admin.settings.page.paymentGateways', 'Payment Gateways')}
-              value={payment.isLoading ? '…' : t('admin.settings.page.gatewaysEnabled', '{n} enabled', { n: enabledGateways.length })}
-            />
-          </>
+        {canSmtp && (
+          <RibbonCard
+            icon={<Mail className="h-3 w-3 text-emerald-400" />}
+            label={t('admin.settings.page.smtpStatus', 'Outbound SMTP')}
+            value={smtp.isLoading ? '…' : smtpHost ? t('admin.settings.page.configured', 'Configured') : t('admin.settings.page.notConfigured', 'Not configured')}
+            tone={smtpHost ? 'ok' : 'warn'}
+          />
+        )}
+        {canSms && (
+          <RibbonCard
+            icon={<MessageSquare className="h-3 w-3 text-primary" />}
+            label={t('admin.settings.page.smsGateway', 'SMS Gateway')}
+            value={sms.isLoading ? '…' : smsGatewayKey ? smsGatewayLabel || smsGatewayKey : t('admin.settings.page.notConfigured', 'Not configured')}
+            tone={smsGatewayKey ? 'ok' : 'warn'}
+          />
+        )}
+        {canPayment && (
+          <RibbonCard
+            icon={<CreditCard className="h-3 w-3 text-amber-400" />}
+            label={t('admin.settings.page.paymentGateways', 'Payment Gateways')}
+            value={payment.isLoading ? '…' : t('admin.settings.page.gatewaysEnabled', '{n} enabled', { n: enabledGateways.length })}
+          />
         )}
       </div>
 
@@ -161,39 +163,55 @@ export function SettingsPage() {
           <TabsTrigger value="general" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Building className="h-3.5 w-3.5" /> {t('admin.settings.page.company', 'Company Profile')}
           </TabsTrigger>
-          {isTenantAdmin && (
-            <>
-              <TabsTrigger value="smtp" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Mail className="h-3.5 w-3.5" /> {t('admin.settings.page.tabSmtp', 'SMTP Relay')}
-              </TabsTrigger>
-              <TabsTrigger value="sms" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <MessageSquare className="h-3.5 w-3.5" /> {t('admin.settings.page.smsGateway', 'SMS Gateway')}
-              </TabsTrigger>
-              <TabsTrigger value="payment" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <CreditCard className="h-3.5 w-3.5" /> {t('admin.settings.page.paymentGateways', 'Payment Gateways')}
-              </TabsTrigger>
-              <TabsTrigger value="servers" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Server className="h-3.5 w-3.5" /> {t('admin.settings.page.tabMedia', 'Media Servers')}
-              </TabsTrigger>
-              <TabsTrigger value="email" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <FileText className="h-3.5 w-3.5" /> {t('admin.settings.page.tabEmail', 'Email Templates')}
-              </TabsTrigger>
-              <TabsTrigger value="shop" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <ShoppingBag className="h-3.5 w-3.5" /> {t('admin.settings.page.tabShop', 'Shop')}
-              </TabsTrigger>
-              <TabsTrigger value="cron" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Clock className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCron', 'Cron Jobs')}
-              </TabsTrigger>
-              <TabsTrigger value="radius" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <ShieldCheck className="h-3.5 w-3.5" /> {t('admin.settings.page.tabRadius', 'RADIUS')}
-              </TabsTrigger>
-              <TabsTrigger value="captive_portal" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Wifi className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCaptive', 'Captive Portal')}
-              </TabsTrigger>
-              <TabsTrigger value="app_version" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                <Smartphone className="h-3.5 w-3.5" /> {t('admin.settings.page.tabAppVersion', 'App Version')}
-              </TabsTrigger>
-            </>
+          {canSmtp && (
+            <TabsTrigger value="smtp" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Mail className="h-3.5 w-3.5" /> {t('admin.settings.page.tabSmtp', 'SMTP Relay')}
+            </TabsTrigger>
+          )}
+          {canSms && (
+            <TabsTrigger value="sms" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <MessageSquare className="h-3.5 w-3.5" /> {t('admin.settings.page.smsGateway', 'SMS Gateway')}
+            </TabsTrigger>
+          )}
+          {canPayment && (
+            <TabsTrigger value="payment" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <CreditCard className="h-3.5 w-3.5" /> {t('admin.settings.page.paymentGateways', 'Payment Gateways')}
+            </TabsTrigger>
+          )}
+          {can('MovieServers.View') && (
+            <TabsTrigger value="servers" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Server className="h-3.5 w-3.5" /> {t('admin.settings.page.tabMedia', 'Media Servers')}
+            </TabsTrigger>
+          )}
+          {can('Settings.View') && (
+            <TabsTrigger value="email" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <FileText className="h-3.5 w-3.5" /> {t('admin.settings.page.tabEmail', 'Email Templates')}
+            </TabsTrigger>
+          )}
+          {can('Shop.View') && (
+            <TabsTrigger value="shop" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <ShoppingBag className="h-3.5 w-3.5" /> {t('admin.settings.page.tabShop', 'Shop')}
+            </TabsTrigger>
+          )}
+          {can('SettingsCron.View') && (
+            <TabsTrigger value="cron" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Clock className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCron', 'Cron Jobs')}
+            </TabsTrigger>
+          )}
+          {can('SettingsRadius.View') && (
+            <TabsTrigger value="radius" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <ShieldCheck className="h-3.5 w-3.5" /> {t('admin.settings.page.tabRadius', 'RADIUS')}
+            </TabsTrigger>
+          )}
+          {can('Settings.View') && (
+            <TabsTrigger value="captive_portal" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Wifi className="h-3.5 w-3.5" /> {t('admin.settings.page.tabCaptive', 'Captive Portal')}
+            </TabsTrigger>
+          )}
+          {can('Settings.View') && (
+            <TabsTrigger value="app_version" className="gap-1.5 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Smartphone className="h-3.5 w-3.5" /> {t('admin.settings.page.tabAppVersion', 'App Version')}
+            </TabsTrigger>
           )}
         </TabsList>
 
@@ -201,34 +219,44 @@ export function SettingsPage() {
           <GeneralTab initial={g} />
         </TabsContent>
 
-        {isTenantAdmin && (
-          <>
-            <TabsContent value="smtp" className="space-y-4">
-              <GroupTab group="smtp" query={smtp} />
-              <TestEmailCard />
+        {canSmtp && (
+          <TabsContent value="smtp" className="space-y-4">
+            <GroupTab group="smtp" query={smtp} />
+            <TestEmailCard />
+          </TabsContent>
+        )}
+        {canSms && (
+          <TabsContent value="sms" className="space-y-4">
+            <SmsToolsCard />
+            <GroupTab group="sms" query={sms} />
+          </TabsContent>
+        )}
+        {canPayment && (
+          <TabsContent value="payment" className="space-y-4">
+            <GroupTab group="payment" query={payment} />
+          </TabsContent>
+        )}
+        {can('MovieServers.View') && (
+          <TabsContent value="servers" className="space-y-4">
+            <MediaServersPanel />
+          </TabsContent>
+        )}
+        {can('Settings.View') && (
+          <TabsContent value="email" className="space-y-4">
+            <EmailTemplatesTab />
+          </TabsContent>
+        )}
+        {can('Shop.View') && (
+          <TabsContent value="shop" className="space-y-4">
+            <ShopSettingsTab />
+          </TabsContent>
+        )}
+        {OPTIONAL_TABS.map((group) =>
+          can(OPTIONAL_TAB_CODES[group]) ? (
+            <TabsContent key={group} value={group} className="space-y-4">
+              <OptionalGroupTab group={group} />
             </TabsContent>
-            <TabsContent value="sms" className="space-y-4">
-              <SmsToolsCard />
-              <GroupTab group="sms" query={sms} />
-            </TabsContent>
-            <TabsContent value="payment" className="space-y-4">
-              <GroupTab group="payment" query={payment} />
-            </TabsContent>
-            <TabsContent value="servers" className="space-y-4">
-              <MediaServersPanel />
-            </TabsContent>
-            <TabsContent value="email" className="space-y-4">
-              <EmailTemplatesTab />
-            </TabsContent>
-            <TabsContent value="shop" className="space-y-4">
-              <ShopSettingsTab />
-            </TabsContent>
-            {OPTIONAL_TABS.map((group) => (
-              <TabsContent key={group} value={group} className="space-y-4">
-                <OptionalGroupTab group={group} />
-              </TabsContent>
-            ))}
-          </>
+          ) : null,
         )}
       </Tabs>
     </div>
@@ -265,8 +293,14 @@ function RibbonCard({
   );
 }
 
-/** Tenant-admin only groups (PHP hides them from resellers); mounted only while their tab is open. */
+/** Mounted only while their tab is open. */
 const OPTIONAL_TABS = ['cron', 'radius', 'captive_portal', 'app_version'] as const satisfies readonly SettingsGroupId[];
+const OPTIONAL_TAB_CODES = {
+  cron: 'SettingsCron.View',
+  radius: 'SettingsRadius.View',
+  captive_portal: 'Settings.View',
+  app_version: 'Settings.View',
+} as const;
 
 function OptionalGroupTab({ group }: { group: SettingsGroupId }) {
   const query = useSettingsGroup(group);
@@ -371,7 +405,7 @@ function GeneralTab({ initial }: { initial: GeneralSettings }) {
             {g.expiryReminderDays !== null &&
               field('expiryReminderDays', t('admin.settings.general.reminder', 'Expiry Reminder (days before expiry)'), <BellRing className="h-3.5 w-3.5 text-primary" />, true)}
           </div>
-          <Can menu="software_settings" action="update">
+          <Can code="Settings.Edit">
             <div className="flex justify-end pt-2">
               <Button size="sm" disabled={!dirty || update.isPending} onClick={handleSave} className="text-xs">
                 <Save className="mr-1.5 h-3.5 w-3.5" /> {update.isPending ? t('admin.settings.general.saving', 'Saving…') : t('admin.settings.general.save', 'Save Changes')}
@@ -411,7 +445,7 @@ function GeneralTab({ initial }: { initial: GeneralSettings }) {
             )}
           </div>
 
-          <Can menu="software_settings" action="update">
+          <Can code="Settings.Edit">
             <div className="space-y-2">
               <input
                 ref={logoInput}
@@ -474,9 +508,11 @@ function TestEmailCard() {
           onChange={(e) => setTo(e.target.value)}
           className="h-9 text-xs bg-background/90 border-border/70 flex-1 font-mono"
         />
-        <Button size="sm" onClick={handle} disabled={send.isPending} className="h-9 text-xs shrink-0">
-          <Send className="mr-1.5 h-3.5 w-3.5" /> {send.isPending ? t('admin.settings.email.sending', 'Sending…') : t('admin.settings.email.send', 'Send Test Email')}
-        </Button>
+        <Can code="SettingsSmtp.Edit">
+          <Button size="sm" onClick={handle} disabled={send.isPending} className="h-9 text-xs shrink-0">
+            <Send className="mr-1.5 h-3.5 w-3.5" /> {send.isPending ? t('admin.settings.email.sending', 'Sending…') : t('admin.settings.email.send', 'Send Test Email')}
+          </Button>
+        </Can>
       </div>
     </div>
   );
@@ -525,9 +561,11 @@ function SmsToolsCard() {
             onChange={(e) => setPhone(e.target.value)}
             className="h-9 text-xs bg-background/90 border-border/70 flex-1 font-mono"
           />
-          <Button size="sm" onClick={handleSend} disabled={send.isPending} className="h-9 text-xs shrink-0">
-            <Send className="mr-1.5 h-3.5 w-3.5" /> {send.isPending ? t('admin.settings.sms.sending', 'Sending…') : t('admin.settings.sms.send', 'Send')}
-          </Button>
+          <Can code="SettingsSms.Edit">
+            <Button size="sm" onClick={handleSend} disabled={send.isPending} className="h-9 text-xs shrink-0">
+              <Send className="mr-1.5 h-3.5 w-3.5" /> {send.isPending ? t('admin.settings.sms.sending', 'Sending…') : t('admin.settings.sms.send', 'Send')}
+            </Button>
+          </Can>
         </div>
       </div>
     </div>
@@ -593,24 +631,26 @@ function MediaServersPanel() {
                       {probe.reachable ? `${probe.durationMs ?? 0} ms` : t('admin.settings.media.unreachable', 'unreachable')}
                     </Badge>
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs border-border/70"
-                    disabled={testing === s.id}
-                    onClick={() => {
-                      setTesting(s.id);
-                      test.mutate(s.id, {
-                        onSuccess: (res) => {
-                          setProbes((p) => ({ ...p, [s.id]: res }));
-                          if (!res.reachable) toast.error(`${s.name}: ${res.error ?? t('admin.settings.media.noResponse', 'no response')}`);
-                        },
-                        onSettled: () => setTesting(null),
-                      });
-                    }}
-                  >
-                    <Activity className="mr-1.5 h-3 w-3 text-primary" /> {testing === s.id ? t('admin.settings.media.testing', 'Testing…') : t('admin.settings.media.test', 'Test')}
-                  </Button>
+                  <Can code="MovieServers.Manage">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs border-border/70"
+                      disabled={testing === s.id}
+                      onClick={() => {
+                        setTesting(s.id);
+                        test.mutate(s.id, {
+                          onSuccess: (res) => {
+                            setProbes((p) => ({ ...p, [s.id]: res }));
+                            if (!res.reachable) toast.error(`${s.name}: ${res.error ?? t('admin.settings.media.noResponse', 'no response')}`);
+                          },
+                          onSettled: () => setTesting(null),
+                        });
+                      }}
+                    >
+                      <Activity className="mr-1.5 h-3 w-3 text-primary" /> {testing === s.id ? t('admin.settings.media.testing', 'Testing…') : t('admin.settings.media.test', 'Test')}
+                    </Button>
+                  </Can>
                   {/^(https?|ftp):\/\//i.test(s.url) && (
                     <Button
                       size="sm"

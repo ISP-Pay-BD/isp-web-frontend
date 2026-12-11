@@ -93,7 +93,7 @@ export interface SmsLogParams {
   status?: string;
 }
 
-export function useSmsLogs({ page, pageSize, search, status }: SmsLogParams) {
+export function useSmsLogs({ page, pageSize, search, status }: SmsLogParams, enabled = true) {
   const params = { page, per_page: pageSize, search: search || undefined, status: status && status !== 'all' ? status : undefined };
   return useQuery({
     queryKey: smsKeys.logs(params),
@@ -102,6 +102,7 @@ export function useSmsLogs({ page, pageSize, search, status }: SmsLogParams) {
       return { items: res.items.map(mapSmsLog), meta: res.meta };
     },
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -220,7 +221,7 @@ export function useSaveSmsTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name, body }: { id?: string; name: string; body: string }) => {
-      const payload = { template_name: name, message_body: body };
+      const payload = { name, body };
       return id ? http.put(`/v1/sms/templates/${id}`, payload) : http.post('/v1/sms/templates', payload);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'sms', 'templates'] }),

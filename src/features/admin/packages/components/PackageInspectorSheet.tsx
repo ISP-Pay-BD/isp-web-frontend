@@ -110,7 +110,7 @@ export function PackageInspectorSheet({
             </div>
 
             <div className="border-border/60 flex items-center gap-2 border-t pt-4">
-              <Can menu="packages" action="update">
+              <Can code="Packages.Edit">
                 <Button
                   onClick={() => {
                     const p = selectedPkg;

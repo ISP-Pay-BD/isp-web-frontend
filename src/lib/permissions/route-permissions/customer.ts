@@ -1,0 +1,33 @@
+import type { RouteRules } from './types';
+
+/** Permission of every page under `app/(portal)/customer`. A page that is not listed is denied. */
+export const customerRoutes: RouteRules = {
+  '/customer/change-password': 'Password.Change',
+  '/customer/dashboard': 'Portal.Dashboard.View',
+  '/customer/experience': 'Portal.Experience.View',
+  '/customer/fix-wifi': 'Portal.FixWifi.View',
+  '/customer/guest-wifi': 'Portal.GuestWifi.View',
+  '/customer/guest-wifi/speed': 'Portal.GuestWifi.Manage',
+  '/customer/help': 'Portal.Help.View',
+  '/customer/movies': 'Portal.Movies.View',
+  '/customer/news': 'Portal.News.View',
+  '/customer/packages': 'Portal.Packages.View',
+  '/customer/parental-control': 'Portal.Parental.View',
+  '/customer/payments': 'Portal.Payments.View',
+  '/customer/payments/[id]/invoice': 'Portal.Payments.DownloadInvoice',
+  '/customer/payments/auto-pay': 'Portal.Pay.Use',
+  '/customer/payments/pay': 'Portal.Pay.View',
+  '/customer/profile': 'Profile.View',
+  '/customer/remote-help': 'Portal.RemoteHelp.View',
+  '/customer/review': 'Portal.Review.View',
+  '/customer/rewards': 'Portal.Rewards.View',
+  '/customer/router': 'Portal.Router.View',
+  '/customer/router/devices': 'Portal.Devices.View',
+  '/customer/router/wifi': 'Portal.Router.View',
+  '/customer/shop': 'Portal.Shop.View',
+  '/customer/subscription': 'Portal.Subscription.View',
+  '/customer/support': 'Portal.Tickets.View',
+  '/customer/support/[id]': 'Portal.Tickets.View',
+  '/customer/support/new': 'Portal.Tickets.Create',
+  '/customer/theme': 'Profile.View',
+};

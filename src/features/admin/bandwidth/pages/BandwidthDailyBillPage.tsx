@@ -20,6 +20,7 @@ import { PaymentDialog } from '../components/PaymentDialog';
 import { OptionSelect } from '../components/OptionSelect';
 import { RefreshState } from '../components/RefreshState';
 import { dayText, isoDay, paidDueLabel, periodLabel } from '../utils';
+import { Can } from '@/components/shared/Can';
 
 const toPayable = (r: DailyBillRow): PayableInvoice => ({
   requisitionId: r.requisitionId,
@@ -169,9 +170,11 @@ export function BandwidthDailyBillPage() {
         size: 110,
         cell: ({ row }) => (
           <div className="text-right">
-            <Button variant="outline" size="sm" className="h-7 text-xs gap-1 border-border/80" onClick={() => setPaying(toPayable(row.original))}>
-              <Wallet className="h-3.5 w-3.5" /> {t('admin.bandwidth.dailyBill.receive', 'Receive')}
-            </Button>
+            <Can code="BandwidthSell.Invoice">
+              <Button variant="outline" size="sm" className="h-7 text-xs gap-1 border-border/80" onClick={() => setPaying(toPayable(row.original))}>
+                <Wallet className="h-3.5 w-3.5" /> {t('admin.bandwidth.dailyBill.receive', 'Receive')}
+              </Button>
+            </Can>
           </div>
         ),
       },

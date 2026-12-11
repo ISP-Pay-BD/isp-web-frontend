@@ -13,10 +13,19 @@ import { Badge } from '@/components/ui/badge';
 import { Can } from '@/components/shared/Can';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
-import type { SettingsField, SettingsGroup } from '../types';
+import type { SettingsField, SettingsGroup, SettingsGroupId } from '../types';
 import { useSaveSettingsGroup } from '../hooks/use-settings';
+import { useCan, type PermissionCode } from '@/lib/permissions';
 
 type Draft = Record<string, string | boolean>;
+
+const EDIT_CODES: Partial<Record<SettingsGroupId, PermissionCode>> = {
+  smtp: 'SettingsSmtp.Edit',
+  sms: 'SettingsSms.Edit',
+  payment: 'SettingsPayment.Edit',
+  radius: 'SettingsRadius.Edit',
+  cron: 'SettingsCron.Edit',
+};
 
 /**
  * Schema-driven form for one backend settings group. Only changed fields are
@@ -26,6 +35,8 @@ type Draft = Record<string, string | boolean>;
 export function SettingsGroupForm({ data }: { data: SettingsGroup }) {
   const t = useTranslations();
   const save = useSaveSettingsGroup(data.group);
+  const can = useCan();
+  const editCode = EDIT_CODES[data.group] ?? 'Settings.Edit';
   const initial = useMemo(() => {
     const out: Draft = {};
     for (const section of data.sections) for (const f of section.fields) out[f.key] = f.value;
@@ -70,6 +81,7 @@ export function SettingsGroupForm({ data }: { data: SettingsGroup }) {
                     <Switch
                       checked={enabled === true}
                       onCheckedChange={(v) => set(section.enableKey as string, v === true)}
+                      disabled={!can(editCode)}
                       aria-label={section.label}
                     />
                   </div>
@@ -91,7 +103,7 @@ export function SettingsGroupForm({ data }: { data: SettingsGroup }) {
         <span className="text-xs text-muted-foreground flex items-center gap-1.5">
           <Lock className="h-3.5 w-3.5" /> {t('admin.settings.group.secretsHint', 'Secrets are write-only — leave a secret blank to keep the saved one.')}
         </span>
-        <Can menu="software_settings" action="update">
+        <Can code={editCode}>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled={!dirty || save.isPending} onClick={() => setDraft(initial)} className="text-xs">
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t('admin.settings.group.discard', 'Discard')}

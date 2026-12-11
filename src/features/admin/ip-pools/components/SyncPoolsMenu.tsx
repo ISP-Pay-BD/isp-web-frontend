@@ -1,5 +1,6 @@
 'use client';
 
+import { useCan } from '@/lib/permissions';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouterOptions } from '@/features/admin/routers/hooks/useRouters';
@@ -21,6 +22,7 @@ export function SyncPoolsMenu() {
   const routersQuery = useRouterOptions();
   const routers = routersQuery.data ?? [];
   const sync = useSyncIpPools();
+  const canSync = useCan()('Ipam.Create');
 
   const runSync = (routerId: string, routerName: string) => {
     sync.mutate(routerId, {
@@ -28,6 +30,8 @@ export function SyncPoolsMenu() {
         toast.success(t('admin.ipPools.sync.done', 'Synced {synced} of {found} pools from {router}', { synced, found, router: routerName })),
     });
   };
+
+  if (!canSync) return null;
 
   return (
     <DropdownMenu>

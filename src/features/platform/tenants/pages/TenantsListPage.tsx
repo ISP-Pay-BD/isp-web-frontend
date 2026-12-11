@@ -17,6 +17,7 @@ import { formatBdt, formatCount } from '@/lib/format';
 import { toast } from 'sonner';
 import type { PlatformTenant } from '@/features/platform/types';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/lib/permissions';
 
 export function TenantsListPage() {
   const t = useTranslations();
@@ -201,34 +202,40 @@ export function TenantsListPage() {
               <Button variant="ghost" size="sm" title={t('platform.tenants.list.healthScore', 'Health score')} aria-label={t('platform.tenants.list.healthScore', 'Health score')} className="h-8 w-8 p-0" render={<Link href={`/platform/tenants/${tenant.id}/health`} />}>
                   <HeartPulse className="h-3.5 w-3.5 text-rose-500" />
                 </Button>
-              <Button variant="ghost" size="sm" title={t('platform.tenants.list.editTenant', 'Edit Tenant')} aria-label={t('platform.tenants.list.editTenant', 'Edit Tenant')} className="h-8 w-8 p-0" render={<Link href={`/platform/tenants/${tenant.id}/edit`} />}>
-                  <Edit2 className="h-3.5 w-3.5 text-blue-600" />
+              <Can code="Platform.Tenants.Edit">
+                <Button variant="ghost" size="sm" title={t('platform.tenants.list.editTenant', 'Edit Tenant')} aria-label={t('platform.tenants.list.editTenant', 'Edit Tenant')} className="h-8 w-8 p-0" render={<Link href={`/platform/tenants/${tenant.id}/edit`} />}>
+                    <Edit2 className="h-3.5 w-3.5 text-blue-600" />
+                  </Button>
+              </Can>
+              <Can code="Platform.Tenants.Suspend">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate({ id: tenant.id, next: tenant.status === 'active' ? 'suspended' : 'active' })}
+                  title={tenant.status === 'active' ? t('platform.tenants.list.suspendPortal', 'Suspend Portal') : t('platform.tenants.list.activatePortal', 'Activate Portal')}
+                  aria-label={tenant.status === 'active' ? t('platform.tenants.list.suspendPortal', 'Suspend Portal') : t('platform.tenants.list.activatePortal', 'Activate Portal')}
+                >
+                  {tenant.status === 'active' ? (
+                    <Ban className="h-3.5 w-3.5 text-amber-600" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  )}
                 </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate({ id: tenant.id, next: tenant.status === 'active' ? 'suspended' : 'active' })}
-                title={tenant.status === 'active' ? t('platform.tenants.list.suspendPortal', 'Suspend Portal') : t('platform.tenants.list.activatePortal', 'Activate Portal')}
-                aria-label={tenant.status === 'active' ? t('platform.tenants.list.suspendPortal', 'Suspend Portal') : t('platform.tenants.list.activatePortal', 'Activate Portal')}
-              >
-                {tenant.status === 'active' ? (
-                  <Ban className="h-3.5 w-3.5 text-amber-600" />
-                ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                onClick={() => setDeletingId(tenant.id)}
-                title={t('platform.tenants.list.deleteTenant', 'Delete Tenant')}
-                aria-label={t('platform.tenants.list.deleteTenant', 'Delete Tenant')}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-red-500" />
-              </Button>
+              </Can>
+              <Can code="Platform.Tenants.Delete">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                  onClick={() => setDeletingId(tenant.id)}
+                  title={t('platform.tenants.list.deleteTenant', 'Delete Tenant')}
+                  aria-label={t('platform.tenants.list.deleteTenant', 'Delete Tenant')}
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -261,9 +268,11 @@ export function TenantsListPage() {
         subtitle={t('platform.tenants.list.subtitle', 'Subdomain portals for each ISP — one platform application, isolated tenant data')}
         breadcrumb={[{ label: t('common.crumb.platform', 'Platform'), href: '/platform/dashboard' }]}
         actions={
-          <Button className="bg-primary hover:bg-primary/90" render={<Link href="/platform/tenants/new" />}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.tenants.list.create', 'Create Portal')}
-            </Button>
+          <Can code="Platform.Tenants.Create">
+            <Button className="bg-primary hover:bg-primary/90" render={<Link href="/platform/tenants/new" />}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t('platform.tenants.list.create', 'Create Portal')}
+              </Button>
+          </Can>
         }
       />
 

@@ -110,7 +110,8 @@
         "copied": "কপি হয়েছে",
         "done": "সংরক্ষণ করেছি",
         "openwrt": "OpenWrt রাউটারে চালান (tools/guest-agent/openwrt)",
-        "mikrotik": "এই লাইনটি guest-spot.rsc-এ বসান (tools/guest-agent/mikrotik)"
+        "mikrotik": "এই লাইনটি guest-spot.rsc-এ বসান (tools/guest-agent/mikrotik)",
+        "cacert": "7.19-এর আগের RouterOS: /import করার আগে https://curl.se/ca/cacert.pem ফাইলটি cacert.pem নামে রাউটারে আপলোড করুন, নইলে ইনস্টল থেমে যাবে।"
       },
       "plans": {
         "title": "গেস্ট প্ল্যান",

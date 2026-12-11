@@ -1,5 +1,6 @@
 'use client';
 
+import { Can, useCan } from '@/lib/permissions';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -59,6 +60,7 @@ function StepIcon({ status }: { status: StepStatus | 'running' | 'waiting' }) {
 }
 
 export function CustomerFixWifiPage() {
+  const canUse = useCan()('Portal.FixWifi.Use');
   const { t, locale } = useLocale();
   const runs = useMyRuns();
   const start = useStartRun();
@@ -188,22 +190,24 @@ export function CustomerFixWifiPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button
-              className="h-11 w-full gap-2 font-semibold"
-              onClick={check}
-              disabled={start.isPending}
-            >
-              {start.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Wand2 className="h-4 w-4" />
-              )}
-              {start.isPending
-                ? t('supportAssist.fix.checking', 'Checking…')
-                : run
-                  ? t('supportAssist.fix.again', 'Check again')
-                  : t('supportAssist.fix.start', 'Check my connection')}
-            </Button>
+            <Can code="Portal.FixWifi.Use">
+              <Button
+                className="h-11 w-full gap-2 font-semibold"
+                onClick={check}
+                disabled={start.isPending}
+              >
+                {start.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Wand2 className="h-4 w-4" />
+                )}
+                {start.isPending
+                  ? t('supportAssist.fix.checking', 'Checking…')
+                  : run
+                    ? t('supportAssist.fix.again', 'Check again')
+                    : t('supportAssist.fix.start', 'Check my connection')}
+              </Button>
+            </Can>
             <ol className="space-y-2" aria-label={t('supportAssist.fix.steps', 'Check steps')}>
               {STEP_ORDER.map((key, i) => {
                 const st = stepStatus(key, i);
@@ -278,7 +282,7 @@ export function CustomerFixWifiPage() {
                           key={a.action}
                           variant={a.primary ? 'default' : 'outline'}
                           className="h-11 justify-start gap-2"
-                          disabled={action.isPending}
+                          disabled={action.isPending || !canUse}
                           onClick={() => doAction(a.action, a.href)}
                         >
                           {busyAction === a.action ? (
@@ -338,7 +342,7 @@ export function CustomerFixWifiPage() {
                 ) : null}
 
                 <div className="border-border/70 space-y-2 border-t pt-4">
-                  {run.helped == null ? (
+                  {run.helped == null && canUse ? (
                     <>
                       <p className="text-sm font-medium">
                         {t('supportAssist.fix.didItHelp', 'Did this help?')}
@@ -376,7 +380,7 @@ export function CustomerFixWifiPage() {
                         </Button>
                       </div>
                     </>
-                  ) : (
+                  ) : run.helped == null ? null : (
                     <p className="text-muted-foreground text-sm">
                       {run.helped
                         ? t('supportAssist.fix.helpedYes', 'Glad it helped.')

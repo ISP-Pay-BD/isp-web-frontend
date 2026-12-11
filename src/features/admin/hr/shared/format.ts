@@ -1,6 +1,6 @@
 import { digitsOnly } from '@/lib/format';
 
-/** Backend datetimes are `YYYY-MM-DD HH:MM:SS` (server local time). */
+/** Backend datetimes are `YYYY-MM-DD HH:MM:SS` (attendance mappers pass them already converted from UTC). */
 const DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/;
 
 export function datePart(value: string | null | undefined): string {

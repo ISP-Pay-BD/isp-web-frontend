@@ -61,8 +61,6 @@ import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '../shared/
 import { formatCount } from '@/lib/format';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { categoryFormSchema, type CategoryFormValues } from '../schemas/inventory.schema';
-const MENU = 'inventory_purchess';
-
 type FormState =
   | { mode: 'create'; parentId?: string }
   | { mode: 'edit'; category: InventoryCategory }
@@ -211,19 +209,19 @@ export function InventoryCategoriesPage() {
                   <ListTree className="h-3.5 w-3.5 mr-2" />
                   {t('admin.inventory.categories.colSubs', 'Sub-categories')}
                 </DropdownMenuItem>
-                <Can menu={MENU} action="create">
+                <Can code="Inventory.Create">
                   <DropdownMenuItem onClick={() => setForm({ mode: 'create', parentId: cat.id })}>
                     <Plus className="h-3.5 w-3.5 mr-2" />
                     {t('admin.inventory.categories.addSub', 'Add Sub-category')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="update">
+                <Can code="Inventory.Edit">
                   <DropdownMenuItem onClick={() => setForm({ mode: 'edit', category: cat })}>
                     <Edit className="h-3.5 w-3.5 mr-2" />
                     {t('admin.inventory.categories.edit', 'Edit Category')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Inventory.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-rose-500 focus:text-rose-500"
@@ -258,7 +256,7 @@ export function InventoryCategoriesPage() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.inventory.categories.exporting', 'Exporting…') : t('admin.inventory.categories.export', 'Export CSV')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Inventory.Create">
               <Button size="sm" onClick={() => setForm({ mode: 'create' })} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.inventory.categories.create', 'Create Category')}
@@ -367,7 +365,7 @@ export function InventoryCategoriesPage() {
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Can menu={MENU} action="update">
+                        <Can code="Inventory.Edit">
                           <Button
                             type="button"
                             variant="ghost"
@@ -382,7 +380,7 @@ export function InventoryCategoriesPage() {
                             <Edit className="h-3.5 w-3.5" />
                           </Button>
                         </Can>
-                        <Can menu={MENU} action="delete">
+                        <Can code="Inventory.Delete">
                           <Button
                             type="button"
                             variant="ghost"
@@ -406,7 +404,7 @@ export function InventoryCategoriesPage() {
                 <Button type="button" variant="outline" onClick={() => setSubsSnapshot(null)}>
                   {t('common.close', 'Close')}
                 </Button>
-                <Can menu={MENU} action="create">
+                <Can code="Inventory.Create">
                   <Button
                     type="button"
                     onClick={() => {

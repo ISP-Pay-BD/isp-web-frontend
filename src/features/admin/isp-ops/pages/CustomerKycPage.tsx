@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ApiError } from '@/lib/api/client';
+import { useAccessStore } from '@/stores/access-store';
 import { errorMessage, handleApiError } from '@/lib/api/utils/error-handler';
 import { useCustomerKyc, useKycMutations } from '@/features/admin/customers/hooks/use-customer-kyc';
 import { OptionSelect } from '@/features/admin/customers/components/OptionSelect';
@@ -61,6 +62,16 @@ function docTypeLabel(t: Translate, code: string): string {
 const STATUS_FILTERS = ['all', 'pending', 'verified', 'rejected'] as const;
 
 export function CustomerKycPage() {
+  const t = useTranslations();
+  // The backend refuses KYC to employee logins, whatever their codes.
+  const employee = useAccessStore((s) => s.portal === 'employee');
+  if (employee) {
+    return <EmptyState variant="error" title={t('admin.ops.kyc.employeeRefused', 'KYC documents are not available to employee accounts')} />;
+  }
+  return <KycVault />;
+}
+
+function KycVault() {
   const t = useTranslations();
   const params = useParams<{ id: string }>();
   const customerId = params.id ?? '';
@@ -167,7 +178,7 @@ export function CustomerKycPage() {
               >
                 <Download className="h-3.5 w-3.5" />
               </Button>
-              <Can menu="customer" action="update">
+              <Can code="Customers.Edit">
                 {doc.status !== 'verified' && (
                   <Button size="sm" variant="outline" disabled={m.review.isPending} onClick={() => m.review.mutate({ docId: doc.id, status: 'verified' })}>
                     {t('admin.ops.kyc.verify', 'Verify')}
@@ -187,7 +198,7 @@ export function CustomerKycPage() {
                   </Button>
                 )}
               </Can>
-              <Can menu="customer" action="delete">
+              <Can code="Customers.Delete">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -246,7 +257,7 @@ export function CustomerKycPage() {
         ]}
       />
 
-      <Can menu="customer" action="update">
+      <Can code="Customers.Edit">
         <Card className="border-border/60">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">{t('admin.ops.kyc.uploadTitle', 'Upload document')}</CardTitle>

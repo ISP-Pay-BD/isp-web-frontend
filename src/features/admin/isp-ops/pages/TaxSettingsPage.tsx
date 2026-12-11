@@ -49,6 +49,8 @@ import {
   type TaxMode,
 } from '../hooks/use-billing-config';
 import { taxSettingsSchema, type TaxSettingsValues } from '../schemas/crm-ops.schema';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 type FormState = TaxSettingsValues;
 
@@ -66,6 +68,7 @@ export function TaxSettingsPage() {
   const { t, te } = useLocale();
   const { data: tax, isLoading, isError, error, refetch } = useTaxConfig();
   const save = useSaveTaxConfig();
+  const canEdit = useCan()('Tax.Edit');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [calcBase, setCalcBase] = useState('');
   const {
@@ -164,13 +167,15 @@ export function TaxSettingsPage() {
           { label: t('admin.ops.tax.crumb', 'Tax / VAT') },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => openSheet(tax)}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
-          >
-            <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.tax.editSettings', 'Edit Settings')}
-          </Button>
+          <Can code="Tax.Edit">
+            <Button
+              size="sm"
+              onClick={() => openSheet(tax)}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5 shadow-sm"
+            >
+              <Sliders className="h-3.5 w-3.5" /> {t('admin.ops.tax.editSettings', 'Edit Settings')}
+            </Button>
+          </Can>
         }
       />
 
@@ -194,7 +199,7 @@ export function TaxSettingsPage() {
             <button
               type="button"
               onClick={handleToggleEnabled}
-              disabled={save.isPending}
+              disabled={save.isPending || !canEdit}
               className={cn(
                 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition',
                 tax.enabled
@@ -207,7 +212,7 @@ export function TaxSettingsPage() {
             </button>
           </div>
           <div className="mt-2 text-xs text-muted-foreground">
-            {tax.enabled ? t('admin.ops.tax.clickDisable', 'Click to disable') : t('admin.ops.tax.clickEnable', 'Click to enable')}
+            {canEdit && (tax.enabled ? t('admin.ops.tax.clickDisable', 'Click to disable') : t('admin.ops.tax.clickEnable', 'Click to enable'))}
           </div>
         </Card>
 
@@ -328,14 +333,16 @@ export function TaxSettingsPage() {
                   <td className="py-3.5 px-4 font-bold text-foreground text-sm">{row.label}</td>
                   <td className="py-3.5 px-3 font-mono text-foreground break-words">{row.value}</td>
                   <td className="py-3.5 px-3 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openSheet(tax)}
-                      className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
-                    >
-                      <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                    </Button>
+                    <Can code="Tax.Edit">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openSheet(tax)}
+                        className="h-8 px-2 text-xs font-medium text-primary hover:bg-primary/10 gap-1"
+                      >
+                        <Sliders className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                      </Button>
+                    </Can>
                   </td>
                 </tr>
               ))}

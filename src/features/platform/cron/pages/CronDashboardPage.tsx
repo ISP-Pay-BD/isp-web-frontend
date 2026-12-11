@@ -12,6 +12,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { useCronActions, useCronStatus } from '../hooks/use-cron';
 import { CronJobsTable } from '../components/CronJobsTable';
 import { LoadErrorState } from '@/features/platform/shared/components/LoadErrorState';
+import { Can } from '@/lib/permissions';
 
 export function CronDashboardPage() {
   const t = useTranslations();
@@ -37,15 +38,17 @@ export function CronDashboardPage() {
               <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
               {t('platform.cron.refresh', 'Refresh')}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setConfirmReset(true)}
-              disabled={reset.isPending}
-            >
-              <Unlock className="mr-1.5 h-4 w-4" />
-              {t('platform.cron.resetLocks', 'Reset locks')}
-            </Button>
+            <Can code="Platform.Crons.Manage">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmReset(true)}
+                disabled={reset.isPending}
+              >
+                <Unlock className="mr-1.5 h-4 w-4" />
+                {t('platform.cron.resetLocks', 'Reset locks')}
+              </Button>
+            </Can>
           </div>
         ) : null
       }

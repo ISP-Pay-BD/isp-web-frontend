@@ -1,7 +1,18 @@
 'use client';
 
 import type { Dispatch, SetStateAction } from 'react';
-import { Activity, Radio, RefreshCw, Signal, ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react';
+import {
+  Activity,
+  Radio,
+  RefreshCw,
+  Signal,
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  ExternalLink,
+} from 'lucide-react';
+import { routerPanelUrl } from '@/features/admin/remote-access/types';
 import type { CustomerDetail, CustomerOnu, CustomerSession, CustomerUsageDay } from '../../types';
 import { Can } from '@/components/shared/Can';
 import { Button } from '@/components/ui/button';
@@ -35,6 +46,7 @@ export function PppoeAccountCard({
   setShowPppoePassword,
   actions,
 }: PppoeAccountCardProps) {
+  const routerUrl = routerPanelUrl(framedIp);
   const t = useTranslations();
   return (
     <Card className="border-border/70 bg-card/60 backdrop-blur-md">
@@ -44,7 +56,7 @@ export function PppoeAccountCard({
             <Radio className="text-primary h-4 w-4" />
             {t('admin.customers.detail.pppoeAccount', 'MikroTik PPPoE Account')}
           </CardTitle>
-          <Can menu="customer" action="update_conn">
+          <Can code="Customers.ChangeStatus">
             <div className="flex items-center gap-2">
               <span className="text-muted-foreground text-xs">
                 {connected
@@ -97,11 +109,7 @@ export function PppoeAccountCard({
                   }
                   className="text-muted-foreground hover:text-foreground"
                 >
-                  {showPppoePassword ? (
-                    <EyeOff className="h-3 w-3" />
-                  ) : (
-                    <Eye className="h-3 w-3" />
-                  )}
+                  {showPppoePassword ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                 </button>
               )}
             </div>
@@ -135,6 +143,18 @@ export function PppoeAccountCard({
             <span className="text-foreground mt-0.5 block truncate font-mono text-xs font-semibold">
               {dash(framedIp)}
             </span>
+            {routerUrl ? (
+              // The customer's own router, reachable from the ISP network.
+              <a
+                href={routerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary mt-1 inline-flex items-center gap-1 text-xs font-medium hover:underline"
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden />
+                {t('admin.customers.detail.openRouter', 'Open Router')}
+              </a>
+            ) : null}
           </div>
 
           <div className="border-border/60 bg-muted/20 rounded-lg border p-2.5">
@@ -158,16 +178,18 @@ export function PppoeAccountCard({
               {live ? dash(live.uptime) : dash(pppoe?.lastLoggedOut)}
             </strong>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={actions.kick.isPending}
-            onClick={() => actions.kick.mutate(customer.id)}
-            className="h-7 border-amber-500/30 text-xs text-amber-400 hover:bg-amber-500/10"
-          >
-            <RefreshCw className="mr-1 h-3 w-3" />{' '}
-            {t('admin.customers.detail.kickSession', 'Kick Session')}
-          </Button>
+          <Can code="Customers.Edit">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={actions.kick.isPending}
+              onClick={() => actions.kick.mutate(customer.id)}
+              className="h-7 border-amber-500/30 text-xs text-amber-400 hover:bg-amber-500/10"
+            >
+              <RefreshCw className="mr-1 h-3 w-3" />{' '}
+              {t('admin.customers.detail.kickSession', 'Kick Session')}
+            </Button>
+          </Can>
         </div>
       </CardContent>
     </Card>
@@ -194,26 +216,15 @@ export function OnuDiagnosticCard({ onu }: { onu: CustomerOnu }) {
         <div className="grid grid-cols-2 gap-3 text-xs">
           {(
             [
-              [
-                'oltName',
-                t('admin.customers.detail.onuOltName', 'OLT Name'),
-                onu.oltName,
-              ],
+              ['oltName', t('admin.customers.detail.onuOltName', 'OLT Name'), onu.oltName],
               ['onuId', t('admin.customers.detail.onuId', 'ONU ID'), onu.onuId],
               ['rx', t('admin.customers.detail.onuRx', 'RX Optical Signal'), onu.rx],
               ['mac', t('admin.customers.detail.onuMac', 'ONU MAC'), onu.mac],
               ['reason', t('admin.customers.detail.onuReason', 'Reason'), onu.reason],
-              [
-                'lastSeen',
-                t('admin.customers.detail.onuLastSeen', 'Last Seen'),
-                onu.lastSeen,
-              ],
+              ['lastSeen', t('admin.customers.detail.onuLastSeen', 'Last Seen'), onu.lastSeen],
             ] as const
           ).map(([key, label, value]) => (
-            <div
-              key={key}
-              className="border-border/60 bg-muted/20 rounded-lg border p-2.5"
-            >
+            <div key={key} className="border-border/60 bg-muted/20 rounded-lg border p-2.5">
               <span className="text-muted-foreground block text-xs">{label}</span>
               <span className="text-foreground mt-0.5 block truncate font-mono text-xs font-semibold">
                 {dash(value)}
@@ -243,7 +254,11 @@ interface BandwidthHistoryCardProps {
 }
 
 /** Bandwidth usage history card (rendered only when there is usage). */
-export function BandwidthHistoryCard({ bandwidthUsage, bwToday, totalBw }: BandwidthHistoryCardProps) {
+export function BandwidthHistoryCard({
+  bandwidthUsage,
+  bwToday,
+  totalBw,
+}: BandwidthHistoryCardProps) {
   const t = useTranslations();
   return (
     <Card className="border-border/70 bg-card/60 backdrop-blur-md">
@@ -294,9 +309,7 @@ export function BandwidthHistoryCard({ bandwidthUsage, bwToday, totalBw }: Bandw
               {t('admin.customers.detail.peakDay', 'Peak Day')}
             </span>
             <div className="text-primary mt-0.5 font-mono text-sm font-bold">
-              {formatBw(
-                Math.max(...bandwidthUsage.map((d) => d.downloadMb + d.uploadMb)),
-              )}
+              {formatBw(Math.max(...bandwidthUsage.map((d) => d.downloadMb + d.uploadMb)))}
             </div>
           </div>
         </div>

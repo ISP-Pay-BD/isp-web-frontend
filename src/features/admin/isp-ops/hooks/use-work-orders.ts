@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { http } from '@/lib/api/client';
 import { num, str } from '@/lib/api/case';
 import { useTranslations } from '@/i18n/locale-context';
+import { fetchStaffTicket } from '@/features/admin/support/hooks/use-support';
 
 /**
  * Work orders = the staff support-ticket desk (GET/POST /v1/staff-tickets…),
@@ -37,7 +38,7 @@ export interface WorkOrderStats {
 }
 
 export interface WorkOrderDetail extends WorkOrder {
-  messages: { sender: string; senderName: string; mine: boolean; msg: string; datetime: string }[];
+  messages: { sender: string; senderName: string; fromCustomer: boolean; mine: boolean; msg: string; datetime: string }[];
   employees: { id: string; name: string }[];
 }
 
@@ -54,7 +55,12 @@ function mapWorkOrder(raw: unknown): WorkOrder {
     subject: str(r.subject),
     category: str(r.category),
     priority: str(r.priority) || 'low',
-    status: status === 'processing' || status === 'closed' ? status : 'opened',
+    status:
+      status === 'processing' || status === 'in_progress' || status === 'pending'
+        ? 'processing'
+        : status === 'closed' || status === 'resolved'
+          ? 'closed'
+          : 'opened',
     viewed: r.viewed === true,
     remarks: str(r.remarks),
     assigneeIds: Array.isArray(r.assignees) ? r.assignees.map((a) => str(a)) : [],
@@ -93,12 +99,12 @@ export function useWorkOrder(id: string | null) {
   return useQuery({
     queryKey: workOrderKeys.detail(id ?? ''),
     queryFn: async ({ signal }): Promise<WorkOrderDetail> => {
-      const r = obj(await http.get<unknown>(`/v1/staff-tickets/${id}`, undefined, signal));
+      const r = obj(await fetchStaffTicket(String(id), signal));
       return {
         ...mapWorkOrder(r),
         messages: (Array.isArray(r.messages) ? r.messages : []).map((m) => {
           const x = obj(m);
-          return { sender: str(x.sender), senderName: str(x.sender_name), mine: x.mine === true, msg: str(x.msg), datetime: str(x.datetime) };
+          return { sender: str(x.sender), senderName: str(x.sender_name), fromCustomer: x.from_customer === true, mine: x.mine === true, msg: str(x.msg), datetime: str(x.datetime) };
         }),
         employees: (Array.isArray(r.employees) ? r.employees : []).map((e) => ({ id: str(obj(e).id), name: str(obj(e).name) })),
       };

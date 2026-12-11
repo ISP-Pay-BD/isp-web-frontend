@@ -52,6 +52,8 @@ import {
 } from '../hooks/use-sms';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { smsParts, type SmsLogRow, type SmsRecipient } from '../types';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 const RECIPIENT_PAGE_SIZE = 20;
 
@@ -90,7 +92,9 @@ export function SmsPage() {
     areaId: selectedArea,
   });
   const batches = useMessageBatches('sms');
-  const logs = useSmsLogs({ page: historyPage, pageSize: historyPageSize, search: historySearch, status: historyStatus });
+  // The history endpoint takes Sms.Send, not Sms.View.
+  const canHistory = useCan()('Sms.Send');
+  const logs = useSmsLogs({ page: historyPage, pageSize: historyPageSize, search: historySearch, status: historyStatus }, canHistory);
 
   const selectedIds = useMemo(() => Object.keys(selected), [selected]);
   const previewIds = targetType === 'specific' ? selectedIds.slice(0, 6) : [];
@@ -643,10 +647,12 @@ export function SmsPage() {
                   >
                     {t('admin.sms.page.clearForm', 'Clear Form')}
                   </Button>
-                  <Button onClick={handleSend} disabled={sendSms.isPending} className="gap-2 bg-primary text-primary-foreground">
-                    <Send className="h-4 w-4" />
-                    {sendSms.isPending ? t('admin.sms.page.dispatching', 'Dispatching...') : t('admin.sms.page.broadcast', 'Broadcast to {n} Recipient(s)', { n: formatCount(targetCount) })}
-                  </Button>
+                  <Can code="Sms.Bulk">
+                    <Button onClick={handleSend} disabled={sendSms.isPending} className="gap-2 bg-primary text-primary-foreground">
+                      <Send className="h-4 w-4" />
+                      {sendSms.isPending ? t('admin.sms.page.dispatching', 'Dispatching...') : t('admin.sms.page.broadcast', 'Broadcast to {n} Recipient(s)', { n: formatCount(targetCount) })}
+                    </Button>
+                  </Can>
                 </div>
               </div>
             </CardContent>
@@ -758,72 +764,74 @@ export function SmsPage() {
       </div>
 
       {/* SMS history */}
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Clock className="h-4 w-4 text-primary" />
-                {t('admin.sms.page.historyTitle', 'Outbound SMS History')}
-              </CardTitle>
-              <CardDescription className="text-xs">{t('admin.sms.page.historyDesc', 'Every SMS sent from this account with the gateway result')}</CardDescription>
+      {canHistory && (
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary" />
+                  {t('admin.sms.page.historyTitle', 'Outbound SMS History')}
+                </CardTitle>
+                <CardDescription className="text-xs">{t('admin.sms.page.historyDesc', 'Every SMS sent from this account with the gateway result')}</CardDescription>
+              </div>
+              <Select
+                items={historyStatusItems}
+                value={historyStatus}
+                onValueChange={(v) => {
+                  if (v) {
+                    setHistoryStatus(v);
+                    setHistoryPage(1);
+                  }
+                }}
+              >
+                <SelectTrigger aria-label={t('admin.sms.page.filterStatus', 'Filter by status')} className="h-9 min-w-[140px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {historyStatusItems.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <Select
-              items={historyStatusItems}
-              value={historyStatus}
-              onValueChange={(v) => {
-                if (v) {
-                  setHistoryStatus(v);
-                  setHistoryPage(1);
-                }
-              }}
-            >
-              <SelectTrigger aria-label={t('admin.sms.page.filterStatus', 'Filter by status')} className="h-9 min-w-[140px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {historyStatusItems.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {logs.isError ? (
-            <EmptyState variant="error" title={t('admin.sms.page.historyFailed', 'Could not load SMS history')} actionLabel={t('common.retry', 'Retry')} onAction={() => logs.refetch()} />
-          ) : (
-            <DataTable urlState
-              columns={historyColumns}
-              data={logs.data?.items ?? []}
-              isLoading={logs.isLoading}
-              getRowId={(row) => row.id}
-              searchKey="sentTo"
-              searchPlaceholder={t('admin.sms.page.historySearch', 'Search by recipient or message...')}
-              emptyTitle={t('admin.sms.page.historyEmpty', 'No SMS sent yet')}
-              emptyDescription={t('admin.sms.page.historyEmptyDesc', 'Messages you send will appear here with their delivery result.')}
-              enableColumnVisibility={false}
-              server={{
-                page: historyPage,
-                pageSize: historyPageSize,
-                total: logs.data?.meta.total ?? 0,
-                onPageChange: setHistoryPage,
-                onPageSizeChange: (size) => {
-                  setHistoryPageSize(size);
-                  setHistoryPage(1);
-                },
-                search: historySearch,
-                onSearchChange: (q) => {
-                  setHistorySearch(q);
-                  setHistoryPage(1);
-                },
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            {logs.isError ? (
+              <EmptyState variant="error" title={t('admin.sms.page.historyFailed', 'Could not load SMS history')} actionLabel={t('common.retry', 'Retry')} onAction={() => logs.refetch()} />
+            ) : (
+              <DataTable urlState
+                columns={historyColumns}
+                data={logs.data?.items ?? []}
+                isLoading={logs.isLoading}
+                getRowId={(row) => row.id}
+                searchKey="sentTo"
+                searchPlaceholder={t('admin.sms.page.historySearch', 'Search by recipient or message...')}
+                emptyTitle={t('admin.sms.page.historyEmpty', 'No SMS sent yet')}
+                emptyDescription={t('admin.sms.page.historyEmptyDesc', 'Messages you send will appear here with their delivery result.')}
+                enableColumnVisibility={false}
+                server={{
+                  page: historyPage,
+                  pageSize: historyPageSize,
+                  total: logs.data?.meta.total ?? 0,
+                  onPageChange: setHistoryPage,
+                  onPageSizeChange: (size) => {
+                    setHistoryPageSize(size);
+                    setHistoryPage(1);
+                  },
+                  search: historySearch,
+                  onSearchChange: (q) => {
+                    setHistorySearch(q);
+                    setHistoryPage(1);
+                  },
+                }}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Log Detail Modal */}
       <Dialog open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>

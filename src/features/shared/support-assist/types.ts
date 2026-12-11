@@ -21,17 +21,19 @@ export interface ChatPoll {
   messages: ChatMessage[];
   peerTyping: boolean;
   live: boolean;
-  sessionStatus: 'pending' | 'paired' | 'ended' | 'expired';
+  sessionStatus: 'requested' | 'pending' | 'paired' | 'ended' | 'expired';
   lastId: number;
 }
 
 export interface CustomerRemoteSession {
   id: number;
-  status: 'pending' | 'paired' | 'ended' | 'expired';
+  status: 'requested' | 'pending' | 'paired' | 'ended' | 'expired';
   live: boolean;
   routerUrl: string;
   note: string | null;
   staffName: string | null;
+  /** Staff member who opened the router last. */
+  viewerName?: string | null;
   pairExpiresAt: string;
   expiresAt: string | null;
   pairedAt: string | null;
@@ -181,7 +183,7 @@ export function takenAction(run: FixWifiRun, action: FixAction): RunAction | und
 
 /** Seconds until the pairing window (pending) or the session (paired) closes. */
 export function sessionSecondsLeft(s: CustomerRemoteSession, now = Date.now()): number {
-  const deadline = s.status === 'pending' ? utcMs(s.pairExpiresAt) : utcMs(s.expiresAt);
+  const deadline = s.status === 'paired' ? utcMs(s.expiresAt) : utcMs(s.pairExpiresAt);
   if (deadline == null || !s.live) return 0;
   return Math.max(0, Math.floor((deadline - now) / 1000));
 }

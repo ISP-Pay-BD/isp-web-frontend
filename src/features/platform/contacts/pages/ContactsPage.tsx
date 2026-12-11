@@ -15,11 +15,13 @@ import { Search, Mail, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PlatformContact } from '@/features/platform/types';
 import { useTranslations } from '@/i18n/locale-context';
+import { useCan } from '@/lib/permissions';
 
 const STATUS_OPTIONS: PlatformContact['status'][] = ['new', 'contacted', 'qualified', 'won', 'lost'];
 const PER_PAGE = 20;
 
 export function ContactsPage() {
+  const canManage = useCan()('Platform.Content.Manage');
   const t = useTranslations();
   const statusLabel = (s: PlatformContact['status']) => t(`platform.contacts.list.status.${s}`, s);
   const statusItems = Object.fromEntries(STATUS_OPTIONS.map((s) => [s, statusLabel(s)]));
@@ -184,7 +186,7 @@ export function ContactsPage() {
                   <Select
                     value={c.status}
                     items={statusItems}
-                    disabled={statusMutation.isPending}
+                    disabled={!canManage || statusMutation.isPending}
                     onValueChange={(value) => statusMutation.mutate({ id: c.id, status: value as PlatformContact['status'] })}
                   >
                     <SelectTrigger aria-label={t('platform.contacts.list.contactStatus', 'Contact status')} className="h-8 w-fit min-w-[130px] capitalize shrink-0 text-xs font-semibold">

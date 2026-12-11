@@ -21,6 +21,7 @@ import { AddonKpiGrid } from '../components/addons/AddonKpiGrid';
 import { AddonFilterToolbar } from '../components/addons/AddonFilterToolbar';
 import { AddonProductCard } from '../components/addons/AddonProductCard';
 import { AddonInspectorSheet } from '../components/addons/AddonInspectorSheet';
+import { Can } from '@/components/shared/Can';
 
 export function AddonsPage() {
   const t = useTranslations();
@@ -114,10 +115,12 @@ export function AddonsPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.ops.addons.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
-              <Plus className="h-4 w-4" />
-              {t('admin.ops.addons.newAddon', 'New Add-on')}
-            </Button>
+            <Can code="Services.Manage">
+              <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
+                <Plus className="h-4 w-4" />
+                {t('admin.ops.addons.newAddon', 'New Add-on')}
+              </Button>
+            </Can>
           </div>
         }
       />

@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/components/shared';
 
 const titleCase = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
@@ -196,15 +197,21 @@ export function BtrcReportPage() {
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => exportAs('pdf')} disabled={!!exporting} className="text-xs h-8">
-              {exporting === 'pdf' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Printer className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />} PDF
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => exportAs('excel')} disabled={!!exporting} className="text-xs h-8">
-              {exporting === 'excel' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />} Excel
-            </Button>
-            <Button size="sm" onClick={() => exportAs('csv')} disabled={!!exporting} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5">
-              {exporting === 'csv' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} CSV
-            </Button>
+            <Can code="Reports.Export">
+              <Button variant="outline" size="sm" onClick={() => exportAs('pdf')} disabled={!!exporting} className="text-xs h-8">
+                {exporting === 'pdf' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Printer className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />} PDF
+              </Button>
+            </Can>
+            <Can code="Reports.Export">
+              <Button variant="outline" size="sm" onClick={() => exportAs('excel')} disabled={!!exporting} className="text-xs h-8">
+                {exporting === 'excel' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />} Excel
+              </Button>
+            </Can>
+            <Can code="Reports.Export">
+              <Button size="sm" onClick={() => exportAs('csv')} disabled={!!exporting} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5">
+                {exporting === 'csv' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} CSV
+              </Button>
+            </Can>
           </div>
         }
       />

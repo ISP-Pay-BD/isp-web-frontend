@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { use, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,7 +25,7 @@ import {
 } from '../lib/ticket-labels';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLocale } from '@/i18n/locale-context';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { toast } from 'sonner';
 
 interface PageProps {
@@ -93,35 +94,37 @@ export function CustomerTicketDetailPage({ params }: PageProps) {
   };
 
   const replyForm = (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-2">
-      {ticket.status === 'closed' ? (
-        <p className="text-muted-foreground text-sm">
-          {t('customer.ticket.closedNote', 'This ticket is closed — replying adds to the thread.')}
-        </p>
-      ) : null}
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <label htmlFor="reply" className="sr-only">
-            {t('customer.ticket.replyLabel', 'Your reply')}
-          </label>
-          <Textarea
-            id="reply"
-            rows={1}
-            placeholder={t('customer.ticket.replyPlaceholder', 'Type your message…')}
-            aria-invalid={Boolean(errors.message)}
-            className="max-h-40 min-h-11 resize-none md:min-h-20"
-            {...register('message')}
-          />
+    <Can code="Portal.Tickets.Reply">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-2">
+        {ticket.status === 'closed' ? (
+          <p className="text-muted-foreground text-sm">
+            {t('customer.ticket.closedNote', 'This ticket is closed — replying adds to the thread.')}
+          </p>
+        ) : null}
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="reply" className="sr-only">
+              {t('customer.ticket.replyLabel', 'Your reply')}
+            </label>
+            <Textarea
+              id="reply"
+              rows={1}
+              placeholder={t('customer.ticket.replyPlaceholder', 'Type your message…')}
+              aria-invalid={Boolean(errors.message)}
+              className="max-h-40 min-h-11 resize-none md:min-h-20"
+              {...register('message')}
+            />
+          </div>
+          <Button type="submit" disabled={replyMutation.isPending} className="h-11 shrink-0 gap-2 px-3 font-semibold md:px-4">
+            {replyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <span className="sr-only md:not-sr-only">
+              {replyMutation.isPending ? t('customer.ticket.sending', 'Sending…') : t('customer.ticket.send', 'Send reply')}
+            </span>
+          </Button>
         </div>
-        <Button type="submit" disabled={replyMutation.isPending} className="h-11 shrink-0 gap-2 px-3 font-semibold md:px-4">
-          {replyMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          <span className="sr-only md:not-sr-only">
-            {replyMutation.isPending ? t('customer.ticket.sending', 'Sending…') : t('customer.ticket.send', 'Send reply')}
-          </span>
-        </Button>
-      </div>
-      {errors.message && <p className="text-destructive text-sm">{te(errors.message.message ?? '')}</p>}
-    </form>
+        {errors.message && <p className="text-destructive text-sm">{te(errors.message.message ?? '')}</p>}
+      </form>
+    </Can>
   );
 
   return (
@@ -176,7 +179,7 @@ export function CustomerTicketDetailPage({ params }: PageProps) {
                             ? t('customer.ticket.supportTeam', 'Support team')
                             : msg.senderName}
                       </span>
-                      <span>{msg.sentAt}</span>
+                      <span>{formatDateTime(msg.sentAt)}</span>
                     </div>
                     <div
                       className={cn(

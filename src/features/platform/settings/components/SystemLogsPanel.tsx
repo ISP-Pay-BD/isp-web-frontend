@@ -14,6 +14,7 @@ import { formatCount } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
 import { systemApi } from '../api/system.api';
+import { Can } from '@/lib/permissions';
 
 const LEVELS = ['ALL', 'ERROR', 'CRITICAL', 'WARNING', 'INFO', 'DEBUG'] as const;
 const LEVEL_TONE: Record<string, Tone> = {
@@ -61,9 +62,11 @@ export function SystemLogsPanel() {
           <Button size="sm" variant="outline" disabled={!current || download.isPending} onClick={() => download.mutate()}>
             <Download className="mr-1.5 h-3.5 w-3.5" /> {t('platform.system.logs.download', 'Download')}
           </Button>
-          <Button size="sm" variant="outline" disabled={!current || clear.isPending} onClick={() => setConfirmClear(true)}>
-            <Eraser className="mr-1.5 h-3.5 w-3.5" /> {t('platform.system.logs.clear', 'Clear')}
-          </Button>
+          <Can code="Platform.Monitor.Manage">
+            <Button size="sm" variant="outline" disabled={!current || clear.isPending} onClick={() => setConfirmClear(true)}>
+              <Eraser className="mr-1.5 h-3.5 w-3.5" /> {t('platform.system.logs.clear', 'Clear')}
+            </Button>
+          </Can>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">

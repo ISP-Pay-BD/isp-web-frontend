@@ -113,7 +113,7 @@ export function RecycleBinPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1.5">
-            <Can menu="recycle_bin" action="restore">
+            <Can code="RecycleBin.Restore">
               <Button
                 variant="outline"
                 size="sm"
@@ -124,7 +124,7 @@ export function RecycleBinPage() {
                 {t('admin.recycleBin.page.restore', 'Restore')}
               </Button>
             </Can>
-            <Can menu="recycle_bin" action="delete_forever">
+            <Can code="RecycleBin.DeleteForever">
               <Button
                 variant="ghost"
                 size="sm"
@@ -199,7 +199,7 @@ export function RecycleBinPage() {
               {t('admin.recycleBin.page.refresh', 'Refresh')}
             </Button>
             {binTotal > 0 && (
-              <Can menu="recycle_bin" action="empty">
+              <Can code="RecycleBin.Empty">
                 <Button
                   variant="outline"
                   size="sm"

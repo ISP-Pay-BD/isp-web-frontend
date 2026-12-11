@@ -114,7 +114,7 @@ export function ManageCategoriesDialog({
           <DialogDescription>{copy.categoriesDesc}</DialogDescription>
         </DialogHeader>
 
-        <Can menu="accounting" action="create">
+        <Can code="Accounting.Create">
           <form onSubmit={addForm.handleSubmit(add)} noValidate className="space-y-1">
             <div className="flex items-center gap-2">
               <Input
@@ -211,7 +211,7 @@ export function ManageCategoriesDialog({
                   <>
                     <span className="text-foreground truncate text-xs font-medium">{c.name}</span>
                     <div className="flex shrink-0 items-center gap-1">
-                      <Can menu="accounting" action="update">
+                      <Can code="Accounting.Edit">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -222,7 +222,7 @@ export function ManageCategoriesDialog({
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       </Can>
-                      <Can menu="accounting" action="delete">
+                      <Can code="Accounting.Delete">
                         <Button
                           variant="ghost"
                           size="icon"

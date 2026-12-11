@@ -74,7 +74,7 @@ export function InvoiceDetailPage() {
               <Receipt className="mr-1.5 h-3.5 w-3.5" /> {t('admin.ops.invoiceDetail.posSlip', 'POS slip')}
             </Button>
           {inv.customer ? (
-            <Can menu="sms_message" action="create">
+            <Can code="Sms.Bulk">
               <Button
                 variant="outline"
                 size="sm"
@@ -87,7 +87,7 @@ export function InvoiceDetailPage() {
             </Can>
           ) : null}
           {inv.status === 'pending' && inv.userType === 'user' ? (
-            <Can menu="customer_payment" action="update">
+            <Can code="Payments.Edit">
               <Button
                 size="sm"
                 variant="outline"

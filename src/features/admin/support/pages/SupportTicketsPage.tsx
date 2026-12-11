@@ -182,7 +182,7 @@ export function SupportTicketsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Can menu="support" action="read">
+            <Can code="Tickets.View">
               <Link
                 href={`/admin/support/${row.original.id}`}
                 className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'h-8 text-xs gap-1 text-primary hover:bg-primary/10')}
@@ -245,10 +245,12 @@ export function SupportTicketsPage() {
           { label: 'Support Tickets' },
         ]}
         actions={
-          <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setCreateModalOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t('admin.support.create', 'Create Ticket')}
-          </Button>
+          <Can code="Tickets.Create">
+            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setCreateModalOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t('admin.support.create', 'Create Ticket')}
+            </Button>
+          </Can>
         }
       />
 
@@ -337,10 +339,12 @@ export function SupportTicketsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.support.new', 'New Ticket')}
-              </Button>
+              <Can code="Tickets.Create">
+                <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.support.new', 'New Ticket')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

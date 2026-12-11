@@ -22,6 +22,8 @@ import {
 import type { CustomerDetail } from '../../types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Can } from '@/components/shared/Can';
+import { useIsPopScoped } from '@/lib/permissions/can';
+import { useAccessStore } from '@/stores/access-store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -65,6 +67,9 @@ interface CustomerDetailHeroProps {
 /** Main profile hero banner: identity, status badges and the quick actions ribbon. */
 export function CustomerDetailHero({ customer, pppoe, actions }: CustomerDetailHeroProps) {
   const t = useTranslations();
+  const popScoped = useIsPopScoped();
+  // The backend refuses KYC to employee logins.
+  const employee = useAccessStore((s) => s.portal === 'employee');
   return (
     <PageHero>
       <div className="border-border/70 from-card/95 via-card/70 to-card/40 relative overflow-hidden rounded-2xl border bg-gradient-to-br p-6 shadow-lg backdrop-blur-xl">
@@ -145,14 +150,16 @@ export function CustomerDetailHero({ customer, pppoe, actions }: CustomerDetailH
 
           {/* Quick Actions Ribbon */}
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/25 gap-1.5 text-xs font-semibold shadow-md"
-              render={<Link href={`/admin/customer-payments/new?customerId=${customer.id}`} />}
-            >
-              <Zap className="h-3.5 w-3.5" />{' '}
-              {t('admin.customers.detail.rechargeLine', 'Recharge Line')}
-            </Button>
+            <Can code="Payments.Collect">
+              <Button
+                size="sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/25 gap-1.5 text-xs font-semibold shadow-md"
+                render={<Link href={`/admin/customer-payments/new?customerId=${customer.id}`} />}
+              >
+                <Zap className="h-3.5 w-3.5" />{' '}
+                {t('admin.customers.detail.rechargeLine', 'Recharge Line')}
+              </Button>
+            </Can>
 
             <Button
               size="sm"
@@ -169,7 +176,7 @@ export function CustomerDetailHero({ customer, pppoe, actions }: CustomerDetailH
                 : t('admin.customers.detail.checkPing', 'Check Ping')}
             </Button>
 
-            <Can menu="customer" action="update">
+            <Can code="Customers.Edit">
               <Button
                 size="sm"
                 variant="outline"
@@ -181,7 +188,7 @@ export function CustomerDetailHero({ customer, pppoe, actions }: CustomerDetailH
               </Button>
             </Can>
 
-            <Can menu="customer" action="update_subscription">
+            <Can code="Customers.ChangePackage">
               <Button
                 size="sm"
                 variant="outline"
@@ -217,29 +224,37 @@ export function CustomerDetailHero({ customer, pppoe, actions }: CustomerDetailH
                   <Shield className="text-primary h-3.5 w-3.5" />{' '}
                   {t('admin.customers.detail.macBinding', 'MAC Binding')}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-xs"
-                  render={<Link href={`/admin/customers/${customer.id}/kyc`} />}
-                >
-                  <BadgeCheck className="h-3.5 w-3.5 text-emerald-500" />{' '}
-                  {t('admin.customers.detail.kycDocs', 'KYC Documents')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-xs"
-                  disabled={actions.kick.isPending}
-                  onClick={() => actions.kick.mutate(customer.id)}
-                >
-                  <RefreshCw className="h-3.5 w-3.5 text-amber-400" />{' '}
-                  {t('admin.customers.detail.kickSession', 'Kick Session')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2 text-xs"
-                  disabled={actions.syncPppoe.isPending}
-                  onClick={() => actions.syncPppoe.mutate(customer.id)}
-                >
-                  <Key className="h-3.5 w-3.5 text-amber-500" />{' '}
-                  {t('admin.customers.detail.syncPppoeId', 'Sync PPPoE ID')}
-                </DropdownMenuItem>
+                {!employee && (
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    render={<Link href={`/admin/customers/${customer.id}/kyc`} />}
+                  >
+                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-500" />{' '}
+                    {t('admin.customers.detail.kycDocs', 'KYC Documents')}
+                  </DropdownMenuItem>
+                )}
+                <Can code="Customers.Edit">
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 text-xs"
+                    disabled={actions.kick.isPending}
+                    onClick={() => actions.kick.mutate(customer.id)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 text-amber-400" />{' '}
+                    {t('admin.customers.detail.kickSession', 'Kick Session')}
+                  </DropdownMenuItem>
+                </Can>
+                {!popScoped && (
+                  <Can code="Customers.Edit">
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 text-xs"
+                      disabled={actions.syncPppoe.isPending}
+                      onClick={() => actions.syncPppoe.mutate(customer.id)}
+                    >
+                      <Key className="h-3.5 w-3.5 text-amber-500" />{' '}
+                      {t('admin.customers.detail.syncPppoeId', 'Sync PPPoE ID')}
+                    </DropdownMenuItem>
+                  </Can>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer gap-2 text-xs"

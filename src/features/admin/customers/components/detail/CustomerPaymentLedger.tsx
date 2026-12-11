@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTranslations } from '@/i18n/locale-context';
 import { customerStatusLabel } from '../../lib/labels';
 import { ymd } from './detail-format';
+import { Can } from '@/components/shared/Can';
 
 /** Bottom full-width payments ledger. */
 export function CustomerPaymentLedger({ customer, payments }: { customer: CustomerDetail; payments: CustomerPayment[] }) {
@@ -47,14 +48,16 @@ export function CustomerPaymentLedger({ customer, payments }: { customer: Custom
                 ` · ${t('admin.customers.detail.showingLatest', 'showing the latest {n}', { n: payments.length })}`}
             </CardDescription>
           </div>
-          <Button
-            size="sm"
-            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold"
-            render={<Link href={`/admin/customer-payments/new?customerId=${customer.id}`} />}
-          >
-            <CreditCard className="h-3.5 w-3.5" />{' '}
-            {t('admin.customers.detail.recordPayment', 'Record Payment')}
-          </Button>
+          <Can code="Payments.Collect">
+            <Button
+              size="sm"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold"
+              render={<Link href={`/admin/customer-payments/new?customerId=${customer.id}`} />}
+            >
+              <CreditCard className="h-3.5 w-3.5" />{' '}
+              {t('admin.customers.detail.recordPayment', 'Record Payment')}
+            </Button>
+          </Can>
         </div>
       </CardHeader>
       <CardContent className="pt-2">

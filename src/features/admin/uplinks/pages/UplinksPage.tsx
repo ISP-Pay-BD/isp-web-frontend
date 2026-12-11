@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import { Activity, Cable, Plus, RefreshCw, ShieldOff } from 'lucide-react';
 import { PageHeader } from '@/features/admin/shared';
 import { DataTable } from '@/features/shared/data-table';
-import { useRequirePermission } from '@/features/shared/permission';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -27,14 +26,15 @@ import { UplinkFormDialog } from '../components/UplinkFormDialog';
 import { UplinkLogsSheet } from '../components/UplinkLogsSheet';
 import { UplinkStatsStrip } from '../components/UplinkStatsStrip';
 import type { UplinkRow } from '../types';
+import { useCan } from '@/lib/permissions';
 
 export function UplinksPage() {
+  const can = useCan();
   const t = useTranslations();
   const nav = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const routerId = params.get('router_id') ?? '';
-  const { allowed, user } = useRequirePermission('routers', 'read');
 
   const list = useUplinks(routerId || undefined);
   const check = useCheckUplink();
@@ -102,7 +102,7 @@ export function UplinksPage() {
     setFormOpen(true);
   };
 
-  const denied = (user && !allowed) || list.error?.status === 403;
+  const denied = list.error?.status === 403;
   if (denied) {
     return (
       <EmptyState
@@ -129,7 +129,7 @@ export function UplinksPage() {
   }
 
   const createButton = (
-    <Can menu="routers" action="create">
+    <Can code="Routers.Create">
       <Button size="sm" onClick={openCreate}>
         <Plus className="mr-1.5 h-4 w-4" />
         {t('admin.uplinks.add', 'Add uplink')}
@@ -161,28 +161,30 @@ export function UplinksPage() {
               <RefreshCw className={cn('mr-1.5 h-4 w-4', list.isFetching && 'animate-spin')} />
               {t('admin.dashboard.refresh', 'Refresh')}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={checkAll.isPending || list.data.items.length === 0}
-              onClick={() =>
-                checkAll.mutate(undefined, {
-                  onSuccess: (s) =>
-                    toast.success(
-                      t(
-                        'admin.uplinks.toast.checkedAll',
-                        'Checked {total} uplinks: {up} up, {down} down.',
-                        { total: s.total, up: s.up, down: s.down },
+            <Can code="Routers.Test">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={checkAll.isPending || list.data.items.length === 0}
+                onClick={() =>
+                  checkAll.mutate(undefined, {
+                    onSuccess: (s) =>
+                      toast.success(
+                        t(
+                          'admin.uplinks.toast.checkedAll',
+                          'Checked {total} uplinks: {up} up, {down} down.',
+                          { total: s.total, up: s.up, down: s.down },
+                        ),
                       ),
-                    ),
-                })
-              }
-            >
-              <Activity className={cn('mr-1.5 h-4 w-4', checkAll.isPending && 'animate-pulse')} />
-              {checkAll.isPending
-                ? t('admin.uplinks.checking', 'Checking...')
-                : t('admin.uplinks.checkAll', 'Check all')}
-            </Button>
+                  })
+                }
+              >
+                <Activity className={cn('mr-1.5 h-4 w-4', checkAll.isPending && 'animate-pulse')} />
+                {checkAll.isPending
+                  ? t('admin.uplinks.checking', 'Checking...')
+                  : t('admin.uplinks.checkAll', 'Check all')}
+              </Button>
+            </Can>
             {createButton}
           </>
         }
@@ -198,7 +200,7 @@ export function UplinksPage() {
             'admin.uplinks.emptyDesc',
             'Add your upstream links (BDIX, cache, IIG) to get an alert the moment one goes down.',
           )}
-          actionLabel={t('admin.uplinks.add', 'Add uplink')}
+          actionLabel={can('Routers.Create') ? t('admin.uplinks.add', 'Add uplink') : undefined}
           onAction={openCreate}
         />
       ) : (

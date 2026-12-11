@@ -41,8 +41,10 @@ import {
 } from '@/features/admin/sms/hooks/use-sms';
 import { smsParts, type SmsTemplateRow } from '@/features/admin/sms/types';
 import { useTranslations } from '@/i18n/locale-context';
+import { useCan } from '@/lib/permissions';
 
 export function SmsTemplatesPage() {
+  const can = useCan();
   const t = useTranslations();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -200,7 +202,7 @@ export function SmsTemplatesPage() {
             </Button>
             {row.original.editable && (
               <>
-                <Can menu="sms_template" action="update">
+                <Can code="Sms.Templates">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -212,7 +214,7 @@ export function SmsTemplatesPage() {
                     <Edit className="h-4 w-4" />
                   </Button>
                 </Can>
-                <Can menu="sms_template" action="delete">
+                <Can code="Sms.Templates">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -246,7 +248,7 @@ export function SmsTemplatesPage() {
   }
 
   const activeEventsCount = eventRows.filter((e) => e.enabled).length;
-  const canEditEvents = events.data?.canEdit ?? false;
+  const canEditEvents = can('Sms.Templates') && (events.data?.canEdit ?? false);
 
   return (
     <div className="space-y-6">
@@ -259,7 +261,7 @@ export function SmsTemplatesPage() {
           { label: t('admin.smsTemplates.page.crumbTemplates', 'Templates & Triggers') },
         ]}
         actions={
-          <Can menu="sms_template" action="create">
+          <Can code="Sms.Templates">
             <Button onClick={handleOpenAddModal} className="gap-1.5 bg-primary text-primary-foreground">
               <Plus className="h-4 w-4" />
               {t('admin.smsTemplates.page.addTemplate', 'Add Template')}
@@ -324,7 +326,7 @@ export function SmsTemplatesPage() {
                   },
                 }}
                 toolbarActions={
-                  <Can menu="sms_template" action="create">
+                  <Can code="Sms.Templates">
                     <Button size="sm" onClick={handleOpenAddModal} className="gap-1.5">
                       <Plus className="h-4 w-4" />
                       {t('admin.smsTemplates.page.addTemplate', 'Add Template')}
@@ -531,10 +533,12 @@ export function SmsTemplatesPage() {
               {t('common.close', 'Close')}
             </Button>
             {previewTemplate && (
-              <Button onClick={handleTestDispatch} disabled={testSms.isPending} className="gap-1.5 bg-primary text-primary-foreground">
-                <Send className="h-4 w-4" />
-                {testSms.isPending ? t('admin.smsTemplates.page.sending', 'Sending…') : t('admin.smsTemplates.page.sendTest', 'Send Test SMS')}
-              </Button>
+              <Can code="Sms.Send">
+                <Button onClick={handleTestDispatch} disabled={testSms.isPending} className="gap-1.5 bg-primary text-primary-foreground">
+                  <Send className="h-4 w-4" />
+                  {testSms.isPending ? t('admin.smsTemplates.page.sending', 'Sending…') : t('admin.smsTemplates.page.sendTest', 'Send Test SMS')}
+                </Button>
+              </Can>
             )}
           </DialogFooter>
         </DialogContent>

@@ -15,6 +15,8 @@ export {
   formatDateTime,
   formatDateIso,
   formatRelativeDays,
+  utcToLocal,
+  localToUtc,
 } from './date';
 
 export {

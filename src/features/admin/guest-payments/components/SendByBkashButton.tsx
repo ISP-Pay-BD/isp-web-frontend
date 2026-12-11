@@ -1,5 +1,6 @@
 'use client';
 
+import { useCan } from '@/lib/permissions';
 import { toast } from 'sonner';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,8 @@ import { useSendPayout } from '../hooks/useGuestPayments';
 export function SendByBkashButton({ payoutId }: { payoutId: number }) {
   const { t } = useLocale();
   const send = useSendPayout();
+  const canSend = useCan()('GuestPayouts.SendNow');
+  if (!canSend) return null;
   return (
     <Button
       variant="ghost"

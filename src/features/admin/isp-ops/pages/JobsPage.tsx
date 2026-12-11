@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
@@ -181,32 +182,34 @@ export function JobsPage() {
               <Button variant="ghost" size="sm" onClick={() => setSelectedId(job.id)} className="h-8 gap-1 px-2 text-xs font-medium text-primary hover:bg-primary/10">
                 <Eye className="h-3.5 w-3.5" /> {t('admin.ops.jobs.details', 'Details')}
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label={t('admin.ops.jobs.changeStatus', 'Change status')}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none"
-                >
-                  <MoreVertical className="h-4 w-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 text-xs">
-                  <DropdownMenuLabel>{t('admin.customerPayments.list.colStatus', 'Status')}</DropdownMenuLabel>
-                  {job.status !== 'processing' && (
-                    <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'processing')}>
-                      <Truck className="mr-2 h-3.5 w-3.5 text-amber-500" /> {t('admin.ops.jobs.markInProgress', 'Mark In Progress')}
-                    </DropdownMenuItem>
-                  )}
-                  {job.status !== 'closed' && (
-                    <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'closed')}>
-                      <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-500" /> {t('admin.ops.jobs.markCompleted', 'Mark Completed')}
-                    </DropdownMenuItem>
-                  )}
-                  {job.status !== 'opened' && (
-                    <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'opened')}>
-                      <RotateCcw className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.jobs.reopen', 'Reopen')}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Can code="Tickets.Close">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label={t('admin.ops.jobs.changeStatus', 'Change status')}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52 text-xs">
+                    <DropdownMenuLabel>{t('admin.customerPayments.list.colStatus', 'Status')}</DropdownMenuLabel>
+                    {job.status !== 'processing' && (
+                      <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'processing')}>
+                        <Truck className="mr-2 h-3.5 w-3.5 text-amber-500" /> {t('admin.ops.jobs.markInProgress', 'Mark In Progress')}
+                      </DropdownMenuItem>
+                    )}
+                    {job.status !== 'closed' && (
+                      <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'closed')}>
+                        <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-500" /> {t('admin.ops.jobs.markCompleted', 'Mark Completed')}
+                      </DropdownMenuItem>
+                    )}
+                    {job.status !== 'opened' && (
+                      <DropdownMenuItem disabled={setStatus.isPending} onClick={() => changeStatus(job.id, 'opened')}>
+                        <RotateCcw className="mr-2 h-3.5 w-3.5" /> {t('admin.ops.jobs.reopen', 'Reopen')}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Can>
             </div>
           );
         },
@@ -375,14 +378,16 @@ export function JobsPage() {
                           placeholder={t('admin.ops.jobs.selectEmployee', 'Select employee')}
                           className="h-9 text-xs flex-1"
                         />
-                        <Button
-                          size="sm"
-                          disabled={!assignee || assign.isPending}
-                          onClick={() => assign.mutate({ ids: [selected.id], employeeIds: [assignee] }, { onSuccess: () => setAssignee('') })}
-                          className="h-9 text-xs gap-1.5"
-                        >
-                          <UserCheck className="h-3.5 w-3.5" /> {t('admin.ops.jobs.assign', 'Assign')}
-                        </Button>
+                        <Can code="Tickets.Assign">
+                          <Button
+                            size="sm"
+                            disabled={!assignee || assign.isPending}
+                            onClick={() => assign.mutate({ ids: [selected.id], employeeIds: [assignee] }, { onSuccess: () => setAssignee('') })}
+                            className="h-9 text-xs gap-1.5"
+                          >
+                            <UserCheck className="h-3.5 w-3.5" /> {t('admin.ops.jobs.assign', 'Assign')}
+                          </Button>
+                        </Can>
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">{t('admin.ops.jobs.noEmployees', 'No employees available to assign.')}</p>
@@ -394,8 +399,10 @@ export function JobsPage() {
                       <span className="text-xs font-bold uppercase text-muted-foreground tracking-wider">{t('admin.ops.jobs.latestMessages', 'Latest messages')}</span>
                       {detail.data.messages.slice(-5).map((m, i) => (
                         <div key={i} className="text-xs">
-                          <span className="font-semibold text-foreground">{m.senderName}</span>
-                          <span className="text-muted-foreground font-mono text-xs"> · {m.datetime}</span>
+                          <span className="font-semibold text-foreground">
+                            {m.senderName || (m.fromCustomer ? t('admin.ops.jobs.colCustomer', 'Customer') : t('customer.ticket.supportTeam', 'Support team'))}
+                          </span>
+                          <span className="text-muted-foreground font-mono text-xs"> · {fmtDateTime(m.datetime)}</span>
                           <p className="text-foreground/90 leading-relaxed">{m.msg}</p>
                         </div>
                       ))}
@@ -408,20 +415,24 @@ export function JobsPage() {
               ) : null}
 
               <div className="grid grid-cols-2 gap-2 pt-2">
-                <Button
-                  disabled={selected.status === 'processing' || setStatus.isPending}
-                  onClick={() => changeStatus(selected.id, 'processing')}
-                  className="bg-amber-700 hover:bg-amber-800 text-white text-xs h-9 font-semibold gap-1.5"
-                >
-                  <Truck className="h-3.5 w-3.5" /> {t('admin.ops.jobs.start', 'Start (In Progress)')}
-                </Button>
-                <Button
-                  disabled={selected.status === 'closed' || setStatus.isPending}
-                  onClick={() => changeStatus(selected.id, 'closed')}
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {t('admin.ops.jobs.markCompleted', 'Mark Completed')}
-                </Button>
+                <Can code="Tickets.Close">
+                  <Button
+                    disabled={selected.status === 'processing' || setStatus.isPending}
+                    onClick={() => changeStatus(selected.id, 'processing')}
+                    className="bg-amber-700 hover:bg-amber-800 text-white text-xs h-9 font-semibold gap-1.5"
+                  >
+                    <Truck className="h-3.5 w-3.5" /> {t('admin.ops.jobs.start', 'Start (In Progress)')}
+                  </Button>
+                </Can>
+                <Can code="Tickets.Close">
+                  <Button
+                    disabled={selected.status === 'closed' || setStatus.isPending}
+                    onClick={() => changeStatus(selected.id, 'closed')}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-9 font-semibold gap-1.5"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {t('admin.ops.jobs.markCompleted', 'Mark Completed')}
+                  </Button>
+                </Can>
               </div>
             </>
           )}

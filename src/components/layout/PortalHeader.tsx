@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccessStore } from '@/stores/access-store';
 import { useAuthHydrated } from '@/hooks/use-auth-hydrated';
 import { useThemeCustomizerStore } from '@/stores/theme-store';
 import { CommandPalette } from '@/features/shared/command-palette';
@@ -128,16 +129,8 @@ export function PortalHeader({ portal }: PortalHeaderProps) {
       .toUpperCase()
     : 'U';
 
-  const roleDisplayLabel =
-    user?.role === 'user'
-      ? t('common.role.customer', 'Customer')
-      : user?.role === 'admin'
-        ? t('common.role.admin', 'ISP Admin')
-        : user?.role === 'super_admin'
-          ? t('common.role.superAdmin', 'Platform Super Admin')
-          : user?.role === 'resellerAdmin'
-            ? t('common.role.reseller', 'Reseller Admin')
-            : t('common.role.employee', 'Employee');
+  // The server names the role; it is a label only.
+  const roleDisplayLabel = useAccessStore((state) => state.user?.role_label ?? '');
   const profileHref =
     portal === 'customer' ? '/customer/profile' : portal === 'employee' ? '/employee/profile' : portal === 'admin' ? '/admin/profile' : null;
 

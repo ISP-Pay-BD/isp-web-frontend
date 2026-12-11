@@ -31,6 +31,7 @@ import { planTypeLabel, statusLabel } from '../lib/labels';
 import { AdminFormDialog } from '../components/AdminFormDialog';
 import { AdminSubscriptionDialog, type SubscriptionTarget } from '../components/AdminSubscriptionDialog';
 import { useDeleteAdmin, useExportActiveCustomers, useSetAdminStatus } from '../hooks/use-admin-management';
+import { Can } from '@/lib/permissions';
 
 const selectClass = 'h-9 rounded-md border border-input bg-background px-3 text-xs';
 
@@ -68,7 +69,6 @@ export function AdminsListPage() {
         role: result.role,
         status: result.status,
         tenant_id: result.tenant_id ?? undefined,
-        permissions: result.permissions,
       });
       return startImpersonation({ accessToken: result.access_token, displayName: user.name, returnTo: '/platform/admins', user });
     },
@@ -187,19 +187,23 @@ export function AdminsListPage() {
           if (a.role !== 'admin') return null;
           return (
             <div className="flex justify-end gap-1.5">
-              <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" render={<Link href={`/platform/admins/${a.id}/billing`} />}>
-                <Wallet className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 px-2 text-xs"
-                disabled={a.status !== 'active' || impersonate.isPending}
-                onClick={() => setLoginTarget(a)}
-                title={a.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : undefined}
-              >
-                <LogIn className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.loginAs', 'Login as')}
-              </Button>
+              <Can code="Platform.Billing.View">
+                <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" render={<Link href={`/platform/admins/${a.id}/billing`} />}>
+                  <Wallet className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.billing', 'Billing')}
+                </Button>
+              </Can>
+              <Can code="Platform.Tenants.Impersonate">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 px-2 text-xs"
+                  disabled={a.status !== 'active' || impersonate.isPending}
+                  onClick={() => setLoginTarget(a)}
+                  title={a.status !== 'active' ? t('platform.admins.list.noImpersonate', 'Disabled accounts cannot be impersonated') : undefined}
+                >
+                  <LogIn className="mr-1 h-3.5 w-3.5" /> {t('platform.admins.list.loginAs', 'Login as')}
+                </Button>
+              </Can>
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -212,32 +216,42 @@ export function AdminsListPage() {
                   <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/platform/admins/${a.id}`} />}>
                     <Eye className="h-3.5 w-3.5" /> {t('platform.admins.list.details', 'Details')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setFormTarget(a)}>
-                    <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-xs"
-                    onClick={() =>
-                      setSubTarget({ id: a.id, name: a.name, packageId: a.packageId, willExpire: a.willExpire, trialEndsAt: a.trialEndsAt })
-                    }
-                  >
-                    <CalendarClock className="h-3.5 w-3.5" /> {t('platform.admins.sub.title', 'Update subscription')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setStatusTarget(a)}>
-                    <Power className="h-3.5 w-3.5" />{' '}
-                    {a.status === 'active' ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2 text-xs"
-                    disabled={exportCsv.isPending}
-                    onClick={() => exportCsv.mutate(a.id, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
-                  >
-                    <Download className="h-3.5 w-3.5" /> {t('platform.admins.export.button', 'Export active customers')}
-                  </DropdownMenuItem>
+                  <Can code="Platform.Admins.Edit">
+                    <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setFormTarget(a)}>
+                      <Pencil className="h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Platform.Billing.Manage">
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 text-xs"
+                      onClick={() =>
+                        setSubTarget({ id: a.id, name: a.name, packageId: a.packageId, willExpire: a.willExpire, trialEndsAt: a.trialEndsAt })
+                      }
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" /> {t('platform.admins.sub.title', 'Update subscription')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Platform.Admins.Edit">
+                    <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => setStatusTarget(a)}>
+                      <Power className="h-3.5 w-3.5" />{' '}
+                      {a.status === 'active' ? t('platform.admins.list.disable', 'Disable account') : t('platform.admins.list.enable', 'Enable account')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Platform.Tenants.View">
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 text-xs"
+                      disabled={exportCsv.isPending}
+                      onClick={() => exportCsv.mutate(a.id, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
+                    >
+                      <Download className="h-3.5 w-3.5" /> {t('platform.admins.export.button', 'Export active customers')}
+                    </DropdownMenuItem>
+                  </Can>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="cursor-pointer gap-2 text-xs text-destructive" onClick={() => setDeleteTarget(a)}>
-                    <Trash2 className="h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
-                  </DropdownMenuItem>
+                  <Can code="Platform.Admins.Delete">
+                    <DropdownMenuItem className="cursor-pointer gap-2 text-xs text-destructive" onClick={() => setDeleteTarget(a)}>
+                      <Trash2 className="h-3.5 w-3.5" /> {t('common.delete', 'Delete')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -273,20 +287,26 @@ export function AdminsListPage() {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={exportCsv.isPending}
-              onClick={() => exportCsv.mutate(undefined, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
-            >
-              <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.all', 'Export active customers')}
-            </Button>
-            <Button variant="outline" size="sm" render={<Link href="/platform/admins/packages" />}>
-              {t('platform.admins.list.adminPackages', 'Admin Packages')}
-            </Button>
-            <Button size="sm" onClick={() => setFormTarget('new')}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t('platform.admins.form.newTitle', 'Add admin')}
-            </Button>
+            <Can code="Platform.Tenants.View">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={exportCsv.isPending}
+                onClick={() => exportCsv.mutate(undefined, { onSuccess: () => toast.success(t('platform.admins.export.done', 'Export downloaded')) })}
+              >
+                <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.all', 'Export active customers')}
+              </Button>
+            </Can>
+            <Can code="Platform.Packages.View">
+              <Button variant="outline" size="sm" render={<Link href="/platform/admins/packages" />}>
+                {t('platform.admins.list.adminPackages', 'Admin Packages')}
+              </Button>
+            </Can>
+            <Can code="Platform.Admins.Create">
+              <Button size="sm" onClick={() => setFormTarget('new')}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t('platform.admins.form.newTitle', 'Add admin')}
+              </Button>
+            </Can>
           </div>
         }
       />

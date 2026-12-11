@@ -19,6 +19,7 @@ import {
 import { formatDuration, sessionSeconds, when, type CoaResult } from '../types';
 import { SpeedDialog } from './SpeedDialog';
 import { coaResultText } from './coa-text';
+import { Can, useCan } from '@/lib/permissions';
 
 /**
  * Customer page card: what FreeRADIUS holds for this customer, who is online,
@@ -33,8 +34,9 @@ export function CustomerRadiusCard({
   customerName: string;
 }) {
   const { t } = useLocale();
-  const settings = useRadiusSettings();
-  const enabled = settings.data?.enabled === true;
+  const canView = useCan()('Radius.View');
+  const settings = useRadiusSettings(canView);
+  const enabled = canView && settings.data?.enabled === true;
   const view = useCustomerRadius(customerId, enabled);
   const sync = useSyncCustomer();
   const disconnect = useDisconnectCustomer();
@@ -123,16 +125,18 @@ export function CustomerRadiusCard({
                   {d.speedOverride.reason ? ` · ${d.speedOverride.reason}` : ''}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={clearSpeed.isPending}
-                onClick={() => clearSpeed.mutate(customerId, { onSuccess: toastCoa })}
-              >
-                <Undo2 className="mr-1 h-3.5 w-3.5" />
-                {t('admin.radius.customer.restore', 'Back to package')}
-              </Button>
+              <Can code="Radius.ChangeSpeed">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  disabled={clearSpeed.isPending}
+                  onClick={() => clearSpeed.mutate(customerId, { onSuccess: toastCoa })}
+                >
+                  <Undo2 className="mr-1 h-3.5 w-3.5" />
+                  {t('admin.radius.customer.restore', 'Back to package')}
+                </Button>
+              </Can>
             </div>
           ) : null}
 
@@ -163,45 +167,51 @@ export function CustomerRadiusCard({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSpeedOpen(true)}
-              disabled={!d.username}
-            >
-              <Gauge className="mr-1.5 h-4 w-4" />
-              {t('admin.radius.customer.changeSpeed', 'Change speed')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!d.online.length || disconnect.isPending}
-              onClick={() => disconnect.mutate(customerId, { onSuccess: toastCoa })}
-            >
-              <Power className="text-destructive mr-1.5 h-4 w-4" />
-              {t('admin.radius.customer.disconnect', 'Disconnect')}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={sync.isPending}
-              onClick={() =>
-                sync.mutate(customerId, {
-                  onSuccess: (r) =>
-                    r.outcome === 'no_password'
-                      ? toast.warning(
-                          t(
-                            'admin.radius.customer.noPassword',
-                            'This customer has no PPPoE password to sync.',
-                          ),
-                        )
-                      : toast.success(t('admin.radius.customer.synced', 'RADIUS updated')),
-                })
-              }
-            >
-              <RefreshCw className={cn('mr-1.5 h-4 w-4', sync.isPending && 'animate-spin')} />
-              {t('admin.radius.customer.resync', 'Resync')}
-            </Button>
+            <Can code="Radius.ChangeSpeed">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSpeedOpen(true)}
+                disabled={!d.username}
+              >
+                <Gauge className="mr-1.5 h-4 w-4" />
+                {t('admin.radius.customer.changeSpeed', 'Change speed')}
+              </Button>
+            </Can>
+            <Can code="Radius.Disconnect">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!d.online.length || disconnect.isPending}
+                onClick={() => disconnect.mutate(customerId, { onSuccess: toastCoa })}
+              >
+                <Power className="text-destructive mr-1.5 h-4 w-4" />
+                {t('admin.radius.customer.disconnect', 'Disconnect')}
+              </Button>
+            </Can>
+            <Can code="Radius.Settings">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={sync.isPending}
+                onClick={() =>
+                  sync.mutate(customerId, {
+                    onSuccess: (r) =>
+                      r.outcome === 'no_password'
+                        ? toast.warning(
+                            t(
+                              'admin.radius.customer.noPassword',
+                              'This customer has no PPPoE password to sync.',
+                            ),
+                          )
+                        : toast.success(t('admin.radius.customer.synced', 'RADIUS updated')),
+                  })
+                }
+              >
+                <RefreshCw className={cn('mr-1.5 h-4 w-4', sync.isPending && 'animate-spin')} />
+                {t('admin.radius.customer.resync', 'Resync')}
+              </Button>
+            </Can>
           </div>
         </div>
       ) : null}

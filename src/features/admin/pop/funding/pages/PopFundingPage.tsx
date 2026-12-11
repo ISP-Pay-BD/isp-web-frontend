@@ -34,6 +34,7 @@ import { todayYmd } from '@/features/admin/accounting/shared/table-utils';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/i18n/locale-context';
 import { formatBdtWithSymbol } from '@/lib/format';
+import { Can } from '@/lib/permissions';
 /** Field names match PopFundingController::create so 422 details map 1:1. */
 const fundingSchema = z.object({
   type: z.enum(['credit', 'debit']),
@@ -400,21 +401,23 @@ export function PopFundingPage() {
                   </div>
                 )}
 
-                <Button
-                  type="submit"
-                  className="w-full font-semibold shadow-2xs gap-1.5 text-xs h-10"
-                  disabled={fundingMutation.isPending || !selectedPop}
-                >
-                  {fundingType === 'credit' ? (
-                    <>
-                      <ArrowDownToLine className="h-4 w-4" /> {t('admin.pop.funding.creditWallet', 'Credit POP Wallet')}
-                    </>
-                  ) : (
-                    <>
-                      <ArrowUpFromLine className="h-4 w-4" /> {t('admin.pop.funding.debitWallet', 'Debit POP Wallet')}
-                    </>
-                  )}
-                </Button>
+                <Can code="PopFunding.Create">
+                  <Button
+                    type="submit"
+                    className="w-full font-semibold shadow-2xs gap-1.5 text-xs h-10"
+                    disabled={fundingMutation.isPending || !selectedPop}
+                  >
+                    {fundingType === 'credit' ? (
+                      <>
+                        <ArrowDownToLine className="h-4 w-4" /> {t('admin.pop.funding.creditWallet', 'Credit POP Wallet')}
+                      </>
+                    ) : (
+                      <>
+                        <ArrowUpFromLine className="h-4 w-4" /> {t('admin.pop.funding.debitWallet', 'Debit POP Wallet')}
+                      </>
+                    )}
+                  </Button>
+                </Can>
               </form>
             </CardContent>
           </Card>

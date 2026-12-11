@@ -28,6 +28,8 @@ import { RefreshState } from '../components/RefreshState';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { applyServerErrors, type Translate } from '../utils';
 import { providerFormSchema, type ProviderFormValues } from '../schemas';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 
 type DialogState = { mode: 'create' } | { mode: 'edit'; provider: BandwidthProvider } | null;
 
@@ -52,6 +54,7 @@ export function BandwidthProvidersPage() {
   const { page, pageSize, search } = table;
   const { data, isLoading, isError, error, refetch, isFetching } = useBandwidthProviders({ page, pageSize, search });
   const remove = useDeleteBandwidthProviders();
+  const canDelete = useCan()('BandwidthBuy.Delete');
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toDelete, setToDelete] = useState<BandwidthProvider[] | null>(null);
 
@@ -150,12 +153,16 @@ export function BandwidthProvidersPage() {
         size: 90,
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setDialog({ mode: 'edit', provider: row.original })}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete([row.original])}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="BandwidthBuy.Edit">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" aria-label={t('common.edit', 'Edit')} onClick={() => setDialog({ mode: 'edit', provider: row.original })}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="BandwidthBuy.Delete">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10" aria-label={t('common.delete', 'Delete')} onClick={() => setToDelete([row.original])}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -183,9 +190,11 @@ export function BandwidthProvidersPage() {
           { label: t('admin.bandwidth.buyHub.modProviders', 'Providers') },
         ]}
         actions={
-          <Button size="sm" onClick={() => setDialog({ mode: 'create' })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.providers.add', 'Add Provider')}
-          </Button>
+          <Can code="BandwidthBuy.Create">
+            <Button size="sm" onClick={() => setDialog({ mode: 'create' })} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> {t('admin.bandwidth.providers.add', 'Add Provider')}
+            </Button>
+          </Can>
         }
       />
 
@@ -202,8 +211,8 @@ export function BandwidthProvidersPage() {
         data={providers}
         getRowId={(row) => String(row.id)}
         searchPlaceholder={t('admin.bandwidth.providers.search', 'Search provider by name, contact person, mobile, email...')}
-        enableRowSelection
-        onDeleteSelected={(rows) => setToDelete(rows)}
+        enableRowSelection={canDelete}
+        onDeleteSelected={canDelete ? (rows) => setToDelete(rows) : undefined}
         server={table.server(total)}
         emptyTitle={search ? t('admin.bandwidth.providers.emptyFiltered', 'No providers match your search') : t('admin.bandwidth.providers.emptyNone', 'No providers yet')}
         emptyDescription={search ? undefined : t('admin.bandwidth.providers.emptyHint', 'Add an upstream provider to start recording purchase bills.')}

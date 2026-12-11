@@ -17,6 +17,7 @@ import { BlogDialog } from '../components/BlogDialog';
 import { CmsImage } from '../components/CmsImage';
 import { CmsLoadError } from '../components/CmsLoadError';
 import type { BlogPost } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 type StatusTab = 'all' | 'published' | 'draft';
 
@@ -37,6 +38,8 @@ export function BlogsPage() {
     [posts],
   );
 
+  const canManage = useCan()('Platform.Content.Manage');
+
   const openNew = () => {
     setEditing(null);
     setDialogOpen(true);
@@ -51,9 +54,11 @@ export function BlogsPage() {
         { label: t('platform.cms.blogs.crumb', 'Blog') },
       ]}
       actions={
-        <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.blogs.new', 'New post')}
-        </Button>
+        <Can code="Platform.Content.Manage">
+          <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.blogs.new', 'New post')}
+          </Button>
+        </Can>
       }
     />
   );
@@ -164,8 +169,8 @@ export function BlogsPage() {
               ? t('platform.cms.blogs.emptyHint', 'Write the first article for the website blog.')
               : undefined
           }
-          actionLabel={posts.length === 0 ? t('platform.cms.blogs.new', 'New post') : undefined}
-          onAction={posts.length === 0 ? openNew : undefined}
+          actionLabel={canManage && posts.length === 0 ? t('platform.cms.blogs.new', 'New post') : undefined}
+          onAction={canManage && posts.length === 0 ? openNew : undefined}
         />
       ) : (
         <ul className="divide-border/60 border-border/60 bg-card divide-y overflow-hidden rounded-xl border">
@@ -218,58 +223,64 @@ export function BlogsPage() {
                     <ExternalLink className="h-4 w-4" />
                   </Button>
                 ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 px-2"
-                  disabled={publish.isPending}
-                  aria-label={
-                    post.published
-                      ? t('platform.cms.blogs.unpublish', 'Move to drafts')
-                      : t('platform.cms.blogs.publishNow', 'Publish')
-                  }
-                  title={
-                    post.published
-                      ? t('platform.cms.blogs.unpublish', 'Move to drafts')
-                      : t('platform.cms.blogs.publishNow', 'Publish')
-                  }
-                  onClick={() =>
-                    publish.mutate(
-                      { post, published: !post.published },
-                      {
-                        onSuccess: (p) =>
-                          toast.success(
-                            p.published
-                              ? t('platform.cms.blogs.nowPublished', 'Post published')
-                              : t('platform.cms.blogs.nowDraft', 'Post moved to drafts'),
-                          ),
-                      },
-                    )
-                  }
-                >
-                  {post.published ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 px-2"
-                  aria-label={t('platform.cms.edit', 'Edit')}
-                  onClick={() => {
-                    setEditing(post);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive h-8 px-2"
-                  aria-label={t('platform.cms.delete', 'Delete')}
-                  onClick={() => setDeleting(post)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                <Can code="Platform.Content.Manage">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2"
+                    disabled={publish.isPending}
+                    aria-label={
+                      post.published
+                        ? t('platform.cms.blogs.unpublish', 'Move to drafts')
+                        : t('platform.cms.blogs.publishNow', 'Publish')
+                    }
+                    title={
+                      post.published
+                        ? t('platform.cms.blogs.unpublish', 'Move to drafts')
+                        : t('platform.cms.blogs.publishNow', 'Publish')
+                    }
+                    onClick={() =>
+                      publish.mutate(
+                        { post, published: !post.published },
+                        {
+                          onSuccess: (p) =>
+                            toast.success(
+                              p.published
+                                ? t('platform.cms.blogs.nowPublished', 'Post published')
+                                : t('platform.cms.blogs.nowDraft', 'Post moved to drafts'),
+                            ),
+                        },
+                      )
+                    }
+                  >
+                    {post.published ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </Can>
+                <Can code="Platform.Content.Manage">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2"
+                    aria-label={t('platform.cms.edit', 'Edit')}
+                    onClick={() => {
+                      setEditing(post);
+                      setDialogOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                </Can>
+                <Can code="Platform.Content.Manage">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive h-8 px-2"
+                    aria-label={t('platform.cms.delete', 'Delete')}
+                    onClick={() => setDeleting(post)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </Can>
               </div>
             </li>
           ))}

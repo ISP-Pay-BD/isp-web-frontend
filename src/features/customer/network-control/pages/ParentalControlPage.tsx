@@ -1,5 +1,6 @@
 'use client';
 
+import { Can, useCan } from '@/lib/permissions';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Pause, Pencil, Play, Plus, ShieldCheck, Trash2, WifiOff } from 'lucide-react';
@@ -40,6 +41,7 @@ export function ParentalControlPage() {
   const pause = usePauseDevice();
   const remove = useDeleteDevice();
   const settings = useSaveParentalSettings();
+  const canManage = useCan()('Portal.Parental.Manage');
   const [editing, setEditing] = useState<ParentalDevice | null>(null);
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<ParentalDevice | null>(null);
@@ -86,16 +88,18 @@ export function ParentalControlPage() {
         { label: t('customer.parental.title', 'Parental control') },
       ]}
       actions={
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setOpen(true);
-          }}
-          disabled={!o}
-        >
-          <Plus className="mr-1.5 h-4 w-4" />
-          {t('customer.parental.add', 'Add a device')}
-        </Button>
+        <Can code="Portal.Parental.Manage">
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setOpen(true);
+            }}
+            disabled={!o}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            {t('customer.parental.add', 'Add a device')}
+          </Button>
+        </Can>
       }
     >
       {data.isError ? (
@@ -138,6 +142,7 @@ export function ParentalControlPage() {
                   'Google, YouTube and Bing hide adult results.',
                 )}
                 checked={o.settings.safeSearch}
+                disabled={!canManage}
                 onChange={(x) => saveSettings(x, o.settings.dnsProfileId)}
               />
               {o.profiles.length > 0 ? (
@@ -148,7 +153,7 @@ export function ParentalControlPage() {
                   <Select
                     value={o.settings.dnsProfileId ? String(o.settings.dnsProfileId) : NONE}
                     items={profileItems}
-                    disabled={settings.isPending}
+                    disabled={settings.isPending || !canManage}
                     onValueChange={(x) =>
                       x && saveSettings(o.settings.safeSearch, x === NONE ? null : Number(x))
                     }
@@ -176,7 +181,7 @@ export function ParentalControlPage() {
                 'customer.parental.emptyDesc',
                 'Add a phone, tablet or TV to set when its internet turns off.',
               )}
-              actionLabel={t('customer.parental.add', 'Add a device')}
+              actionLabel={canManage ? t('customer.parental.add', 'Add a device') : undefined}
               onAction={() => {
                 setEditing(null);
                 setOpen(true);
@@ -228,7 +233,7 @@ export function ParentalControlPage() {
                         )}
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-2">
+                    <div className={canManage ? 'flex flex-wrap gap-2' : 'hidden'}>
                       {d.paused ? (
                         <Button
                           size="sm"

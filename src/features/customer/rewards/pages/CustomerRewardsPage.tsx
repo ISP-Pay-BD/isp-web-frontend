@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState } from 'react';
 import { Gift, Users, Copy, History, ChevronLeft, ChevronRight, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -155,86 +156,88 @@ export function CustomerRewardsPage() {
                   ? t('customer.rewards.pointValue', '1 point = {amount}', { amount: formatBdtWithSymbol(w.pointValueBdt) })
                   : t('customer.rewards.pointValueNone', 'Point value not configured')}
               </span>
-              <Dialog open={redeemDialogOpen} onOpenChange={setRedeemDialogOpen}>
-                <DialogTrigger
-                  render={<Button disabled={w.balance <= 0 || !packageId} className="h-11 w-full font-semibold sm:w-auto" />}
-                >
-                  {t('customer.rewards.useOnRenewal', 'Use on renewal')}
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>{t('customer.rewards.dialogTitle', 'Use points on your renewal')}</DialogTitle>
-                    <DialogDescription className="text-sm">
-                      {subscription.data?.currentPackage?.name
-                        ? t(
-                            'customer.rewards.dialogHintNamed',
-                            'Points are applied as a discount on your next renewal invoice for {name}.',
-                            { name: subscription.data.currentPackage.name },
-                          )
-                        : t('customer.rewards.dialogHint', 'Points are applied as a discount on your next renewal invoice.')}
-                    </DialogDescription>
-                  </DialogHeader>
-
-                  {preview.isLoading ? (
-                    <div className="space-y-2 pt-2">
-                      <Skeleton className="h-5 w-full" />
-                      <Skeleton className="h-5 w-3/4" />
-                      <Skeleton className="h-5 w-2/3" />
-                    </div>
-                  ) : preview.isError || !preview.data ? (
-                    <div className="text-muted-foreground flex flex-col gap-3 pt-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-                      <span>{errorMessage(preview.error, t('customer.rewards.previewFailed', 'Could not calculate the discount.'))}</span>
-                      <Button variant="outline" className="h-11" onClick={() => preview.refetch()}>
-                        {t('customer.common.retry', 'Retry')}
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4 pt-2">
-                      <div className="bg-muted/40 space-y-2 rounded-xl border p-4 text-sm">
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">{t('customer.rewards.packagePrice', 'Package price')}</span>
-                          <span className="font-semibold">{formatBdtWithSymbol(preview.data.packagePrice)}</span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">{t('customer.rewards.pointsUsable', 'Points you can use')}</span>
-                          <span className="font-semibold">{formatCount(preview.data.pointsApplied)}</span>
-                        </div>
-                        <div className="flex justify-between gap-3">
-                          <span className="text-muted-foreground">{t('customer.rewards.discount', 'Discount')}</span>
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                            −{formatBdtWithSymbol(preview.data.discountBdt)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-3 border-t pt-2 font-bold">
-                          <span>{t('customer.rewards.youPay', 'You pay')}</span>
-                          <span>{formatBdtWithSymbol(preview.data.finalPayable)}</span>
-                        </div>
+              <Can code="Portal.Rewards.Redeem">
+                <Dialog open={redeemDialogOpen} onOpenChange={setRedeemDialogOpen}>
+                  <DialogTrigger
+                    render={<Button disabled={w.balance <= 0 || !packageId} className="h-11 w-full font-semibold sm:w-auto" />}
+                  >
+                    {t('customer.rewards.useOnRenewal', 'Use on renewal')}
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>{t('customer.rewards.dialogTitle', 'Use points on your renewal')}</DialogTitle>
+                      <DialogDescription className="text-sm">
+                        {subscription.data?.currentPackage?.name
+                          ? t(
+                              'customer.rewards.dialogHintNamed',
+                              'Points are applied as a discount on your next renewal invoice for {name}.',
+                              { name: subscription.data.currentPackage.name },
+                            )
+                          : t('customer.rewards.dialogHint', 'Points are applied as a discount on your next renewal invoice.')}
+                      </DialogDescription>
+                    </DialogHeader>
+  
+                    {preview.isLoading ? (
+                      <div className="space-y-2 pt-2">
+                        <Skeleton className="h-5 w-full" />
+                        <Skeleton className="h-5 w-3/4" />
+                        <Skeleton className="h-5 w-2/3" />
                       </div>
-                      {preview.data.maxRedeemPercent > 0 && (
-                        <p className="text-muted-foreground text-sm">
-                          {t('customer.rewards.maxPercent', 'Up to {percent}% of a package price can be paid with points.', {
-                            percent: formatCount(preview.data.maxRedeemPercent),
-                          })}
-                        </p>
-                      )}
-                      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={() => setRedeemDialogOpen(false)}>
-                          {t('common.cancel', 'Cancel')}
-                        </Button>
-                        <Button
-                          disabled={preview.data.pointsApplied <= 0 || renew.isPending}
-                          onClick={handleRedeemRenew}
-                          className="h-11 w-full font-bold sm:w-auto"
-                        >
-                          {renew.isPending
-                            ? t('customer.rewards.creating', 'Creating invoice…')
-                            : t('customer.rewards.renewWithPoints', 'Renew with points')}
+                    ) : preview.isError || !preview.data ? (
+                      <div className="text-muted-foreground flex flex-col gap-3 pt-2 text-sm sm:flex-row sm:items-center sm:justify-between">
+                        <span>{errorMessage(preview.error, t('customer.rewards.previewFailed', 'Could not calculate the discount.'))}</span>
+                        <Button variant="outline" className="h-11" onClick={() => preview.refetch()}>
+                          {t('customer.common.retry', 'Retry')}
                         </Button>
                       </div>
-                    </div>
-                  )}
-                </DialogContent>
-              </Dialog>
+                    ) : (
+                      <div className="space-y-4 pt-2">
+                        <div className="bg-muted/40 space-y-2 rounded-xl border p-4 text-sm">
+                          <div className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">{t('customer.rewards.packagePrice', 'Package price')}</span>
+                            <span className="font-semibold">{formatBdtWithSymbol(preview.data.packagePrice)}</span>
+                          </div>
+                          <div className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">{t('customer.rewards.pointsUsable', 'Points you can use')}</span>
+                            <span className="font-semibold">{formatCount(preview.data.pointsApplied)}</span>
+                          </div>
+                          <div className="flex justify-between gap-3">
+                            <span className="text-muted-foreground">{t('customer.rewards.discount', 'Discount')}</span>
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              −{formatBdtWithSymbol(preview.data.discountBdt)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-3 border-t pt-2 font-bold">
+                            <span>{t('customer.rewards.youPay', 'You pay')}</span>
+                            <span>{formatBdtWithSymbol(preview.data.finalPayable)}</span>
+                          </div>
+                        </div>
+                        {preview.data.maxRedeemPercent > 0 && (
+                          <p className="text-muted-foreground text-sm">
+                            {t('customer.rewards.maxPercent', 'Up to {percent}% of a package price can be paid with points.', {
+                              percent: formatCount(preview.data.maxRedeemPercent),
+                            })}
+                          </p>
+                        )}
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                          <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={() => setRedeemDialogOpen(false)}>
+                            {t('common.cancel', 'Cancel')}
+                          </Button>
+                          <Button
+                            disabled={preview.data.pointsApplied <= 0 || renew.isPending}
+                            onClick={handleRedeemRenew}
+                            className="h-11 w-full font-bold sm:w-auto"
+                          >
+                            {renew.isPending
+                              ? t('customer.rewards.creating', 'Creating invoice…')
+                              : t('customer.rewards.renewWithPoints', 'Renew with points')}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </DialogContent>
+                </Dialog>
+              </Can>
             </div>
           </div>
 

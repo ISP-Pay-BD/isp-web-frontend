@@ -22,6 +22,8 @@ const base = {
     .refine((v) => v === '' || /^(\d{10}|\d{13}|\d{17})$/.test(v), 'NID must be 10, 13 or 17 digits'),
   status: z.enum(['active', 'inactive']),
   password: z.string(),
+  /** Create only: v2 template of the new login ('' = none). */
+  roleId: z.string().optional(),
   rePassword: z.string(),
 };
 

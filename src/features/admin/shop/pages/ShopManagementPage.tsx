@@ -59,6 +59,7 @@ import {
   useSaveShopProduct,
   useUpdateShopOrderStatus,
 } from '../hooks/use-admin-shop';
+import { Can } from '@/components/shared';
 
 export function ShopManagementPage() {
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
@@ -262,9 +263,11 @@ export function ShopManagementPage() {
         </div>
 
         {activeTab === 'products' && (
-          <Button onClick={handleOpenAddProduct} className="gap-2">
-            <Plus className="h-4 w-4" /> Add Product
-          </Button>
+          <Can code="Shop.Manage">
+            <Button onClick={handleOpenAddProduct} className="gap-2">
+              <Plus className="h-4 w-4" /> Add Product
+            </Button>
+          </Can>
         )}
       </div>
 
@@ -361,22 +364,26 @@ export function ShopManagementPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            onClick={() => handleOpenEditProduct(p)}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-500/10"
-                            onClick={() => handleDeleteProduct(p.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          <Can code="Shop.Manage">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              onClick={() => handleOpenEditProduct(p)}
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </Can>
+                          <Can code="Shop.Manage">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-500/10"
+                              onClick={() => handleDeleteProduct(p.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </Can>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -450,14 +457,16 @@ export function ShopManagementPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-xs h-7 gap-1"
-                          onClick={() => handleOpenUpdateOrder(o)}
-                        >
-                          Update Status
-                        </Button>
+                        <Can code="Shop.Orders">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-7 gap-1"
+                            onClick={() => handleOpenUpdateOrder(o)}
+                          >
+                            Update Status
+                          </Button>
+                        </Can>
                       </TableCell>
                     </TableRow>
                   ))

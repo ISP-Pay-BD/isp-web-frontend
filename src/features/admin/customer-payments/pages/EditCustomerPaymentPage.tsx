@@ -24,6 +24,7 @@ import { usePaymentDetails, useUpdatePayment } from '../hooks/use-payment-admin'
 import { BILLING_MONTHS, PAYMENT_METHODS, type PaymentDetails } from '../lib/payment-admin';
 import { paymentEditSchema, type PaymentEditValues } from '../schemas/payment-edit.schema';
 import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
+import { useAccessStore } from '@/stores/access-store';
 
 const FIELD_MAP: Record<string, keyof PaymentEditValues> = {
   amount: 'amountBdt',
@@ -60,6 +61,7 @@ export function EditCustomerPaymentPage() {
 }
 
 function EditForm({ payment }: { payment: PaymentDetails }) {
+  const platform = useAccessStore((s) => s.portal === 'platform');
   const paymentsBase = usePaymentsBasePath();
   const { t, te, locale } = useLocale();
   const router = useRouter();
@@ -223,7 +225,7 @@ function EditForm({ payment }: { payment: PaymentDetails }) {
               <Textarea id="edit-note" rows={3} {...register('note')} />
               {fieldError('note')}
             </div>
-            <Can menu="customer_payment" action="update">
+            <Can code={platform ? 'Platform.Billing.Manage' : 'Payments.Edit'}>
               <div className="flex justify-end">
                 <Button type="submit" disabled={!isDirty || update.isPending}>
                   {update.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}

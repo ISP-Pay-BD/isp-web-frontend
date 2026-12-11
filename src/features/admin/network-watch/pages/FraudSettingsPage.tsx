@@ -13,6 +13,7 @@ import { useLocale } from '@/i18n/locale-context';
 import { WatchNav } from '../components/WatchNav';
 import { useFraudSettings, useSaveFraudSettings } from '../hooks/useNetworkWatch';
 import type { FraudSettings } from '../types';
+import { Can } from '@/lib/permissions';
 
 const DEFAULTS: FraudSettings = {
   fraudEnabled: true,
@@ -177,9 +178,11 @@ export function FraudSettingsPage() {
             )}
           </div>
           <div>
-            <Button type="submit" disabled={save.isPending || settings.isLoading}>
-              {t('common.save', 'Save')}
-            </Button>
+            <Can code="NetworkWatch.Edit">
+              <Button type="submit" disabled={save.isPending || settings.isLoading}>
+                {t('common.save', 'Save')}
+              </Button>
+            </Can>
           </div>
         </form>
       )}

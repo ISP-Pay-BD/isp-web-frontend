@@ -27,6 +27,7 @@ import { formatBytes } from '@/features/admin/hotspot/utils';
 import { CustomerPicker } from '@/features/admin/customer-payments/components/CustomerPicker';
 import type { CustomerOption } from '@/features/admin/customer-payments/types';
 import {
+  useAcceptRemote,
   useCreateRemote,
   useEndRemote,
   useExtendRemote,
@@ -68,14 +69,14 @@ function CreateDialog({
   const { t } = useLocale();
   const create = useCreateRemote();
   const [customer, setCustomer] = useState<CustomerOption | null>(null);
-  const [routerUrl, setRouterUrl] = useState('http://192.168.0.1');
+  const [routerUrl, setRouterUrl] = useState('');
   const [note, setNote] = useState('');
   const urlBad = routerUrl.trim() !== '' && !lanUrlOk(routerUrl);
 
   useEffect(() => {
     if (open) {
       setCustomer(null);
-      setRouterUrl('http://192.168.0.1');
+      setRouterUrl('');
       setNote('');
     }
   }, [open]);
@@ -104,7 +105,7 @@ function CreateDialog({
           <DialogDescription>
             {t(
               'admin.remote.create.hint',
-              'You get a 6-digit code. Read it to the customer; they enter it in the relay on a phone or laptop on their Wi-Fi.',
+              'You get a 6-digit code. Read it to the customer; they enter it in the ISP app under Remote Help while on their Wi-Fi.',
             )}
           </DialogDescription>
         </DialogHeader>
@@ -123,7 +124,7 @@ function CreateDialog({
               value={routerUrl}
               onChange={(e) => setRouterUrl(e.target.value)}
               aria-invalid={urlBad || undefined}
-              placeholder="http://192.168.0.1"
+              placeholder={t('admin.remote.create.routerAuto', "Automatic (the phone's router)")}
             />
             {urlBad ? (
               <p className="text-destructive text-xs">
@@ -136,7 +137,7 @@ function CreateDialog({
               <p className="text-muted-foreground text-xs">
                 {t(
                   'admin.remote.create.routerUrlHint',
-                  'The address the customer types to open their router, e.g. http://192.168.0.1 or http://tplinkwifi.net',
+                  "Leave empty to use the router the customer's phone is connected to. Type an address only for a different device, e.g. http://192.168.1.1",
                 )}
               </p>
             )}
@@ -171,32 +172,41 @@ function LivePanel({
   now,
   onEnd,
   onEvents,
+  onCode,
 }: {
   session: RemoteSession;
   code: string | null;
   now: number;
   onEnd: () => void;
   onEvents: () => void;
+  onCode: (id: number, code: string) => void;
 }) {
   const { t } = useLocale();
   const open = useOpenRemote();
   const extend = useExtendRemote();
+  const accept = useAcceptRemote();
+  const [asking, setAsking] = useState(false);
+  const [customerCode, setCustomerCode] = useState('');
   const left = secondsLeft(session, now);
 
-  const openRouter = () => {
+  const openRouter = (typed?: string) => {
     // Open the tab synchronously so pop-up blockers allow it, then point it at the link.
     const tab = window.open('about:blank', '_blank');
-    open.mutate(session.id, {
-      onSuccess: (res) => {
-        if (tab) {
-          tab.opener = null;
-          tab.location.href = res.proxyUrl;
-        } else {
-          window.open(res.proxyUrl, '_blank', 'noopener');
-        }
+    open.mutate(
+      { id: session.id, code: typed },
+      {
+        onSuccess: (res) => {
+          setAsking(false);
+          if (tab) {
+            tab.opener = null;
+            tab.location.href = res.proxyUrl;
+          } else {
+            window.open(res.proxyUrl, '_blank', 'noopener');
+          }
+        },
+        onError: () => tab?.close(),
       },
-      onError: () => tab?.close(),
-    });
+    );
   };
 
   return (
@@ -205,11 +215,13 @@ function LivePanel({
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <Badge variant="outline" tone={statusTone(session)}>
-              {session.status === 'pending'
-                ? t('admin.remote.status.waiting', 'Waiting for the customer')
-                : session.relayOnline
-                  ? t('admin.remote.status.online', 'Relay connected')
-                  : t('admin.remote.status.offline', 'Relay not responding')}
+              {session.status === 'requested'
+                ? t('admin.remote.status.requested', 'Customer asked for help')
+                : session.status === 'pending'
+                  ? t('admin.remote.status.waiting', 'Waiting for the customer')
+                  : session.relayOnline
+                    ? t('admin.remote.status.online', 'Relay connected')
+                    : t('admin.remote.status.offline', 'Relay not responding')}
             </Badge>
             <span className="text-muted-foreground font-mono text-xs">#{session.id}</span>
           </div>
@@ -220,18 +232,34 @@ function LivePanel({
           {session.relayInfo ? (
             <p className="text-muted-foreground text-xs">{session.relayInfo}</p>
           ) : null}
+          {session.status === 'paired' ? (
+            <p className="text-muted-foreground text-xs">
+              {session.pairerVerified
+                ? t('admin.remote.pairerVerified', "Connected from the customer's own login")
+                : t('admin.remote.pairerUnverified', "Device not verified as the customer's login")}
+            </p>
+          ) : null}
         </div>
         <div className="text-right">
           <p className="text-muted-foreground text-xs">
-            {session.status === 'pending'
-              ? t('admin.remote.codeExpires', 'Code expires in')
-              : t('admin.remote.sessionEnds', 'Session ends in')}
+            {session.status === 'requested'
+              ? t('admin.remote.waitingSince', 'Request expires in')
+              : session.status === 'pending'
+                ? t('admin.remote.codeExpires', 'Code expires in')
+                : t('admin.remote.sessionEnds', 'Session ends in')}
           </p>
           <p className="font-mono text-2xl font-semibold tabular-nums">{mmss(left)}</p>
         </div>
       </div>
 
-      {session.status === 'pending' ? (
+      {session.status === 'requested' ? (
+        <p className="bg-muted/40 mt-4 rounded-lg p-4 text-center text-sm">
+          {t(
+            'admin.remote.requestedHelp',
+            'Accept to get a code. It also appears in the customer app, so they only need to press Connect.',
+          )}
+        </p>
+      ) : session.status === 'pending' ? (
         <div className="bg-muted/40 mt-4 rounded-lg p-4 text-center">
           {code ? (
             <>
@@ -264,7 +292,7 @@ function LivePanel({
           <p className="text-muted-foreground mt-3 text-xs">
             {t(
               'admin.remote.relayHelp',
-              'The customer runs the relay on a device on their Wi-Fi. Android: install Termux, then "pkg install nodejs" and "node relay.mjs CODE".',
+              'The customer opens the ISP app, goes to Remote Help while on their Wi-Fi, and enters the code.',
             )}
           </p>
         </div>
@@ -278,8 +306,20 @@ function LivePanel({
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
+        {session.status === 'requested' ? (
+          <Button
+            disabled={accept.isPending}
+            onClick={() =>
+              accept.mutate(session.id, {
+                onSuccess: (res) => onCode(res.session.id, res.code),
+              })
+            }
+          >
+            {t('admin.remote.accept', 'Accept and get code')}
+          </Button>
+        ) : null}
         <Button
-          onClick={openRouter}
+          onClick={() => (session.needsCode ? setAsking(true) : openRouter())}
           disabled={session.status !== 'paired' || !session.relayOnline || open.isPending}
         >
           <ExternalLink className="mr-1.5 h-4 w-4" />
@@ -308,6 +348,42 @@ function LivePanel({
       </div>
 
       <RemoteChatPanel session={session} code={code} />
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent className="sm:max-w-[380px]">
+          <DialogHeader>
+            <DialogTitle>{t('admin.remote.customerCode', "Customer's code")}</DialogTitle>
+            <DialogDescription>
+              {t(
+                'admin.remote.customerCodeHint',
+                'Ask the customer for the 4-digit code shown in their app.',
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (customerCode.length === 4) openRouter(customerCode);
+            }}
+          >
+            <Input
+              inputMode="numeric"
+              maxLength={4}
+              autoFocus
+              aria-label={t('admin.remote.customerCode', "Customer's code")}
+              className="text-center font-mono text-2xl tracking-[0.4em]"
+              value={customerCode}
+              onChange={(e) => setCustomerCode(e.target.value.replace(/\D/g, ''))}
+            />
+            <DialogFooter>
+              <Button type="submit" disabled={customerCode.length !== 4 || open.isPending}>
+                {t('admin.remote.openRouter', 'Open router')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -478,6 +554,7 @@ export function RemoteAccessPage() {
                   now={now}
                   onEnd={() => setEnding(s)}
                   onEvents={() => setEventsFor(s.id)}
+                  onCode={(id, code) => setCodes((c) => ({ ...c, [id]: code }))}
                 />
               ))}
             </div>

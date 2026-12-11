@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { Headset, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,14 +28,16 @@ export function FixWifiEntryCard() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Button
-          variant="outline"
-          className="h-10 gap-1.5"
-          render={<Link href="/customer/remote-help" />}
-        >
-          <Headset className="h-4 w-4" />
-          {t('supportAssist.entry.remote', 'Remote help')}
-        </Button>
+        <Can code="Portal.RemoteHelp.View">
+          <Button
+            variant="outline"
+            className="h-10 gap-1.5"
+            render={<Link href="/customer/remote-help" />}
+          >
+            <Headset className="h-4 w-4" />
+            {t('supportAssist.entry.remote', 'Remote help')}
+          </Button>
+        </Can>
         <Button className="h-10 gap-1.5 font-semibold" render={<Link href="/customer/fix-wifi" />}>
           <Wand2 className="h-4 w-4" />
           {t('supportAssist.entry.cta', 'Fix my Wi-Fi')}

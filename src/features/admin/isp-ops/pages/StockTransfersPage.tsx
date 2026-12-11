@@ -20,8 +20,6 @@ import { downloadCsv, fetchAllPages, todayYmd, useServerTable } from '@/features
 
 import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
-const MENU = 'inventory_purchess';
-
 /** Inter-location stock transfers = GET /v1/inventory/transactions?type=transfer (immediate, no transit state). */
 export function StockTransfersPage() {
   const t = useTranslations();
@@ -160,7 +158,7 @@ export function StockTransfersPage() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.ops.stockTransfers.exporting', 'Exporting…') : t('admin.ops.stockTransfers.export', 'Export Manifest')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Inventory.Transfer">
               <Button size="sm" onClick={() => setModalOpen(true)} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.ops.stockTransfers.newTransfer', 'New Transfer')}

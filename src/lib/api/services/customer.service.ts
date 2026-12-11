@@ -161,7 +161,15 @@ export const customerService = {
 
   getTicket: async (id: string, signal?: AbortSignal) => {
     const me = String(getAuthUserId());
-    return mapCustomerTicket(await http.get(`/v1/tickets/${encodeURIComponent(id)}`, undefined, signal), me);
+    const path = `/v1/tickets/${encodeURIComponent(id)}`;
+    const [ticket, replies] = await Promise.all([
+      http.get<Record<string, unknown>>(path, undefined, signal),
+      http.get<Record<string, unknown>[]>(`${path}/messages`, undefined, signal),
+    ]);
+    // The opening message is `ticket.body`; `/messages` holds only the replies.
+    const opening = ticket.body ? [{ sender: me, msg: ticket.body, datetime: ticket.created_at }] : [];
+    const thread = replies.map((m) => ({ sender: m.author_user_id, msg: m.body, datetime: m.created_at }));
+    return mapCustomerTicket({ ...ticket, messages: [...opening, ...thread] }, me);
   },
 
   createTicket: async (payload: CreateTicketPayload) => http.post<{ id?: number | string }>('/v1/tickets', payload),

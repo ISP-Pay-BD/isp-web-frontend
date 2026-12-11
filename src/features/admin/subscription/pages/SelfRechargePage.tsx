@@ -18,6 +18,7 @@ import { formatDate, formatDateTime, formatBdtWithSymbol, formatCount } from '@/
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/components/shared';
 
 function daysLeft(iso: string | null): number | null {
   if (!iso) return null;
@@ -261,15 +262,17 @@ export function SelfRechargePage() {
                     <CurrencyDisplay amount={plan?.selfRechargeable ? plan.priceBdt : 0} />
                   </div>
                 </div>
-                <Button
-                  size="lg"
-                  onClick={() => plan && method && recharge.mutate({ planId: plan.id, method })}
-                  disabled={!data.canRecharge || !plan?.selfRechargeable || !method || recharge.isPending}
-                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm px-6 h-10"
-                >
-                  {recharge.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
-                  {recharge.isPending ? t('admin.subscription.selfRecharge.starting', 'Starting checkout…') : t('admin.subscription.selfRecharge.payRenew', 'Pay & renew')}
-                </Button>
+                <Can code="SelfRecharge.Create">
+                  <Button
+                    size="lg"
+                    onClick={() => plan && method && recharge.mutate({ planId: plan.id, method })}
+                    disabled={!data.canRecharge || !plan?.selfRechargeable || !method || recharge.isPending}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm px-6 h-10"
+                  >
+                    {recharge.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4" />}
+                    {recharge.isPending ? t('admin.subscription.selfRecharge.starting', 'Starting checkout…') : t('admin.subscription.selfRecharge.payRenew', 'Pay & renew')}
+                  </Button>
+                </Can>
               </div>
             </CardContent>
           </Card>
@@ -300,15 +303,17 @@ export function SelfRechargePage() {
                   <CurrencyDisplay amount={p.amountBdt} className="font-semibold" />
                   <StatusBadge status={['successful', 'success', 'completed', 'paid'].includes(p.status) ? 'paid' : p.status} />
                   {p.status === 'pending' && p.gateway && p.gatewayRef ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs"
-                      disabled={statusCheck.isPending}
-                      onClick={() => statusCheck.mutate({ gateway: p.gateway!, reference: p.gatewayRef! })}
-                    >
-                      <RefreshCw className={cn('mr-1 h-3 w-3', statusCheck.isPending && 'animate-spin')} /> {t('admin.subscription.selfRecharge.checkStatus', 'Check status')}
-                    </Button>
+                    <Can code="SelfRecharge.Create">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        disabled={statusCheck.isPending}
+                        onClick={() => statusCheck.mutate({ gateway: p.gateway!, reference: p.gatewayRef! })}
+                      >
+                        <RefreshCw className={cn('mr-1 h-3 w-3', statusCheck.isPending && 'animate-spin')} /> {t('admin.subscription.selfRecharge.checkStatus', 'Check status')}
+                      </Button>
+                    </Can>
                   ) : null}
                 </div>
               </div>

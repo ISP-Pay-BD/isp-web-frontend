@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import type { LegacyColumnDef, LegacyRow } from '@tanstack/react-table/legacy';
@@ -104,14 +105,16 @@ export function CustomerDevicesPage() {
         enableHiding: false,
         cell: ({ row }) =>
           row.original.mac ? (
-            <Button
-              variant="ghost"
-              className="text-destructive h-11 px-4 md:h-8 md:px-2.5"
-              disabled={accessPending}
-              onClick={() => runAccess(row.original.mac, true)}
-            >
-              {t('customer.devices.block', 'Block')}
-            </Button>
+            <Can code="Portal.Devices.Manage">
+              <Button
+                variant="ghost"
+                className="text-destructive h-11 px-4 md:h-8 md:px-2.5"
+                disabled={accessPending}
+                onClick={() => runAccess(row.original.mac, true)}
+              >
+                {t('customer.devices.block', 'Block')}
+              </Button>
+            </Can>
           ) : null,
       },
     ],
@@ -211,43 +214,45 @@ export function CustomerDevicesPage() {
           <RouterActionResultPanel title={t('customer.devices.homeDevices', 'Home devices')} result={data} />
         )}
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <Ban className="text-destructive h-4 w-4" />
-              {t('customer.devices.blockTitle', 'Block a device')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-muted-foreground text-sm">
-              {t(
-                'customer.devices.blockDesc',
-                'Block or unblock a phone or laptop on your home Wi-Fi by its MAC address. A remotely managed router applies the change at its next check-in; otherwise you get the steps for your router’s admin page.',
-              )}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                value={mac}
-                onChange={(e) => setMac(e.target.value)}
-                placeholder="AA:BB:CC:DD:EE:FF"
-                aria-label={t('customer.devices.macLabel', 'Device MAC address')}
-                autoCapitalize="characters"
-                autoComplete="off"
-                className="h-11 font-mono sm:max-w-xs"
-              />
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                <Button className="h-11 gap-2" onClick={() => runAccess(mac, true)} disabled={!mac.trim() || accessPending}>
-                  {accessPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {accessPending ? t('customer.devices.sending', 'Sending…') : t('customer.devices.block', 'Block')}
-                </Button>
-                <Button variant="outline" className="h-11" onClick={() => runAccess(mac, false)} disabled={!mac.trim() || accessPending}>
-                  {t('customer.devices.unblock', 'Unblock')}
-                </Button>
+        <Can code="Portal.Devices.Manage">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <Ban className="text-destructive h-4 w-4" />
+                {t('customer.devices.blockTitle', 'Block a device')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-muted-foreground text-sm">
+                {t(
+                  'customer.devices.blockDesc',
+                  'Block or unblock a phone or laptop on your home Wi-Fi by its MAC address. A remotely managed router applies the change at its next check-in; otherwise you get the steps for your router’s admin page.',
+                )}
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={mac}
+                  onChange={(e) => setMac(e.target.value)}
+                  placeholder="AA:BB:CC:DD:EE:FF"
+                  aria-label={t('customer.devices.macLabel', 'Device MAC address')}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  className="h-11 font-mono sm:max-w-xs"
+                />
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  <Button className="h-11 gap-2" onClick={() => runAccess(mac, true)} disabled={!mac.trim() || accessPending}>
+                    {accessPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {accessPending ? t('customer.devices.sending', 'Sending…') : t('customer.devices.block', 'Block')}
+                  </Button>
+                  <Button variant="outline" className="h-11" onClick={() => runAccess(mac, false)} disabled={!mac.trim() || accessPending}>
+                    {t('customer.devices.unblock', 'Unblock')}
+                  </Button>
+                </div>
               </div>
-            </div>
-            {accessResult && <RouterActionResultPanel title={accessResult.title} result={accessResult.result} />}
-          </CardContent>
-        </Card>
+              {accessResult && <RouterActionResultPanel title={accessResult.title} result={accessResult.result} />}
+            </CardContent>
+          </Card>
+        </Can>
       </div>
     </CustomerPageShell>
   );

@@ -52,7 +52,12 @@ export function mapTicket(raw: unknown): StaffTicket {
     subject: str(r.subject),
     category: str(r.category),
     priority: (priority === 'high' || priority === 'medium' ? priority : 'low') as TicketPriority,
-    status: (status === 'processing' || status === 'closed' ? status : 'opened') as TicketStatus,
+    // The API stores in_progress/pending and resolved/closed.
+    status: (status === 'processing' || status === 'in_progress' || status === 'pending'
+      ? 'processing'
+      : status === 'closed' || status === 'resolved'
+        ? 'closed'
+        : 'opened') as TicketStatus,
     viewed: Boolean(r.viewed),
     remarks: str(r.remarks),
     assigneeNames: Array.isArray(r.assignee_names) ? r.assignee_names.map((n) => str(n)) : [],

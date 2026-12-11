@@ -40,12 +40,14 @@ export function SwitchRow({
   hint,
   checked,
   onChange,
+  disabled,
 }: {
   id: string;
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (on: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
@@ -53,7 +55,7 @@ export function SwitchRow({
         <Label htmlFor={id}>{label}</Label>
         {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={(x) => onChange(x === true)} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={(x) => onChange(x === true)} />
     </div>
   );
 }

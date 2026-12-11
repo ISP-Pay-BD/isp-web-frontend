@@ -35,6 +35,7 @@ import {
   type NewsItem,
   type NewsStatus,
 } from '../hooks/use-admin-news';
+import { Can } from '@/lib/permissions';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -173,25 +174,31 @@ export function AdminNewsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              className={`h-8 text-xs gap-1 ${row.original.pinned ? 'text-amber-500' : 'text-muted-foreground hover:text-foreground'}`}
-              onClick={() => handleTogglePin(row.original)}
-              title={row.original.pinned ? t('admin.news.unpinNotice', 'Unpin Notice') : t('admin.news.pinToTop', 'Pin to Top')}
-            >
-              <Pin className={`h-3.5 w-3.5 ${row.original.pinned ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">{row.original.pinned ? t('admin.news.unpin', 'Unpin') : t('admin.news.pin', 'Pin')}</span>
-            </Button>
+            <Can code="News.Manage">
+              <Button
+                size="sm"
+                variant="ghost"
+                className={`h-8 text-xs gap-1 ${row.original.pinned ? 'text-amber-500' : 'text-muted-foreground hover:text-foreground'}`}
+                onClick={() => handleTogglePin(row.original)}
+                title={row.original.pinned ? t('admin.news.unpinNotice', 'Unpin Notice') : t('admin.news.pinToTop', 'Pin to Top')}
+              >
+                <Pin className={`h-3.5 w-3.5 ${row.original.pinned ? 'fill-current' : ''}`} />
+                <span className="hidden sm:inline">{row.original.pinned ? t('admin.news.unpin', 'Unpin') : t('admin.news.pin', 'Pin')}</span>
+              </Button>
+            </Can>
             <Button size="icon" variant="ghost" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setPreviewItem(row.original)} title={t('admin.news.view', 'View')} aria-label={t('admin.news.view', 'View')}>
               <Eye className="h-3.5 w-3.5" />
             </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-              <Edit className="h-3.5 w-3.5" />
-            </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setDeleteId(row.original.id)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="News.Manage">
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+                <Edit className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="News.Manage">
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setDeleteId(row.original.id)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -226,10 +233,12 @@ export function AdminNewsPage() {
           { label: t('admin.news.title', 'News & Notices') },
         ]}
         actions={
-          <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
-            <Plus className="h-4 w-4" />
-            {t('admin.news.publishNotice', 'Publish Notice')}
-          </Button>
+          <Can code="News.Manage">
+            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
+              <Plus className="h-4 w-4" />
+              {t('admin.news.publishNotice', 'Publish Notice')}
+            </Button>
+          </Can>
         }
       />
 
@@ -297,10 +306,12 @@ export function AdminNewsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.news.newNotice', 'New Notice')}
-              </Button>
+              <Can code="News.Manage">
+                <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.news.newNotice', 'New Notice')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

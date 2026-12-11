@@ -1,14 +1,15 @@
 'use client';
 
 import { HierarchyExplorer } from '@/features/shared/hierarchy';
+import { useAccessStore } from '@/stores/access-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslations } from '@/i18n/locale-context';
 
 export function AdminHierarchyPage() {
   const t = useTranslations();
-  const role = useAuthStore((s) => s.user?.role);
+  const portal = useAccessStore((s) => s.portal);
   const userId = useAuthStore((s) => s.user?.id);
-  const isReseller = role === 'resellerAdmin';
+  const isReseller = portal === 'reseller';
 
   return (
     <HierarchyExplorer

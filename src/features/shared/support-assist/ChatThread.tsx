@@ -25,6 +25,8 @@ export interface ChatThreadProps {
   onSend: (body: string) => Promise<void>;
   onTyping: () => void;
   className?: string;
+  /** No composer: the viewer may follow the chat but not write in it. */
+  readOnly?: boolean;
 }
 
 /** Message list + composer shared by the staff panel and the customer page. */
@@ -37,6 +39,7 @@ export function ChatThread({
   onSend,
   onTyping,
   className,
+  readOnly,
 }: ChatThreadProps) {
   const { t } = useLocale();
   const [draft, setDraft] = useState('');
@@ -127,7 +130,7 @@ export function ChatThread({
           {t('supportAssist.chat.reconnecting', 'Connection lost, reconnecting…')}
         </p>
       ) : null}
-      {live ? (
+      {readOnly ? null : live ? (
         <form onSubmit={submit} className="border-border/70 flex items-end gap-2 border-t p-2">
           <Textarea
             value={draft}

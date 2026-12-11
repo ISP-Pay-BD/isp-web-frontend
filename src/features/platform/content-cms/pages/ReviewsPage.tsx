@@ -16,6 +16,7 @@ import { ReviewDialog } from '../components/ReviewDialog';
 import { StarRating } from '../components/StarRating';
 import { CmsLoadError } from '../components/CmsLoadError';
 import type { Review } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 const selectClass =
   'h-9 rounded-lg border border-border/70 bg-card px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary';
@@ -32,6 +33,8 @@ export function ReviewsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Review | null>(null);
   const [deleting, setDeleting] = useState<Review | null>(null);
+
+  const canManage = useCan()('Platform.Content.Manage');
 
   const openNew = () => {
     setEditing(null);
@@ -50,9 +53,11 @@ export function ReviewsPage() {
         { label: t('platform.cms.reviews.crumb', 'Reviews') },
       ]}
       actions={
-        <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.reviews.new', 'Add review')}
-        </Button>
+        <Can code="Platform.Content.Manage">
+          <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.reviews.new', 'Add review')}
+          </Button>
+        </Can>
       }
     />
   );
@@ -197,14 +202,14 @@ export function ReviewsPage() {
               : undefined
           }
           actionLabel={
-            data.length === 0
+            canManage && data.length === 0
               ? t('platform.cms.reviews.new', 'Add review')
               : filtersOn
                 ? t('platform.cms.clearFilters', 'Clear filters')
                 : undefined
           }
           onAction={
-            data.length === 0
+            canManage && data.length === 0
               ? openNew
               : filtersOn
                 ? () => {
@@ -307,61 +312,67 @@ export function ReviewsPage() {
               <div className="text-muted-foreground flex items-center justify-between text-xs">
                 <span>{platformDate(r.createdAt)}</span>
                 <span className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2"
-                    disabled={toggle.isPending}
-                    aria-label={
-                      r.isActive
-                        ? t('platform.cms.reviews.hide', 'Hide from website')
-                        : t('platform.cms.reviews.show', 'Show on website')
-                    }
-                    title={
-                      r.isActive
-                        ? t('platform.cms.reviews.hide', 'Hide from website')
-                        : t('platform.cms.reviews.show', 'Show on website')
-                    }
-                    onClick={() =>
-                      toggle.mutate(r.id, {
-                        onSuccess: (active) =>
-                          toast.success(
-                            active
-                              ? t(
-                                  'platform.cms.reviews.nowVisible',
-                                  'Review is now visible on the website',
-                                )
-                              : t(
-                                  'platform.cms.reviews.nowHidden',
-                                  'Review hidden from the website',
-                                ),
-                          ),
-                      })
-                    }
-                  >
-                    {r.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2"
-                    aria-label={t('platform.cms.edit', 'Edit')}
-                    onClick={() => {
-                      setEditing(r);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive h-8 px-2"
-                    aria-label={t('platform.cms.delete', 'Delete')}
-                    onClick={() => setDeleting(r)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2"
+                      disabled={toggle.isPending}
+                      aria-label={
+                        r.isActive
+                          ? t('platform.cms.reviews.hide', 'Hide from website')
+                          : t('platform.cms.reviews.show', 'Show on website')
+                      }
+                      title={
+                        r.isActive
+                          ? t('platform.cms.reviews.hide', 'Hide from website')
+                          : t('platform.cms.reviews.show', 'Show on website')
+                      }
+                      onClick={() =>
+                        toggle.mutate(r.id, {
+                          onSuccess: (active) =>
+                            toast.success(
+                              active
+                                ? t(
+                                    'platform.cms.reviews.nowVisible',
+                                    'Review is now visible on the website',
+                                  )
+                                : t(
+                                    'platform.cms.reviews.nowHidden',
+                                    'Review hidden from the website',
+                                  ),
+                            ),
+                        })
+                      }
+                    >
+                      {r.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2"
+                      aria-label={t('platform.cms.edit', 'Edit')}
+                      onClick={() => {
+                        setEditing(r);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive h-8 px-2"
+                      aria-label={t('platform.cms.delete', 'Delete')}
+                      onClick={() => setDeleting(r)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </Can>
                 </span>
               </div>
             </li>

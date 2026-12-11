@@ -26,6 +26,7 @@ import {
   softwareSettingsSchema,
   type SoftwareSettingsFormValues as SettingsForm,
 } from '../schemas/software-settings.schema';
+import { Can } from '@/lib/permissions';
 
 function toForm(s: PlatformSoftwareSettings): SettingsForm {
   return {
@@ -128,9 +129,11 @@ export function SoftwareSettingsPage() {
           { label: t('common.crumb.settings', 'Settings') },
         ]}
         actions={
-          <Button variant="outline" size="sm" render={<Link href="/platform/maintenance" />}>
-              {t('platform.settings.software.maintenanceLink', 'Maintenance mode')}
-            </Button>
+          <Can code="Platform.Settings.Edit">
+            <Button variant="outline" size="sm" render={<Link href="/platform/maintenance" />}>
+                {t('platform.settings.software.maintenanceLink', 'Maintenance mode')}
+              </Button>
+          </Can>
         }
       />
 
@@ -260,10 +263,12 @@ export function SoftwareSettingsPage() {
         </Card>
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={saveMutation.isPending} className="bg-primary hover:bg-primary/90">
-            <Save className="mr-1.5 h-4 w-4" />
-            {saveMutation.isPending ? t('platform.settings.software.saving', 'Saving...') : t('platform.settings.software.save', 'Save Settings')}
-          </Button>
+          <Can code="Platform.Settings.Edit">
+            <Button type="submit" disabled={saveMutation.isPending} className="bg-primary hover:bg-primary/90">
+              <Save className="mr-1.5 h-4 w-4" />
+              {saveMutation.isPending ? t('platform.settings.software.saving', 'Saving...') : t('platform.settings.software.save', 'Save Settings')}
+            </Button>
+          </Can>
         </div>
       </form>
     </div>

@@ -14,6 +14,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { formatBdtWithSymbol } from '@/lib/format';
 import type { Addon } from '../../catalog.types';
 import { billingLabel, categoryLabel } from './addon-helpers';
+import { Can } from '@/components/shared/Can';
 
 interface AddonInspectorSheetProps {
   selectedAddon: Addon | null;
@@ -89,25 +90,29 @@ export function AddonInspectorSheet({
               </div>
             </Card>
             <div className="flex gap-2 pt-4">
-              <Button
-                className="flex-1 text-xs font-semibold"
-                disabled={togglePending}
-                onClick={() => onToggleStatus(selectedAddon)}
-              >
-                {selectedAddon.active
-                  ? t('admin.ops.addons.deactivateProduct', 'Deactivate Product')
-                  : t('admin.ops.addons.activateProduct', 'Activate Product')}
-              </Button>
-              <Button
-                variant="outline"
-                className="text-xs"
-                onClick={() => {
-                  onEdit(selectedAddon);
-                  onClose();
-                }}
-              >
-                {t('common.edit', 'Edit')}
-              </Button>
+              <Can code="Services.Manage">
+                <Button
+                  className="flex-1 text-xs font-semibold"
+                  disabled={togglePending}
+                  onClick={() => onToggleStatus(selectedAddon)}
+                >
+                  {selectedAddon.active
+                    ? t('admin.ops.addons.deactivateProduct', 'Deactivate Product')
+                    : t('admin.ops.addons.activateProduct', 'Activate Product')}
+                </Button>
+              </Can>
+              <Can code="Services.Manage">
+                <Button
+                  variant="outline"
+                  className="text-xs"
+                  onClick={() => {
+                    onEdit(selectedAddon);
+                    onClose();
+                  }}
+                >
+                  {t('common.edit', 'Edit')}
+                </Button>
+              </Can>
               <Button variant="outline" className="text-xs" onClick={onClose}>
                 {t('common.close', 'Close')}
               </Button>

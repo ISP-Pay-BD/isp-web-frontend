@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -243,14 +244,16 @@ export function GuestVouchersPage() {
         cell: ({ row }) =>
           row.original.status === 'unused' ? (
             <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('admin.guestWifi.vouchers.void', 'Void')}
-                onClick={() => setVoiding(row.original)}
-              >
-                <Ban className="text-destructive h-4 w-4" />
-              </Button>
+              <Can code="GuestVouchers.Generate">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.guestWifi.vouchers.void', 'Void')}
+                  onClick={() => setVoiding(row.original)}
+                >
+                  <Ban className="text-destructive h-4 w-4" />
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -307,10 +310,12 @@ export function GuestVouchersPage() {
               <Download className="mr-1.5 h-4 w-4" />
               {t('admin.guestWifi.exportCsv', 'Export CSV')}
             </Button>
-            <Button onClick={() => setGenOpen(true)}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t('admin.guestWifi.vouchers.generate', 'Print vouchers')}
-            </Button>
+            <Can code="GuestVouchers.Generate">
+              <Button onClick={() => setGenOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t('admin.guestWifi.vouchers.generate', 'Print vouchers')}
+              </Button>
+            </Can>
           </div>
         }
       />

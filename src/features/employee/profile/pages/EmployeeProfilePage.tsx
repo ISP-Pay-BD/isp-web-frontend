@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -193,9 +194,11 @@ export function EmployeeProfilePage() {
               </div>
 
               <div className="flex pt-2 sm:justify-end">
-                <Button type="submit" className="h-11 w-full sm:w-auto" disabled={updateMutation.isPending || !form.formState.isDirty}>
-                  {updateMutation.isPending ? t('employee.common.saving', 'Saving…') : t('employee.profile.save', 'Save Changes')}
-                </Button>
+                <Can code="Profile.Edit">
+                  <Button type="submit" className="h-11 w-full sm:w-auto" disabled={updateMutation.isPending || !form.formState.isDirty}>
+                    {updateMutation.isPending ? t('employee.common.saving', 'Saving…') : t('employee.profile.save', 'Save Changes')}
+                  </Button>
+                </Can>
               </div>
             </form>
           </CardContent>

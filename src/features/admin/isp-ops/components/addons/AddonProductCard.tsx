@@ -16,6 +16,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { formatBdtWithSymbol } from '@/lib/format';
 import type { Addon } from '../../catalog.types';
 import { categoryConfig, categoryLabel } from './addon-helpers';
+import { Can } from '@/components/shared/Can';
 
 interface AddonProductCardProps {
   addon: Addon;
@@ -74,36 +75,42 @@ export function AddonProductCard({
                   <Eye className="mr-2 h-3.5 w-3.5" />{' '}
                   {t('admin.ops.addons.inspectDetails', 'Inspect Details')}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(addon);
-                  }}
-                >
-                  <Pencil className="mr-2 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleStatus(addon);
-                  }}
-                >
-                  <Sliders className="mr-2 h-3.5 w-3.5" />{' '}
-                  {addon.active
-                    ? t('admin.ops.addons.deactivate', 'Deactivate')
-                    : t('admin.ops.addons.activate', 'Activate')}
-                </DropdownMenuItem>
+                <Can code="Services.Manage">
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(addon);
+                    }}
+                  >
+                    <Pencil className="mr-2 h-3.5 w-3.5" /> {t('common.edit', 'Edit')}
+                  </DropdownMenuItem>
+                </Can>
+                <Can code="Services.Manage">
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleStatus(addon);
+                    }}
+                  >
+                    <Sliders className="mr-2 h-3.5 w-3.5" />{' '}
+                    {addon.active
+                      ? t('admin.ops.addons.deactivate', 'Deactivate')
+                      : t('admin.ops.addons.activate', 'Activate')}
+                  </DropdownMenuItem>
+                </Can>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-rose-400"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(addon);
-                  }}
-                >
-                  <X className="mr-2 h-3.5 w-3.5" />{' '}
-                  {t('admin.ops.addons.deleteProduct', 'Delete Product')}
-                </DropdownMenuItem>
+                <Can code="Services.Manage">
+                  <DropdownMenuItem
+                    className="text-rose-400"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(addon);
+                    }}
+                  >
+                    <X className="mr-2 h-3.5 w-3.5" />{' '}
+                    {t('admin.ops.addons.deleteProduct', 'Delete Product')}
+                  </DropdownMenuItem>
+                </Can>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

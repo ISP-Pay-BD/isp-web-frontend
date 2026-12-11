@@ -9,7 +9,7 @@ import { useHrMeta } from '../../shared/use-hr-meta';
 import { datePart, initials } from '../../shared/format';
 import { hrStatusLabel, monthLabel } from '../../shared/labels';
 import { useTranslations } from '@/i18n/locale-context';
-import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge } from '@/components/shared';
+import { PageSkeleton, EmptyState, CurrencyDisplay, StatusBadge, Can } from '@/components/shared';
 import { DataTable } from '@/features/shared/data-table';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/status';
@@ -173,27 +173,33 @@ export function AdvanceSalaryPage() {
           if (req.status === 'pending') {
             return (
               <div className="flex items-center justify-end gap-1">
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10" onClick={() => openDecision(req, 'approve')}>
-                  <Check className="h-3.5 w-3.5" /> {t('admin.hr.advance.approve', 'Approve')}
-                </Button>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:bg-destructive/10" onClick={() => openDecision(req, 'reject')}>
-                  <X className="h-3.5 w-3.5" /> {t('admin.hr.advance.reject', 'Reject')}
-                </Button>
+                <Can code="AdvanceSalary.Approve">
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10" onClick={() => openDecision(req, 'approve')}>
+                    <Check className="h-3.5 w-3.5" /> {t('admin.hr.advance.approve', 'Approve')}
+                  </Button>
+                </Can>
+                <Can code="AdvanceSalary.Approve">
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:bg-destructive/10" onClick={() => openDecision(req, 'reject')}>
+                    <X className="h-3.5 w-3.5" /> {t('admin.hr.advance.reject', 'Reject')}
+                  </Button>
+                </Can>
               </div>
             );
           }
           if (req.status === 'approved') {
             return (
               <div className="flex justify-end">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1 text-xs hover:bg-primary/10 hover:text-primary"
-                  disabled={deducting}
-                  onClick={() => deductMutate(req.id, { onSuccess: () => toast.success(t('admin.hr.advance.deductedToast', 'Advance marked as deducted')) })}
-                >
-                  <MinusCircle className="h-3.5 w-3.5" /> {t('admin.hr.advance.markDeducted', 'Mark Deducted')}
-                </Button>
+                <Can code="AdvanceSalary.Approve">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1 text-xs hover:bg-primary/10 hover:text-primary"
+                    disabled={deducting}
+                    onClick={() => deductMutate(req.id, { onSuccess: () => toast.success(t('admin.hr.advance.deductedToast', 'Advance marked as deducted')) })}
+                  >
+                    <MinusCircle className="h-3.5 w-3.5" /> {t('admin.hr.advance.markDeducted', 'Mark Deducted')}
+                  </Button>
+                </Can>
               </div>
             );
           }
@@ -228,9 +234,14 @@ export function AdvanceSalaryPage() {
           </p>
         </div>
         <div >
-          <Button onClick={openGrant} disabled={!meta.data} className="bg-primary hover:bg-primary/90 font-semibold shadow-sm gap-1.5">
-            <Plus className="h-4 w-4" /> {t('admin.hr.advance.giveAdvance', 'Give Advance')}
-          </Button>
+          {/* The grant form picks an employee, so it needs the employee list. */}
+          <Can code="Employees.View">
+            <Can code="AdvanceSalary.Create">
+              <Button onClick={openGrant} disabled={!meta.data} className="bg-primary hover:bg-primary/90 font-semibold shadow-sm gap-1.5">
+                <Plus className="h-4 w-4" /> {t('admin.hr.advance.giveAdvance', 'Give Advance')}
+              </Button>
+            </Can>
+          </Can>
         </div>
       </PageHero>
       <PageContent className="space-y-6">

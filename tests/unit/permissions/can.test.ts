@@ -1,74 +1,37 @@
-import { describe, expect, it } from 'vitest';
-import { can, canSee, hasAnyPermission } from '@/lib/permissions/can';
+import { afterEach, describe, expect, it } from 'vitest';
+import { render, renderHook, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { can, useCan } from '@/lib/permissions/can';
+import { Can } from '@/lib/permissions/CanGate';
+import { useAccessStore } from '@/stores/access-store';
+import { useAuthStore } from '@/stores/auth-store';
 
 describe('permissions/can', () => {
-  const permissions = {
-    customer: ['read', 'create'],
-    payment: ['read'],
-  };
+  afterEach(() => useAccessStore.getState().reset());
 
-  it('allows super_admin bypass', () => {
-    expect(can({}, 'customer', 'delete', 'super_admin')).toBe(true);
+  it('grants only codes the server sent as true', () => {
+    useAccessStore.setState({ permissions: { 'Customers.View': true, 'Customers.Delete': false } });
+    expect(can('Customers.View')).toBe(true);
+    expect(can('Customers.Delete')).toBe(false);
+    expect(can('Routers.View')).toBe(false);
   });
 
-  it('lets the tenant admin through every check', () => {
-    expect(can({}, 'accounting', 'delete', 'admin')).toBe(true);
+  it('has no role bypass: an admin without the code is refused', () => {
+    useAuthStore.setState({ user: { id: '1', role: 'admin' } as never });
+    expect(can('Customers.View')).toBe(false);
+    expect(renderHook(() => useCan()).result.current('Customers.View')).toBe(false);
   });
 
-  it('checks menu access without action', () => {
-    expect(can(permissions, 'customer')).toBe(true);
-    expect(can(permissions, 'packages')).toBe(false);
-  });
-
-  it('checks specific action', () => {
-    expect(can(permissions, 'customer', 'create')).toBe(true);
-    expect(can(permissions, 'customer', 'delete')).toBe(false);
-  });
-
-  describe('POP (resellerAdmin)', () => {
-    it('is judged by its own permission rows, like the API gate', () => {
-      expect(can(permissions, 'customer', 'create', 'resellerAdmin')).toBe(true);
-      expect(can(permissions, 'customer', 'delete', 'resellerAdmin')).toBe(false);
-      expect(can(permissions, 'accounting', 'read', 'resellerAdmin')).toBe(false);
-    });
-
-    it('leaves menus the permission list cannot express to the API', () => {
-      expect(can({}, 'voice_sms', 'read', 'resellerAdmin')).toBe(true);
-      expect(can({}, 'Resellers', 'update', 'resellerAdmin')).toBe(true);
-    });
-
-    it('is not a blanket pass for employees', () => {
-      expect(can({}, 'voice_sms', 'read', 'employee')).toBe(false);
-    });
-  });
-
-  it('hasAnyPermission follows the same rule', () => {
-    expect(hasAnyPermission({}, ['accounting', 'reports'], 'admin')).toBe(true);
-    expect(hasAnyPermission(permissions, ['accounting', 'customer'], 'resellerAdmin')).toBe(true);
-    expect(hasAnyPermission(permissions, ['accounting', 'reports'], 'resellerAdmin')).toBe(false);
-  });
-});
-
-describe('permissions/canSee', () => {
-  const popPermissions = { customer: ['read'], sms_message: ['read'] };
-
-  it('shows an entry with no restriction to everyone', () => {
-    expect(canSee({}, {}, 'employee')).toBe(true);
-  });
-
-  it('enforces roles for every role, including the ISP admin', () => {
-    expect(canSee({ roles: ['admin'] }, {}, 'admin')).toBe(true);
-    expect(canSee({ roles: ['admin'] }, popPermissions, 'resellerAdmin')).toBe(false);
-  });
-
-  it('defaults the permission action to read', () => {
-    expect(canSee({ permission: { menu: 'sms_message' } }, popPermissions, 'resellerAdmin')).toBe(true);
-    expect(canSee({ permission: { menu: 'hotspot' } }, popPermissions, 'resellerAdmin')).toBe(false);
-  });
-
-  it('hides a create shortcut from a read-only POP', () => {
-    const addCustomer = { roles: ['admin', 'resellerAdmin'] as const, permission: { menu: 'customer', action: 'create' } };
-    expect(canSee({ ...addCustomer, roles: [...addCustomer.roles] }, popPermissions, 'resellerAdmin')).toBe(false);
-    expect(canSee({ ...addCustomer, roles: [...addCustomer.roles] }, {}, 'admin')).toBe(true);
+  it('<Can> renders its fallback without the permission', () => {
+    useAccessStore.setState({ permissions: { 'Routers.Edit': true } });
+    render(
+      createElement('div', null, [
+        // eslint-disable-next-line react/no-children-prop
+        createElement(Can, { key: 'a', code: 'Routers.Edit', children: 'edit' }),
+        // eslint-disable-next-line react/no-children-prop
+        createElement(Can, { key: 'b', code: 'Routers.Delete', fallback: 'no-delete', children: 'delete' }),
+      ]),
+    );
+    expect(screen.getByText('editno-delete')).toBeInTheDocument();
   });
 });

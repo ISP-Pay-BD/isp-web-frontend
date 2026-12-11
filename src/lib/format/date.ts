@@ -41,6 +41,26 @@ export function formatDhakaDate(date: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: BD_TZ }).format(date);
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Attendance punches are stored in UTC and sent without an offset
+ * (`YYYY-MM-DDTHH:MM:SS`). Returns the same instant as browser-local
+ * `YYYY-MM-DD HH:MM:SS`; anything without a time part is returned unchanged.
+ */
+export function utcToLocal(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value)) return value;
+  const d = new Date(`${value.replace(' ', 'T')}Z`);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/** Inverse of `utcToLocal`, for sending an edited local time back. */
+export function localToUtc(value: string): string {
+  const d = new Date(value.replace(' ', 'T'));
+  if (!value || Number.isNaN(d.getTime())) return value;
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
 /** Relative short label e.g. "in 3 days" / "2 days ago" */
 export function formatRelativeDays(value: string | Date | number, now = new Date()): string {
   const date = value instanceof Date ? value : new Date(value);

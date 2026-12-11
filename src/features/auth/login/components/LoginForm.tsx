@@ -18,18 +18,16 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useAuthStore } from '@/stores/auth-store';
 import { getPostLoginRedirect } from '@/lib/auth/route-access';
-import { brandAssets } from '@/config/assets';
-import { siteConfig } from '@/config/site';
 import { ApiError } from '@/lib/api/client';
 import { authService, type DebugAccountItem } from '@/lib/api/services/auth.service';
 import { useLocale } from '@/i18n/locale-context';
+import { usePortalBrand } from '../hooks/use-portal-brand';
 import { loginSchema, type LoginFormValues } from '../schemas/login.schema';
 
 export function LoginForm() {
@@ -37,6 +35,7 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const login = useAuthStore((s) => s.login);
+  const brand = usePortalBrand();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsOtp, setNeedsOtp] = useState(false);
@@ -171,14 +170,17 @@ export function LoginForm() {
       <div className="mx-auto w-full max-w-md space-y-8">
         <div className="space-y-4 lg:hidden">
           <Link href="/" className="inline-flex items-center gap-3 group">
-            <Image src={brandAssets.logo} alt={t('common.sidebar.logoAlt', '{name} logo', { name: siteConfig.name })} width={36} height={36} />
-            <span className="text-lg font-semibold group-hover:text-primary transition-colors">{siteConfig.name}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={brand.logo} alt={t('common.sidebar.logoAlt', '{name} logo', { name: brand.name })} width={36} height={36} />
+            <span className="text-lg font-semibold group-hover:text-primary transition-colors">{brand.name}</span>
           </Link>
         </div>
 
         <div className="space-y-2">
           <h2 className="font-landing-display text-2xl font-bold tracking-tight text-foreground">{t('auth.login.title', 'Welcome back')}</h2>
-          <p className="text-muted-foreground text-sm">{t('auth.login.subtitle', 'Sign in to your ISP Pay BD operations dashboard')}</p>
+          <p className="text-muted-foreground text-sm">{brand.isTenant
+              ? t('auth.login.tenantSubtitle', 'Sign in to your {name} account', { name: brand.name })
+              : t('auth.login.subtitle', 'Sign in to your ISP Pay BD operations dashboard')}</p>
         </div>
 
         {!error && searchParams.get('expired') ? (

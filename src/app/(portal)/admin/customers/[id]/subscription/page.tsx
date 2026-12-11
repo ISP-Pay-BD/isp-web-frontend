@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { PermissionGuard } from '@/features/shared/permission';
 import { CustomerSubscriptionPage } from '@/features/admin/customer-billing/pages/CustomerSubscriptionPage';
 
 interface Props {
@@ -13,9 +12,5 @@ export const metadata: Metadata = {
 
 export default async function CustomerSubscriptionRoute({ params }: Props) {
   const { id } = await params;
-  return (
-    <PermissionGuard menu="customer" action="update_subscription">
-      <CustomerSubscriptionPage id={id} />
-    </PermissionGuard>
-  );
+  return <CustomerSubscriptionPage id={id} />;
 }

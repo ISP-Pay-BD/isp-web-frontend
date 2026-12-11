@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -102,33 +103,35 @@ export function GuestReviewsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={visibility.isPending}
-              onClick={() =>
-                visibility.mutate(
-                  { id: row.original.id, hidden: !row.original.hidden },
-                  {
-                    onSuccess: () =>
-                      toast.success(
-                        row.original.hidden
-                          ? t('admin.guestExperience.reviews.shown', 'Review shown')
-                          : t('admin.guestExperience.reviews.hiddenToast', 'Review hidden'),
-                      ),
-                  },
-                )
-              }
-            >
-              {row.original.hidden ? (
-                <Eye className="mr-1.5 h-4 w-4" />
-              ) : (
-                <EyeOff className="mr-1.5 h-4 w-4" />
-              )}
-              {row.original.hidden
-                ? t('admin.guestExperience.reviews.show', 'Show')
-                : t('admin.guestExperience.reviews.hide', 'Hide')}
-            </Button>
+            <Can code="GuestWifi.Configure">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={visibility.isPending}
+                onClick={() =>
+                  visibility.mutate(
+                    { id: row.original.id, hidden: !row.original.hidden },
+                    {
+                      onSuccess: () =>
+                        toast.success(
+                          row.original.hidden
+                            ? t('admin.guestExperience.reviews.shown', 'Review shown')
+                            : t('admin.guestExperience.reviews.hiddenToast', 'Review hidden'),
+                        ),
+                    },
+                  )
+                }
+              >
+                {row.original.hidden ? (
+                  <Eye className="mr-1.5 h-4 w-4" />
+                ) : (
+                  <EyeOff className="mr-1.5 h-4 w-4" />
+                )}
+                {row.original.hidden
+                  ? t('admin.guestExperience.reviews.show', 'Show')
+                  : t('admin.guestExperience.reviews.hide', 'Hide')}
+              </Button>
+            </Can>
           </div>
         ),
       },

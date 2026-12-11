@@ -40,6 +40,7 @@ import {
   useRemoveBlock,
 } from '../hooks/useNetworkWatch';
 import { flagStatusTone, severityTone, type BlockEntry, type FraudFlag } from '../types';
+import { Can } from '@/lib/permissions';
 
 const STATUSES = ['open', 'blocked', 'dismissed', 'all'] as const;
 
@@ -132,23 +133,27 @@ export function FraudPage() {
           row.original.status === 'open' ? (
             <div className="flex justify-end gap-1.5">
               {row.original.subjectKind !== 'spot' ? (
-                <Button size="sm" variant="destructive" onClick={() => setBlocking(row.original)}>
-                  <Ban className="mr-1 h-3.5 w-3.5" />
-                  {t('admin.networkWatch.fraud.block', 'Block')}
-                </Button>
+                <Can code="NetworkWatch.Edit">
+                  <Button size="sm" variant="destructive" onClick={() => setBlocking(row.original)}>
+                    <Ban className="mr-1 h-3.5 w-3.5" />
+                    {t('admin.networkWatch.fraud.block', 'Block')}
+                  </Button>
+                </Can>
               ) : null}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  dismiss.mutate(row.original.id, {
-                    onSuccess: () => toast.success(t('admin.networkWatch.fraud.dismissed', 'Flag dismissed')),
-                  })
-                }
-              >
-                <X className="mr-1 h-3.5 w-3.5" />
-                {t('admin.networkWatch.fraud.dismiss', 'Dismiss')}
-              </Button>
+              <Can code="NetworkWatch.Edit">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    dismiss.mutate(row.original.id, {
+                      onSuccess: () => toast.success(t('admin.networkWatch.fraud.dismissed', 'Flag dismissed')),
+                    })
+                  }
+                >
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  {t('admin.networkWatch.fraud.dismiss', 'Dismiss')}
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -205,10 +210,12 @@ export function FraudPage() {
         header: '',
         enableHiding: false,
         cell: ({ row }) => (
-          <Button size="sm" variant="outline" onClick={() => setUnblocking(row.original)}>
-            <ShieldOff className="mr-1 h-3.5 w-3.5" />
-            {t('admin.networkWatch.fraud.unblock', 'Unblock')}
-          </Button>
+          <Can code="NetworkWatch.Delete">
+            <Button size="sm" variant="outline" onClick={() => setUnblocking(row.original)}>
+              <ShieldOff className="mr-1 h-3.5 w-3.5" />
+              {t('admin.networkWatch.fraud.unblock', 'Unblock')}
+            </Button>
+          </Can>
         ),
       },
     ],
@@ -241,10 +248,12 @@ export function FraudPage() {
           { label: 'Fraud' },
         ]}
         actions={
-          <Button onClick={() => setAdding(true)}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.networkWatch.fraud.add', 'Block a phone or device')}
-          </Button>
+          <Can code="NetworkWatch.Create">
+            <Button onClick={() => setAdding(true)}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.networkWatch.fraud.add', 'Block a phone or device')}
+            </Button>
+          </Can>
         }
       />
       <WatchNav />

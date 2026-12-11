@@ -17,6 +17,7 @@ import { RadiusNav } from '../components/RadiusNav';
 import { radiusSettingsSchema, type RadiusSettingsValues } from '../schemas/radius.schema';
 import { useRadiusSettings, useSaveRadiusSettings } from '../hooks/useRadius';
 import type { RadiusSettings } from '../types';
+import { Can } from '@/lib/permissions';
 
 function toForm(s: RadiusSettings): RadiusSettingsValues {
   return {
@@ -228,9 +229,11 @@ function SettingsForm({ settings }: { settings: RadiusSettings }) {
       </section>
 
       <div className="flex justify-end lg:col-span-2">
-        <Button type="submit" disabled={isSubmitting || !isDirty}>
-          {isSubmitting ? t('admin.radius.saving', 'Saving...') : t('common.save', 'Save')}
-        </Button>
+        <Can code="Radius.Settings">
+          <Button type="submit" disabled={isSubmitting || !isDirty}>
+            {isSubmitting ? t('admin.radius.saving', 'Saving...') : t('common.save', 'Save')}
+          </Button>
+        </Can>
       </div>
     </form>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState, useEffect } from 'react';
 import {
   ShoppingBag,
@@ -268,17 +269,19 @@ export function CustomerShopPage() {
                     </CardContent>
 
                     <CardFooter className="p-4 pt-0">
-                      <Button
-                        className="w-full gap-2 text-xs font-semibold"
-                        disabled={!inStock}
-                        onClick={() => {
-                          setSelectedProduct(p);
-                          setOrderQuantity(1);
-                        }}
-                      >
-                        <ShoppingCart className="h-3.5 w-3.5" />
-                        {inStock ? 'Order Now' : 'Out of Stock'}
-                      </Button>
+                      <Can code="Portal.Shop.Order">
+                        <Button
+                          className="w-full gap-2 text-xs font-semibold"
+                          disabled={!inStock}
+                          onClick={() => {
+                            setSelectedProduct(p);
+                            setOrderQuantity(1);
+                          }}
+                        >
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                          {inStock ? 'Order Now' : 'Out of Stock'}
+                        </Button>
+                      </Can>
                     </CardFooter>
                   </Card>
                 );
@@ -344,14 +347,16 @@ export function CustomerShopPage() {
 
                   {o.status.toLowerCase() === 'pending' && (
                     <CardFooter className="p-3 pt-0 flex justify-end">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-xs text-red-600 hover:text-red-700 hover:bg-red-500/10 h-8"
-                        onClick={() => handleCancelOrder(o.id)}
-                      >
-                        Cancel Order
-                      </Button>
+                      <Can code="Portal.Shop.Order">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs text-red-600 hover:text-red-700 hover:bg-red-500/10 h-8"
+                          onClick={() => handleCancelOrder(o.id)}
+                        >
+                          Cancel Order
+                        </Button>
+                      </Can>
                     </CardFooter>
                   )}
                 </Card>

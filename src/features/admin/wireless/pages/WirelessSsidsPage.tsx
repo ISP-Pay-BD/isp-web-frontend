@@ -16,8 +16,11 @@ import { SiteSelect } from '../components/SiteSelect';
 import { SsidFormDialog } from '../components/SsidFormDialog';
 import { useDeleteSsid, useSsids, useToggleSsid, useWirelessSites } from '../hooks/useWireless';
 import { hhmm, ssidState, type Ssid } from '../types';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 export function WirelessSsidsPage() {
+  const can = useCan();
   const { t } = useLocale();
   const [siteId, setSiteId] = useState<number | undefined>();
   const ssids = useSsids(siteId);
@@ -71,7 +74,7 @@ export function WirelessSsidsPage() {
           <Switch
             aria-label={t('admin.wireless.ssids.toggle', 'Turn {name} on or off', { name: s.ssid })}
             checked={s.enabled}
-            disabled={toggle.isPending}
+            disabled={toggle.isPending || !can('Wireless.Manage')}
             onCheckedChange={(on) =>
               toggle.mutate(
                 { id: s.id, enabled: Boolean(on) },
@@ -119,25 +122,29 @@ export function WirelessSsidsPage() {
           ) : null}
         </div>
         <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditing(s);
-              setFormOpen(true);
-            }}
-          >
-            <Pencil className="mr-1.5 h-4 w-4" />
-            {t('common.edit', 'Edit')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('common.delete', 'Delete')}
-            onClick={() => setDeleting(s)}
-          >
-            <Trash2 className="text-destructive h-4 w-4" />
-          </Button>
+          <Can code="Wireless.Manage">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditing(s);
+                setFormOpen(true);
+              }}
+            >
+              <Pencil className="mr-1.5 h-4 w-4" />
+              {t('common.edit', 'Edit')}
+            </Button>
+          </Can>
+          <Can code="Wireless.Manage">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('common.delete', 'Delete')}
+              onClick={() => setDeleting(s)}
+            >
+              <Trash2 className="text-destructive h-4 w-4" />
+            </Button>
+          </Can>
         </div>
       </div>
     );
@@ -159,15 +166,17 @@ export function WirelessSsidsPage() {
         actions={
           <div className="flex gap-2">
             <SiteSelect value={siteId} onChange={setSiteId} />
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t('admin.wireless.ssids.add', 'Add SSID')}
-            </Button>
+            <Can code="Wireless.Manage">
+              <Button
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t('admin.wireless.ssids.add', 'Add SSID')}
+              </Button>
+            </Can>
           </div>
         }
       />

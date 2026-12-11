@@ -24,6 +24,7 @@ import {
   type SessionFilters,
 } from '../hooks/useNetworkWatch';
 import type { ExportAudit, SessionLogRow } from '../types';
+import { Can } from '@/lib/permissions';
 
 const EMPTY: SessionFilters = { phone: '', mac: '', ip: '', from: '', to: '' };
 const PAGE_SIZE = 50;
@@ -180,18 +181,20 @@ export function SessionLogPage() {
           { label: 'Connection log' },
         ]}
         actions={
-          <Button
-            variant="outline"
-            disabled={exportCsv.isPending}
-            onClick={() =>
-              exportCsv.mutate(filters, {
-                onSuccess: () => toast.success(t('admin.networkWatch.log.exported', 'Export downloaded and recorded')),
-              })
-            }
-          >
-            <Download className="mr-1.5 h-4 w-4" />
-            {t('admin.networkWatch.log.export', 'Export CSV')}
-          </Button>
+          <Can code="NetworkWatch.Edit">
+            <Button
+              variant="outline"
+              disabled={exportCsv.isPending}
+              onClick={() =>
+                exportCsv.mutate(filters, {
+                  onSuccess: () => toast.success(t('admin.networkWatch.log.exported', 'Export downloaded and recorded')),
+                })
+              }
+            >
+              <Download className="mr-1.5 h-4 w-4" />
+              {t('admin.networkWatch.log.export', 'Export CSV')}
+            </Button>
+          </Can>
         }
       />
       <WatchNav />
@@ -269,16 +272,18 @@ export function SessionLogPage() {
                 onChange={(e) => setDays(e.target.value)}
               />
             </div>
-            <Button
-              disabled={saveRetention.isPending || days.trim() === ''}
-              onClick={() =>
-                saveRetention.mutate(Number(days), {
-                  onSuccess: () => toast.success(t('admin.networkWatch.log.retentionSaved', 'Retention saved')),
-                })
-              }
-            >
-              {t('common.save', 'Save')}
-            </Button>
+            <Can code="NetworkWatch.Edit">
+              <Button
+                disabled={saveRetention.isPending || days.trim() === ''}
+                onClick={() =>
+                  saveRetention.mutate(Number(days), {
+                    onSuccess: () => toast.success(t('admin.networkWatch.log.retentionSaved', 'Retention saved')),
+                  })
+                }
+              >
+                {t('common.save', 'Save')}
+              </Button>
+            </Can>
           </div>
           <p className="text-muted-foreground text-xs">
             {t(

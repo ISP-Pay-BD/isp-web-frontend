@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -234,13 +235,15 @@ export function MyReviewPage() {
                 {errorOf('quote') ? <p className="text-xs text-destructive">{errorOf('quote')}</p> : null}
               </div>
               <div className="sm:col-span-2">
-                <Button type="submit" disabled={save.isPending} className="w-full sm:w-auto">
-                  {save.isPending
-                    ? t('admin.myReview.saving', 'Saving…')
-                    : data
-                      ? t('admin.myReview.update', 'Update review')
-                      : t('admin.myReview.submit', 'Publish review')}
-                </Button>
+                <Can code="Profile.Edit">
+                  <Button type="submit" disabled={save.isPending} className="w-full sm:w-auto">
+                    {save.isPending
+                      ? t('admin.myReview.saving', 'Saving…')
+                      : data
+                        ? t('admin.myReview.update', 'Update review')
+                        : t('admin.myReview.submit', 'Publish review')}
+                  </Button>
+                </Can>
               </div>
             </form>
           </CardContent>

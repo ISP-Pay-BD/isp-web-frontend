@@ -22,7 +22,6 @@ import { useLocale } from '@/i18n/locale-context';
 import { EmployeePageShell } from '@/features/employee/shared';
 import { CustomerPicker } from '@/features/admin/customer-payments/components/CustomerPicker';
 import type { CustomerOption } from '@/features/admin/customer-payments/types';
-import { EmployeeAccessGate } from '../components/EmployeeAccessGate';
 import { useCollectPayment } from '../hooks/use-collect-payment';
 import { collectPaymentSchema, type CollectPaymentValues } from '../schemas/collect-payment.schema';
 
@@ -59,15 +58,13 @@ export function EmployeeCollectPaymentPage() {
     { label: title },
   ];
   return (
-    <EmployeeAccessGate title={title} breadcrumbs={breadcrumbs} allowed={(p) => p.createPayment}>
-      <EmployeePageShell
-        title={title}
-        subtitle={t('employee.collect.subtitle', 'Record money you received from a customer.')}
-        breadcrumbs={breadcrumbs}
-      >
-        <CollectPaymentForm />
-      </EmployeePageShell>
-    </EmployeeAccessGate>
+    <EmployeePageShell
+      title={title}
+      subtitle={t('employee.collect.subtitle', 'Record money you received from a customer.')}
+      breadcrumbs={breadcrumbs}
+    >
+      <CollectPaymentForm />
+    </EmployeePageShell>
   );
 }
 

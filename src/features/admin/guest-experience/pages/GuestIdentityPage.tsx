@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -124,10 +125,12 @@ export function GuestIdentityPage() {
         cell: ({ row }) =>
           row.original.status === 'none' ? null : (
             <div className="flex justify-end">
-              <Button variant="ghost" size="sm" onClick={() => setResetting(row.original)}>
-                <RotateCcw className="mr-1.5 h-4 w-4" />
-                {t('admin.guestExperience.identity.reset', 'Ask again')}
-              </Button>
+              <Can code="GuestWifi.Configure">
+                <Button variant="ghost" size="sm" onClick={() => setResetting(row.original)}>
+                  <RotateCcw className="mr-1.5 h-4 w-4" />
+                  {t('admin.guestExperience.identity.reset', 'Ask again')}
+                </Button>
+              </Can>
             </div>
           ),
       },
@@ -309,10 +312,12 @@ export function GuestIdentityPage() {
                   onChange={(e) => setRevokeInput(e.target.value)}
                 />
               </div>
-              <Button type="submit" variant="outline" disabled={revoke.isPending}>
-                <LogOut className="mr-1.5 h-4 w-4" />
-                {t('admin.guestExperience.devices.revoke', 'Sign out all')}
-              </Button>
+              <Can code="GuestWifi.Configure">
+                <Button type="submit" variant="outline" disabled={revoke.isPending}>
+                  <LogOut className="mr-1.5 h-4 w-4" />
+                  {t('admin.guestExperience.devices.revoke', 'Sign out all')}
+                </Button>
+              </Can>
             </form>
           </div>
           {revokeError ? <p className="text-destructive w-full text-xs">{revokeError}</p> : null}

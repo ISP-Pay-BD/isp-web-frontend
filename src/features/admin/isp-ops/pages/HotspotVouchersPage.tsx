@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -93,10 +94,12 @@ export function HotspotVouchersPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <HotspotRouterSelect state={hs} />
             {hs.router ? (
-              <Button size="sm" onClick={() => setGenerateOpen(true)} className="h-9">
-                <Plus className="mr-2 h-4 w-4" />
-                {t('admin.ops.vouchers.generateBatch', 'Generate Batch')}
-              </Button>
+              <Can code="HotspotVouchers.Generate">
+                <Button size="sm" onClick={() => setGenerateOpen(true)} className="h-9">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('admin.ops.vouchers.generateBatch', 'Generate Batch')}
+                </Button>
+              </Can>
             ) : null}
           </div>
         }
@@ -227,30 +230,34 @@ function VouchersBody({
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>{t('admin.ops.vouchers.actionsLabel', 'Voucher Actions')}</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      mutateVoucher(
-                        { id: v.id, disabled: !disabled },
-                        {
-                          onSuccess: () =>
-                            toast.success(
-                              disabled
-                                ? t('admin.ops.vouchers.toast.enabled', 'Voucher {code} enabled', { code: v.code })
-                                : t('admin.ops.vouchers.toast.disabled', 'Voucher {code} disabled', { code: v.code }),
-                            ),
-                        },
-                      )
-                    }
-                  >
-                    {disabled ? <Power className="h-3.5 w-3.5 mr-2" /> : <Ban className="h-3.5 w-3.5 mr-2" />}
-                    {disabled ? t('admin.ops.vouchers.enable', 'Enable Voucher') : t('admin.ops.vouchers.disable', 'Disable Voucher')}
-                  </DropdownMenuItem>
+                  <Can code="Hotspot.Edit">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        mutateVoucher(
+                          { id: v.id, disabled: !disabled },
+                          {
+                            onSuccess: () =>
+                              toast.success(
+                                disabled
+                                  ? t('admin.ops.vouchers.toast.enabled', 'Voucher {code} enabled', { code: v.code })
+                                  : t('admin.ops.vouchers.toast.disabled', 'Voucher {code} disabled', { code: v.code }),
+                              ),
+                          },
+                        )
+                      }
+                    >
+                      {disabled ? <Power className="h-3.5 w-3.5 mr-2" /> : <Ban className="h-3.5 w-3.5 mr-2" />}
+                      {disabled ? t('admin.ops.vouchers.enable', 'Enable Voucher') : t('admin.ops.vouchers.disable', 'Disable Voucher')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(v)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-2" />
-                  {t('admin.ops.vouchers.delete', 'Delete Voucher')}
-                </DropdownMenuItem>
+                <Can code="HotspotVouchers.Delete">
+                  <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(v)}>
+                    <Trash2 className="h-3.5 w-3.5 mr-2" />
+                    {t('admin.ops.vouchers.delete', 'Delete Voucher')}
+                  </DropdownMenuItem>
+                </Can>
               </DropdownMenuContent>
             </DropdownMenu>
           );

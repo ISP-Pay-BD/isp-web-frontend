@@ -23,6 +23,7 @@ import {
 } from '../hooks/useRouterCaptive';
 import { useSetupRadius } from '../hooks/useRouterMutations';
 import { type CaptiveForm, captiveSettingsSchema, isIpv4 } from '../schemas/captive.schema';
+import { Can } from '@/components/shared';
 
 type T = ReturnType<typeof useTranslations>;
 
@@ -86,56 +87,64 @@ export function RouterCaptivePanel({ routerId }: { routerId: string }) {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm">{t('admin.routers.captive.title', 'Captive portal & RADIUS')}</CardTitle>
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={setup.isPending}
-            onClick={() =>
-              setup.mutate(undefined, {
-                onSuccess: queued(t('admin.routers.captive.setupQueued', 'Captive portal setup queued')),
-              })
-            }
-          >
-            <ShieldCheck className="mr-1.5 h-4 w-4" />
-            {t('admin.routers.captive.setup', 'Install captive portal')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={reset.isPending}
-            onClick={() =>
-              reset.mutate(undefined, {
-                onSuccess: queued(t('admin.routers.captive.resetQueued', 'Captive portal removal queued')),
-              })
-            }
-          >
-            <ShieldOff className="mr-1.5 h-4 w-4" />
-            {t('admin.routers.captive.reset', 'Remove captive portal')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={radiusOn.isPending}
-            onClick={() =>
-              radiusOn.mutate(routerId, {
-                onSuccess: queued(t('admin.routers.captive.radiusOnQueued', 'RADIUS setup queued')),
-              })
-            }
-          >
-            {t('admin.routers.captive.radiusOn', 'Enable RADIUS')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={radiusOff.isPending}
-            onClick={() =>
-              radiusOff.mutate(undefined, {
-                onSuccess: queued(t('admin.routers.captive.radiusOffQueued', 'RADIUS disable queued')),
-              })
-            }
-          >
-            {t('admin.routers.captive.radiusOff', 'Disable RADIUS')}
-          </Button>
+          <Can code="Routers.Control">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={setup.isPending}
+              onClick={() =>
+                setup.mutate(undefined, {
+                  onSuccess: queued(t('admin.routers.captive.setupQueued', 'Captive portal setup queued')),
+                })
+              }
+            >
+              <ShieldCheck className="mr-1.5 h-4 w-4" />
+              {t('admin.routers.captive.setup', 'Install captive portal')}
+            </Button>
+          </Can>
+          <Can code="Routers.Control">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={reset.isPending}
+              onClick={() =>
+                reset.mutate(undefined, {
+                  onSuccess: queued(t('admin.routers.captive.resetQueued', 'Captive portal removal queued')),
+                })
+              }
+            >
+              <ShieldOff className="mr-1.5 h-4 w-4" />
+              {t('admin.routers.captive.reset', 'Remove captive portal')}
+            </Button>
+          </Can>
+          <Can code="Routers.Control">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={radiusOn.isPending}
+              onClick={() =>
+                radiusOn.mutate(routerId, {
+                  onSuccess: queued(t('admin.routers.captive.radiusOnQueued', 'RADIUS setup queued')),
+                })
+              }
+            >
+              {t('admin.routers.captive.radiusOn', 'Enable RADIUS')}
+            </Button>
+          </Can>
+          <Can code="Routers.Control">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={radiusOff.isPending}
+              onClick={() =>
+                radiusOff.mutate(undefined, {
+                  onSuccess: queued(t('admin.routers.captive.radiusOffQueued', 'RADIUS disable queued')),
+                })
+              }
+            >
+              {t('admin.routers.captive.radiusOff', 'Disable RADIUS')}
+            </Button>
+          </Can>
         </div>
       </CardHeader>
       <CardContent className="space-y-6 text-sm">
@@ -183,17 +192,19 @@ export function RouterCaptivePanel({ routerId }: { routerId: string }) {
                       <p className="font-mono text-xs">{c.address}</p>
                       <p className="text-muted-foreground truncate text-xs">{c.comment}</p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={unblock.isPending}
-                      onClick={() =>
-                        unblock.mutate({ id: c.id, address: c.address }, { onSuccess: (r) => report(t, r) })
-                      }
-                    >
-                      <Unlock className="mr-1.5 h-4 w-4" />
-                      {t('admin.routers.captive.unblock', 'Unblock')}
-                    </Button>
+                    <Can code="Routers.Control">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={unblock.isPending}
+                        onClick={() =>
+                          unblock.mutate({ id: c.id, address: c.address }, { onSuccess: (r) => report(t, r) })
+                        }
+                      >
+                        <Unlock className="mr-1.5 h-4 w-4" />
+                        {t('admin.routers.captive.unblock', 'Unblock')}
+                      </Button>
+                    </Can>
                   </div>
                 ))}
               </div>
@@ -203,41 +214,43 @@ export function RouterCaptivePanel({ routerId }: { routerId: string }) {
               {t('admin.routers.captive.liveHint', 'Read the redirect rules and blocked clients from the router.')}
             </p>
           )}
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const ip = blockIp.trim();
-              if (!isIpv4(ip)) {
-                toast.error(t('admin.routers.captive.ipInvalid', 'Enter an IPv4 address'));
-                return;
-              }
-              block.mutate(
-                { address: ip, comment: 'Manual block from Router Details' },
-                {
-                  onSuccess: (r) => {
-                    report(t, r);
-                    if (r.status === 'success') setBlockIp('');
+          <Can code="Routers.Control">
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const ip = blockIp.trim();
+                if (!isIpv4(ip)) {
+                  toast.error(t('admin.routers.captive.ipInvalid', 'Enter an IPv4 address'));
+                  return;
+                }
+                block.mutate(
+                  { address: ip, comment: 'Manual block from Router Details' },
+                  {
+                    onSuccess: (r) => {
+                      report(t, r);
+                      if (r.status === 'success') setBlockIp('');
+                    },
                   },
-                },
-              );
-            }}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="captive-block-ip">{t('admin.routers.captive.blockIp', 'Block an IP')}</Label>
-              <Input
-                id="captive-block-ip"
-                value={blockIp}
-                onChange={(e) => setBlockIp(e.target.value)}
-                placeholder="10.0.0.25"
-                className="w-48"
-              />
-            </div>
-            <Button type="submit" size="sm" variant="outline" disabled={block.isPending}>
-              <Ban className="mr-1.5 h-4 w-4" />
-              {t('admin.routers.captive.block', 'Block')}
-            </Button>
-          </form>
+                );
+              }}
+            >
+              <div className="space-y-1">
+                <Label htmlFor="captive-block-ip">{t('admin.routers.captive.blockIp', 'Block an IP')}</Label>
+                <Input
+                  id="captive-block-ip"
+                  value={blockIp}
+                  onChange={(e) => setBlockIp(e.target.value)}
+                  placeholder="10.0.0.25"
+                  className="w-48"
+                />
+              </div>
+              <Button type="submit" size="sm" variant="outline" disabled={block.isPending}>
+                <Ban className="mr-1.5 h-4 w-4" />
+                {t('admin.routers.captive.block', 'Block')}
+              </Button>
+            </form>
+          </Can>
         </section>
 
         <form className="space-y-3" onSubmit={onSave}>
@@ -303,9 +316,11 @@ export function RouterCaptivePanel({ routerId }: { routerId: string }) {
               <Input id="captive-domains" {...form.register('captive_portal_allowed_domains')} />
             </div>
           </div>
-          <Button type="submit" size="sm" disabled={save.isPending}>
-            {t('admin.routers.captive.save', 'Save')}
-          </Button>
+          <Can code="Routers.Edit">
+            <Button type="submit" size="sm" disabled={save.isPending}>
+              {t('admin.routers.captive.save', 'Save')}
+            </Button>
+          </Can>
         </form>
       </CardContent>
     </Card>

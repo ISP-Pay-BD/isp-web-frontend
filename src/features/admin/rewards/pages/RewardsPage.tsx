@@ -247,28 +247,32 @@ export function RewardsPage() {
           if (s !== 'pending' && s !== 'flagged') return null;
           return (
             <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-emerald-500 hover:bg-emerald-50/10"
-                disabled={approving}
-                onClick={() => approve(row.original.id)}
-                title={t('admin.rewards.approve', 'Approve & Grant Points')}
-                aria-label={t('admin.rewards.approve', 'Approve & Grant Points')}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                disabled={rejecting}
-                onClick={() => reject({ referralId: row.original.id, reason: 'Rejected from rewards console' })}
-                title={t('admin.rewards.reject', 'Reject Referral')}
-                aria-label={t('admin.rewards.reject', 'Reject Referral')}
-              >
-                <XCircle className="h-4 w-4" />
-              </Button>
+              <Can code="Rewards.Manage">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-emerald-500 hover:bg-emerald-50/10"
+                  disabled={approving}
+                  onClick={() => approve(row.original.id)}
+                  title={t('admin.rewards.approve', 'Approve & Grant Points')}
+                  aria-label={t('admin.rewards.approve', 'Approve & Grant Points')}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                </Button>
+              </Can>
+              <Can code="Rewards.Manage">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                  disabled={rejecting}
+                  onClick={() => reject({ referralId: row.original.id, reason: 'Rejected from rewards console' })}
+                  title={t('admin.rewards.reject', 'Reject Referral')}
+                  aria-label={t('admin.rewards.reject', 'Reject Referral')}
+                >
+                  <XCircle className="h-4 w-4" />
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -307,14 +311,18 @@ export function RewardsPage() {
         ]}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setGrantOpen(true)}>
-              <Gift className="h-3.5 w-3.5 text-primary" />
-              {t('admin.rewards.grantPoints', 'Grant points')}
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openConfig}>
-              <Sliders className="h-3.5 w-3.5 text-primary" />
-              {t('admin.rewards.programRules', 'Program Rules')}
-            </Button>
+            <Can code="Rewards.Manage">
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setGrantOpen(true)}>
+                <Gift className="h-3.5 w-3.5 text-primary" />
+                {t('admin.rewards.grantPoints', 'Grant points')}
+              </Button>
+            </Can>
+            <Can code="Rewards.Manage">
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openConfig}>
+                <Sliders className="h-3.5 w-3.5 text-primary" />
+                {t('admin.rewards.programRules', 'Program Rules')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -386,7 +394,7 @@ export function RewardsPage() {
                 </Badge>
               </div>
             </div>
-            <Can menu="reward" action="update">
+            <Can code="Rewards.Manage">
               <Switch
                 checked={config.referralEnabled}
                 disabled={saveConfig.isPending}

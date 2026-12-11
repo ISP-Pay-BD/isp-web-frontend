@@ -13,6 +13,7 @@ import { LoadErrorState } from '@/features/platform/shared/components/LoadErrorS
 import { useTranslations } from '@/i18n/locale-context';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { useGlobalWaha, useSaveGlobalWaha } from '../hooks/use-platform-whatsapp';
+import { Can } from '@/lib/permissions';
 
 /**
  * L7-8: every `/platform/whatsapp/*` page used to render the tenant admin
@@ -135,10 +136,12 @@ export function PlatformWhatsAppPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <Button type="submit" disabled={save.isPending}>
-                <Save className="mr-1.5 h-4 w-4" />
-                {t('common.save', 'Save')}
-              </Button>
+              <Can code="Platform.WhatsApp.Manage">
+                <Button type="submit" disabled={save.isPending}>
+                  <Save className="mr-1.5 h-4 w-4" />
+                  {t('common.save', 'Save')}
+                </Button>
+              </Can>
             </div>
           </CardContent>
         </Card>

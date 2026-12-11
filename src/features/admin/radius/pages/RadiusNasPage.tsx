@@ -16,6 +16,7 @@ import { RadiusNav } from '../components/RadiusNav';
 import { NasFormDialog } from '../components/NasFormDialog';
 import { useConfigureNas, useDeleteNas, useNasList } from '../hooks/useRadius';
 import { when, type Nas } from '../types';
+import { Can } from '@/lib/permissions';
 
 export function RadiusNasPage() {
   const { t } = useLocale();
@@ -95,44 +96,50 @@ export function RadiusNasPage() {
           const n = row.original;
           return (
             <div className="flex items-center justify-end gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs"
-                disabled={!n.routerId || configure.isPending}
-                title={
-                  n.routerId ? undefined : t('admin.radius.nas.linkFirst', 'Link a router first')
-                }
-                onClick={() =>
-                  configure.mutate(n.id, {
-                    onSuccess: () =>
-                      toast.success(
-                        t('admin.radius.nas.configureQueued', 'Queued: RADIUS setup on {name}', {
-                          name: n.routerName ?? n.nasname,
-                        }),
-                      ),
-                  })
-                }
-              >
-                <Settings2 className="mr-1 h-3.5 w-3.5" />
-                {t('admin.radius.nas.configure', 'Configure router')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('admin.radius.nas.edit', 'Edit')}
-                onClick={() => openForm(n)}
-              >
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('admin.radius.nas.delete', 'Delete')}
-                onClick={() => setDeleting(n)}
-              >
-                <Trash2 className="text-destructive h-4 w-4" />
-              </Button>
+              <Can code="Radius.Nas">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  disabled={!n.routerId || configure.isPending}
+                  title={
+                    n.routerId ? undefined : t('admin.radius.nas.linkFirst', 'Link a router first')
+                  }
+                  onClick={() =>
+                    configure.mutate(n.id, {
+                      onSuccess: () =>
+                        toast.success(
+                          t('admin.radius.nas.configureQueued', 'Queued: RADIUS setup on {name}', {
+                            name: n.routerName ?? n.nasname,
+                          }),
+                        ),
+                    })
+                  }
+                >
+                  <Settings2 className="mr-1 h-3.5 w-3.5" />
+                  {t('admin.radius.nas.configure', 'Configure router')}
+                </Button>
+              </Can>
+              <Can code="Radius.Nas">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.radius.nas.edit', 'Edit')}
+                  onClick={() => openForm(n)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              </Can>
+              <Can code="Radius.Nas">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.radius.nas.delete', 'Delete')}
+                  onClick={() => setDeleting(n)}
+                >
+                  <Trash2 className="text-destructive h-4 w-4" />
+                </Button>
+              </Can>
             </div>
           );
         },
@@ -155,10 +162,12 @@ export function RadiusNasPage() {
           { label: 'NAS' },
         ]}
         actions={
-          <Button size="sm" onClick={() => openForm(null)}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t('admin.radius.nas.add', 'Add NAS')}
-          </Button>
+          <Can code="Radius.Nas">
+            <Button size="sm" onClick={() => openForm(null)}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('admin.radius.nas.add', 'Add NAS')}
+            </Button>
+          </Can>
         }
       />
       <RadiusNav />

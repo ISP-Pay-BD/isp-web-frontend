@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Can } from '@/components/shared';
 
 interface RouterModalProps {
   open: boolean;
@@ -172,9 +173,11 @@ export function RouterModal({ open, onOpenChange, router }: RouterModalProps) {
           </div>
 
           <DialogFooter className="pt-2">
-            <Button type="button" variant="outline" onClick={onTest} disabled={test.isPending || isSubmitting}>
-              {test.isPending ? t('admin.routers.modal.testing', 'Testing...') : t('admin.routers.modal.test', 'Test Connection')}
-            </Button>
+            <Can code="Routers.Test">
+              <Button type="button" variant="outline" onClick={onTest} disabled={test.isPending || isSubmitting}>
+                {test.isPending ? t('admin.routers.modal.testing', 'Testing...') : t('admin.routers.modal.test', 'Test Connection')}
+              </Button>
+            </Can>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>

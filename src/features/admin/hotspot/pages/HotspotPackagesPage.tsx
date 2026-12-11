@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -135,10 +136,12 @@ export function HotspotPackagesPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <HotspotRouterSelect state={hs} />
             {hs.router ? (
-              <Button size="sm" onClick={() => setDialog({ mode: 'create', initial: blankProfile() })} className="h-9">
-                <Plus className="mr-2 h-4 w-4" />
-                {t('admin.hotspot.packages.create', 'Create Package Profile')}
-              </Button>
+              <Can code="Hotspot.Create">
+                <Button size="sm" onClick={() => setDialog({ mode: 'create', initial: blankProfile() })} className="h-9">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('admin.hotspot.packages.create', 'Create Package Profile')}
+                </Button>
+              </Can>
             ) : null}
           </div>
         }
@@ -295,24 +298,30 @@ function ProfilesBody({
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>{t('admin.hotspot.packages.actions', 'Profile Actions')}</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => onDialogChange({ mode: 'edit', initial: toInput(p) })}>
-                    <Edit className="h-3.5 w-3.5 mr-2" />
-                    {t('admin.hotspot.packages.edit', 'Edit Package')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => onDialogChange({ mode: 'create', initial: { ...toInput(p), id: undefined, name: `${p.name}-copy` } })}
-                  >
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    {t('admin.hotspot.packages.duplicate', 'Duplicate Profile')}
-                  </DropdownMenuItem>
+                  <Can code="Hotspot.Edit">
+                    <DropdownMenuItem onClick={() => onDialogChange({ mode: 'edit', initial: toInput(p) })}>
+                      <Edit className="h-3.5 w-3.5 mr-2" />
+                      {t('admin.hotspot.packages.edit', 'Edit Package')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Hotspot.Create">
+                    <DropdownMenuItem
+                      onClick={() => onDialogChange({ mode: 'create', initial: { ...toInput(p), id: undefined, name: `${p.name}-copy` } })}
+                    >
+                      <Copy className="h-3.5 w-3.5 mr-2" />
+                      {t('admin.hotspot.packages.duplicate', 'Duplicate Profile')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuGroup>
                 {!p.isDefault ? (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(p)}>
-                      <Trash2 className="h-3.5 w-3.5 mr-2" />
-                      {t('admin.hotspot.packages.delete', 'Delete Profile')}
-                    </DropdownMenuItem>
+                    <Can code="Hotspot.Delete">
+                      <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(p)}>
+                        <Trash2 className="h-3.5 w-3.5 mr-2" />
+                        {t('admin.hotspot.packages.delete', 'Delete Profile')}
+                      </DropdownMenuItem>
+                    </Can>
                   </>
                 ) : null}
               </DropdownMenuContent>

@@ -24,6 +24,8 @@ import type { TenantExport } from '@/features/admin/settings/types';
 
 import { formatDateTime } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
+import { Can } from '@/components/shared/Can';
+import { useCan } from '@/lib/permissions';
 const DATASETS = ['customers', 'payments', 'packages', 'areas'] as const;
 
 type Translate = ReturnType<typeof useLocale>['t'];
@@ -56,6 +58,7 @@ export function BackupPage() {
   const create = useCreateTenantExport();
   const download = useDownloadTenantExport();
   const remove = useDeleteTenantExport();
+  const canCreate = useCan()('Backup.Create');
   const [deleting, setDeleting] = useState<TenantExport | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -105,21 +108,25 @@ export function BackupPage() {
       enableHiding: false,
       cell: ({ row }) => (
         <div className="flex justify-end gap-1">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={downloadingId === row.original.id}
-            onClick={() => {
-              setDownloadingId(row.original.id);
-              download.mutate(row.original, { onSettled: () => setDownloadingId(null) });
-            }}
-            className="text-xs h-7 gap-1"
-          >
-            <Download className="h-3.5 w-3.5" /> {downloadingId === row.original.id ? t('admin.ops.backup.downloading', 'Downloading…') : t('admin.ops.backup.download', 'Download')}
-          </Button>
-          <Button size="icon" variant="ghost" onClick={() => setDeleting(row.original)} className="h-7 w-7 text-destructive" title={t('common.delete', 'Delete')} aria-label={t('admin.ops.backup.deleteExport', 'Delete export')}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <Can code="Backup.Download">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={downloadingId === row.original.id}
+              onClick={() => {
+                setDownloadingId(row.original.id);
+                download.mutate(row.original, { onSettled: () => setDownloadingId(null) });
+              }}
+              className="text-xs h-7 gap-1"
+            >
+              <Download className="h-3.5 w-3.5" /> {downloadingId === row.original.id ? t('admin.ops.backup.downloading', 'Downloading…') : t('admin.ops.backup.download', 'Download')}
+            </Button>
+          </Can>
+          <Can code="Backup.Create">
+            <Button size="icon" variant="ghost" onClick={() => setDeleting(row.original)} className="h-7 w-7 text-destructive" title={t('common.delete', 'Delete')} aria-label={t('admin.ops.backup.deleteExport', 'Delete export')}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -152,10 +159,12 @@ export function BackupPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.ops.backup.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={handleExport} disabled={create.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
-              <Play className={cn('h-3.5 w-3.5', create.isPending && 'animate-pulse')} />
-              {create.isPending ? t('admin.ops.backup.building', 'Building export…') : t('admin.ops.backup.exportMine', 'Export my data')}
-            </Button>
+            <Can code="Backup.Create">
+              <Button size="sm" onClick={handleExport} disabled={create.isPending} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
+                <Play className={cn('h-3.5 w-3.5', create.isPending && 'animate-pulse')} />
+                {create.isPending ? t('admin.ops.backup.building', 'Building export…') : t('admin.ops.backup.exportMine', 'Export my data')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -185,8 +194,8 @@ export function BackupPage() {
           icon={<Archive className="h-5 w-5" />}
           title={t('admin.ops.backup.emptyTitle', 'No exports yet')}
           description={t('admin.ops.backup.emptyHint', 'Create your first export to download a copy of your data.')}
-          actionLabel={t('admin.ops.backup.exportMine', 'Export my data')}
-          onAction={handleExport}
+          actionLabel={canCreate ? t('admin.ops.backup.exportMine', 'Export my data') : undefined}
+          onAction={canCreate ? handleExport : undefined}
         />
       ) : (
         <DataTable

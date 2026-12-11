@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -67,10 +68,12 @@ export function WalledGardenPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <HotspotRouterSelect state={hs} />
             {hs.router ? (
-              <Button size="sm" onClick={() => setEditor({ rule: null })} className="h-9">
-                <Plus className="mr-2 h-4 w-4" />
-                {t('admin.ops.walledGarden.addRule', 'Add Host Rule')}
-              </Button>
+              <Can code="Hotspot.Create">
+                <Button size="sm" onClick={() => setEditor({ rule: null })} className="h-9">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('admin.ops.walledGarden.addRule', 'Add Host Rule')}
+                </Button>
+              </Can>
             ) : null}
           </div>
         }
@@ -189,27 +192,33 @@ function WalledGardenBody({
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>{t('admin.ops.walledGarden.ruleOptions', 'Rule Options')}</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => onEditorChange({ rule: r })}>
-                    <Edit className="h-3.5 w-3.5 mr-2" />
-                    {t('admin.ops.walledGarden.editRule', 'Edit Rule')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      saveRule(
-                        { id: r.id, enabled: !r.enabled },
-                        { onSuccess: () => toast.success(r.enabled ? t('admin.ops.walledGarden.toastDisabled', '{host} disabled', { host: r.dstHost }) : t('admin.ops.walledGarden.toastEnabled', '{host} enabled', { host: r.dstHost })) },
-                      )
-                    }
-                  >
-                    {r.enabled ? <Ban className="h-3.5 w-3.5 mr-2" /> : <Power className="h-3.5 w-3.5 mr-2" />}
-                    {r.enabled ? t('admin.ops.walledGarden.disableRule', 'Disable Rule') : t('admin.ops.walledGarden.enableRule', 'Enable Rule')}
-                  </DropdownMenuItem>
+                  <Can code="Hotspot.Edit">
+                    <DropdownMenuItem onClick={() => onEditorChange({ rule: r })}>
+                      <Edit className="h-3.5 w-3.5 mr-2" />
+                      {t('admin.ops.walledGarden.editRule', 'Edit Rule')}
+                    </DropdownMenuItem>
+                  </Can>
+                  <Can code="Hotspot.Edit">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        saveRule(
+                          { id: r.id, enabled: !r.enabled },
+                          { onSuccess: () => toast.success(r.enabled ? t('admin.ops.walledGarden.toastDisabled', '{host} disabled', { host: r.dstHost }) : t('admin.ops.walledGarden.toastEnabled', '{host} enabled', { host: r.dstHost })) },
+                        )
+                      }
+                    >
+                      {r.enabled ? <Ban className="h-3.5 w-3.5 mr-2" /> : <Power className="h-3.5 w-3.5 mr-2" />}
+                      {r.enabled ? t('admin.ops.walledGarden.disableRule', 'Disable Rule') : t('admin.ops.walledGarden.enableRule', 'Enable Rule')}
+                    </DropdownMenuItem>
+                  </Can>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(r)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-2" />
-                  {t('admin.ops.walledGarden.removeRule', 'Remove Rule')}
-                </DropdownMenuItem>
+                <Can code="Hotspot.Delete">
+                  <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleteTarget(r)}>
+                    <Trash2 className="h-3.5 w-3.5 mr-2" />
+                    {t('admin.ops.walledGarden.removeRule', 'Remove Rule')}
+                  </DropdownMenuItem>
+                </Can>
               </DropdownMenuContent>
             </DropdownMenu>
           );

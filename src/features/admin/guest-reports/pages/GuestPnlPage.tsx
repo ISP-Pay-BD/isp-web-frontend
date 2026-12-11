@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useEffect, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -403,9 +404,11 @@ function FeesCard() {
             <Plus className="mr-1.5 h-4 w-4" />
             {t('admin.guestReports.fees.add', 'Add gateway')}
           </Button>
-          <Button onClick={onSave} disabled={!!error || save.isPending || fees.isLoading}>
-            {t('admin.guestReports.fees.save', 'Save fees')}
-          </Button>
+          <Can code="GuestWifi.Configure">
+            <Button onClick={onSave} disabled={!!error || save.isPending || fees.isLoading}>
+              {t('admin.guestReports.fees.save', 'Save fees')}
+            </Button>
+          </Can>
         </div>
       </CardContent>
     </Card>

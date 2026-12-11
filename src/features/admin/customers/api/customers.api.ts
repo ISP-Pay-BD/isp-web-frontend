@@ -12,12 +12,18 @@ import type {
   CustomerStatus,
   CustomerSummary,
   FreeRequest,
+  ImportChunk,
+  ImportHandoff,
+  ImportInspection,
+  ImportPreview,
   ImportResult,
   PackageOption,
   SelectOption,
 } from '../types';
 
 type Raw = Record<string, unknown>;
+
+const IMPORT_CHUNK = 500;
 
 /** Backend placeholder values ("--", "null", "N/A") read as empty. */
 export function clean(value: unknown): string {
@@ -257,12 +263,12 @@ export const customersApi = {
 
   create: (body: Record<string, unknown>) => http.post<Raw>(`/v1/reseller/customers/create/${getResellerId()}`, body),
   update: (id: string, body: Record<string, unknown>) => http.post<Raw>(`${base()}/${id}`, body),
-  remove: (id: string) => http.delete(`${base()}/${id}`),
+  remove: (id: string) => http.delete(`/v1/customers/${id}`),
 
   bulkDelete: (ids: string[]) => http.post<Raw>(`${base()}/bulk-delete`, { ids }),
   bulkRecharge: (ids: string[], willExpire: string, packageId?: string) =>
     http.post<Raw>(`${base()}/bulk-recharge`, { ids, will_expire: willExpire, package_id: packageId || undefined }),
-  bulkUpdateRouter: (ids: string[], routerId: string) => http.post<Raw>(`${base()}/bulk-update-router`, { ids, router_id: routerId }),
+  bulkUpdateRouter: (ids: string[], routerId: string) => http.post<Raw>('/v1/customers/bulk-update-router', { ids, router_id: routerId }),
   bulkChangePackage: (ids: string[], packageId: string) => http.post<Raw>('/v1/customers/bulk-change-package', { ids, package_id: packageId }),
   bulkConnStatus: (ids: string[], status: 'conn' | 'disconn') => http.post<Raw>('/v1/customers/bulk-conn-status', { ids, status }),
   syncPppoe: (customerId?: string) => http.post<Raw>(`${base()}/sync-pppoe`, customerId ? { customer_id: customerId } : {}),
@@ -275,7 +281,7 @@ export const customersApi = {
     http.post<Raw>(`/v1/reseller/voice-sms/${getResellerId()}/send`, { template_id: templateId, send_to: ids }),
 
   kick: (id: string) => http.post<Raw>(`/v1/customers/${id}/kick`),
-  ping: (id: string) => http.post<Raw>(`${base()}/${id}/ping`),
+  ping: (id: string) => http.get<Raw>(`/v1/customers/${id}/ping`),
   refreshOnu: (id: string) => http.post<Raw>(`/v1/customers/${id}/refresh-onu`),
 
   macStatus: async (id: string, signal?: AbortSignal) => {
@@ -331,19 +337,24 @@ export const customersApi = {
   approveFreeRequest: (id: string) => http.post<Raw>(`/v1/customers/free-requests/${id}/approve`),
   rejectFreeRequest: (id: string) => http.post<Raw>(`/v1/customers/free-requests/${id}/reject`),
 
-  importExcel: async (file: File, onProgress?: (percent: number) => void): Promise<ImportResult> => {
-    const fd = new FormData();
-    fd.append('excel_file', file);
-    const raw = await http.upload<Raw>(`${base()}/import-excel`, fd, onProgress);
-    const rows = (v: unknown) => (Array.isArray(v) ? (v as Raw[]) : []).map((e) => ({ row: num(e.row), message: clean(e.message) }));
-    return {
-      rowCount: num(raw.row_count),
-      createdCount: num(raw.created_count),
-      errorCount: num(raw.error_count),
-      warningCount: num(raw.warning_count),
-      errors: rows(raw.errors),
-      warnings: rows(raw.warnings),
-    };
+  /** Step 1 (a file) and step 2 (`temp_token` + mapping) of the import preview. */
+  previewImport: <T extends ImportInspection | ImportPreview>(form: FormData, onProgress?: (percent: number) => void) =>
+    http.upload<T>('/v1/customers/import/preview', form, onProgress),
+
+  /** Commits the previewed rows, 500 per request (the server's limit); stops at the first rolled-back chunk. */
+  importWizard: async (handoff: ImportHandoff, total: number): Promise<ImportResult> => {
+    const result: ImportResult = { imported: 0, stopped: false, errors: [] };
+    for (let offset = 0; offset < total && !result.stopped; offset += IMPORT_CHUNK) {
+      const chunk = await http.post<ImportChunk>('/v1/customers/bulk-import', {
+        wizard: { ...handoff, offset, limit: IMPORT_CHUNK },
+      });
+      result.imported += chunk.imported;
+      result.stopped = chunk.rolled_back;
+      for (const r of chunk.results) {
+        if (r.error) result.errors.push({ row: offset + r.row_index + 1, message: r.error });
+      }
+    }
+    return result;
   },
 
   exportExcel: async (filters: CustomerListFilters) => {

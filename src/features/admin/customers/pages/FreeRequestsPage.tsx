@@ -22,6 +22,7 @@ import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
 import { customerStatusLabel } from '../lib/labels';
+import { Can } from '@/components/shared/Can';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
@@ -123,18 +124,22 @@ export function FreeRequestsPage() {
           if (req.status === 'pending') {
             return (
               <div className="flex items-center justify-end gap-1.5">
-                <Button size="sm" disabled={busy} className="h-8 bg-emerald-700 text-xs text-white hover:bg-emerald-800" onClick={() => approveMutate(req.id)}>
-                  <ThumbsUp className="mr-1 h-3 w-3" /> {t('admin.customers.freeRequests.approve', 'Approve')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  className="h-8 border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
-                  onClick={() => setRejectTarget(req)}
-                >
-                  <ThumbsDown className="mr-1 h-3 w-3" /> {t('admin.customers.freeRequests.reject', 'Reject')}
-                </Button>
+                <Can code="FreeRequests.Approve">
+                  <Button size="sm" disabled={busy} className="h-8 bg-emerald-700 text-xs text-white hover:bg-emerald-800" onClick={() => approveMutate(req.id)}>
+                    <ThumbsUp className="mr-1 h-3 w-3" /> {t('admin.customers.freeRequests.approve', 'Approve')}
+                  </Button>
+                </Can>
+                <Can code="FreeRequests.Approve">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    className="h-8 border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
+                    onClick={() => setRejectTarget(req)}
+                  >
+                    <ThumbsDown className="mr-1 h-3 w-3" /> {t('admin.customers.freeRequests.reject', 'Reject')}
+                  </Button>
+                </Can>
               </div>
             );
           }

@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useTranslations } from '@/i18n/locale-context';
 import { systemSettingsApi } from '../api/system-settings.api';
 import { SettingsSectionForm, type FieldGroup } from './SettingsSectionForm';
+import { Can } from '@/lib/permissions';
 
 function SyncApkCard({ r2Enabled }: { r2Enabled: boolean }) {
   const t = useTranslations();
@@ -44,18 +45,20 @@ function SyncApkCard({ r2Enabled }: { r2Enabled: boolean }) {
                 )}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!r2Enabled || sync.isPending}
-          onClick={() => sync.mutate()}
-          className="shrink-0"
-        >
-          <CloudUpload className="mr-1.5 h-4 w-4" />
-          {sync.isPending
-            ? t('platform.systemSettings.app.syncing', 'Uploading…')
-            : t('platform.systemSettings.app.syncButton', 'Sync APK to R2')}
-        </Button>
+        <Can code="Platform.Settings.Edit">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!r2Enabled || sync.isPending}
+            onClick={() => sync.mutate()}
+            className="shrink-0"
+          >
+            <CloudUpload className="mr-1.5 h-4 w-4" />
+            {sync.isPending
+              ? t('platform.systemSettings.app.syncing', 'Uploading…')
+              : t('platform.systemSettings.app.syncButton', 'Sync APK to R2')}
+          </Button>
+        </Can>
       </CardContent>
     </Card>
   );

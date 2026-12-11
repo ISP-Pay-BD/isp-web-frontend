@@ -38,6 +38,7 @@ import {
   type WaTemplateInput,
 } from '../hooks/use-whatsapp';
 import type { WaCategory, WaTemplate } from '../types';
+import { Can } from '@/components/shared';
 
 const EMPTY: WaTemplateInput = { name: '', category: 'UTILITY', language: 'en', body: '', eventKey: '', metaTemplateId: '', enabled: true };
 
@@ -211,30 +212,36 @@ export function WhatsAppTemplatesPage() {
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1">
             {row.original.status === 'APPROVED' && (
+              <Can code="WhatsApp.Templates">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 text-xs gap-1 text-primary hover:bg-primary/10"
+                  onClick={() => openTest(row.original)}
+                  title={t('admin.whatsapp.templates.sendTest', 'Send a test message')}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t('admin.whatsapp.templates.test', 'Test')}</span>
+                </Button>
+              </Can>
+            )}
+            <Can code="WhatsApp.Templates">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+                <Edit className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="WhatsApp.Templates">
               <Button
                 variant="ghost"
-                size="sm"
-                className="h-8 text-xs gap-1 text-primary hover:bg-primary/10"
-                onClick={() => openTest(row.original)}
-                title={t('admin.whatsapp.templates.sendTest', 'Send a test message')}
+                size="icon"
+                className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                onClick={() => setDeleteId(row.original.id)}
+                title={t('common.delete', 'Delete')}
+                aria-label={t('common.delete', 'Delete')}
               >
-                <Send className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t('admin.whatsapp.templates.test', 'Test')}</span>
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
-            )}
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditor(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-              <Edit className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteId(row.original.id)}
-              title={t('common.delete', 'Delete')}
-              aria-label={t('common.delete', 'Delete')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            </Can>
           </div>
         ),
       },
@@ -287,10 +294,12 @@ export function WhatsAppTemplatesPage() {
               <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
               {t('admin.whatsapp.templates.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
-              <Plus className="h-4 w-4" />
-              {t('admin.whatsapp.templates.create', 'Create Template')}
-            </Button>
+            <Can code="WhatsApp.Templates">
+              <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => openEditor(null)}>
+                <Plus className="h-4 w-4" />
+                {t('admin.whatsapp.templates.create', 'Create Template')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -366,10 +375,12 @@ export function WhatsAppTemplatesPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.whatsapp.templates.create', 'Create Template')}
-              </Button>
+              <Can code="WhatsApp.Templates">
+                <Button size="sm" onClick={() => openEditor(null)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.whatsapp.templates.create', 'Create Template')}
+                </Button>
+              </Can>
             }
           />
         </CardContent>

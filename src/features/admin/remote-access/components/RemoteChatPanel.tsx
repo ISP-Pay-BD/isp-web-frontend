@@ -9,6 +9,8 @@ import { useLocale } from '@/i18n/locale-context';
 import { ChatThread } from '@/features/shared/support-assist/ChatThread';
 import { useChatStream } from '@/features/shared/support-assist/useChatStream';
 import type { RemoteSession } from '../types';
+import { Can } from '@/components/shared';
+import { useCan } from '@/lib/permissions';
 
 /** Staff side of the live chat with the customer, inside a live remote session panel. */
 export function RemoteChatPanel({
@@ -20,9 +22,15 @@ export function RemoteChatPanel({
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(true);
+  const can = useCan();
+  const allowed = can('SupportAssist.View');
   const chat = useChatStream(
-    session.customerId != null && open ? `/v1/support-assist/remote/${session.id}` : null,
+    allowed && session.customerId != null && open
+      ? `/v1/support-assist/remote/${session.id}`
+      : null,
   );
+
+  if (!allowed) return null;
 
   if (session.customerId == null) {
     return (
@@ -52,10 +60,12 @@ export function RemoteChatPanel({
             : t('supportAssist.staff.showChat', 'Chat with the customer')}
         </Button>
         {open && code && session.status === 'pending' ? (
-          <Button variant="outline" size="sm" onClick={shareCode}>
-            <KeyRound className="mr-1.5 h-4 w-4" />
-            {t('supportAssist.staff.shareCode', 'Send code in chat')}
-          </Button>
+          <Can code="SupportAssist.Start">
+            <Button variant="outline" size="sm" onClick={shareCode}>
+              <KeyRound className="mr-1.5 h-4 w-4" />
+              {t('supportAssist.staff.shareCode', 'Send code in chat')}
+            </Button>
+          </Can>
         ) : null}
       </div>
       {open ? (

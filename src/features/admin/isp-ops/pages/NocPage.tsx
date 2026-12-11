@@ -35,6 +35,7 @@ import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { nocFormSchema, type NocFormValues } from '../schemas/net-ops.schema';
 
 import { formatCount } from '@/lib/format';
+import { Can } from '@/lib/permissions';
 const severityClass: Record<NocSeverity, string> = {
   minor: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
   major: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
@@ -256,16 +257,22 @@ export function NocPage() {
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1.5">
           {row.original.isOpen && (
-            <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={save.isPending} onClick={() => closeOut(row.original)}>
-              <CheckCircle2 className="h-3 w-3 text-emerald-500" /> {row.original.kind === 'maintenance' ? t('admin.ops.noc.complete', 'Complete') : t('admin.ops.noc.resolve', 'Resolve')}
-            </Button>
+            <Can code="Noc.Manage">
+              <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={save.isPending} onClick={() => closeOut(row.original)}>
+                <CheckCircle2 className="h-3 w-3 text-emerald-500" /> {row.original.kind === 'maintenance' ? t('admin.ops.noc.complete', 'Complete') : t('admin.ops.noc.resolve', 'Resolve')}
+              </Button>
+            </Can>
           )}
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(row.original)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <Can code="Noc.Manage">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
+          <Can code="Noc.Manage">
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(row.original)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -310,14 +317,18 @@ export function NocPage() {
         breadcrumb={[{ label: t('common.crumb.dashboard', 'Dashboard'), url: '/admin/dashboard' }, { label: t('common.crumb.network', 'Network') }, { label: 'NOC' }]}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => openCreate('maintenance')}>
-              <CalendarClock className="h-4 w-4 mr-1.5" />
-              {t('admin.ops.noc.scheduleMaintenance', 'Schedule Maintenance')}
-            </Button>
-            <Button size="sm" onClick={() => openCreate('incident')}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t('admin.ops.noc.reportIncident', 'Report Incident')}
-            </Button>
+            <Can code="Noc.Manage">
+              <Button variant="outline" size="sm" onClick={() => openCreate('maintenance')}>
+                <CalendarClock className="h-4 w-4 mr-1.5" />
+                {t('admin.ops.noc.scheduleMaintenance', 'Schedule Maintenance')}
+              </Button>
+            </Can>
+            <Can code="Noc.Manage">
+              <Button size="sm" onClick={() => openCreate('incident')}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('admin.ops.noc.reportIncident', 'Report Incident')}
+              </Button>
+            </Can>
           </div>
         }
       />

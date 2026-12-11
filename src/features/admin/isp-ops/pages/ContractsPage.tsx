@@ -61,6 +61,7 @@ import {
   type ContractStatus,
 } from '../hooks/use-billing-config';
 import { contractFormSchema, type ContractFormValues } from '../schemas/billing-ops.schema';
+import { Can } from '@/components/shared/Can';
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -192,12 +193,16 @@ export function ContractsPage() {
               <Eye className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t('admin.ops.contracts.view', 'View')}</span>
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" aria-label={t('admin.ops.contracts.editAria', 'Edit contract')} onClick={() => setFormTarget(row.original)}>
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={t('admin.ops.contracts.deleteAria', 'Delete contract')} onClick={() => setDeleting(row.original)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <Can code="Contracts.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" aria-label={t('admin.ops.contracts.editAria', 'Edit contract')} onClick={() => setFormTarget(row.original)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
+            <Can code="Contracts.Manage">
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={t('admin.ops.contracts.deleteAria', 'Delete contract')} onClick={() => setDeleting(row.original)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -233,10 +238,12 @@ export function ContractsPage() {
           { label: t('admin.ops.contracts.crumb', 'Contracts') },
         ]}
         actions={
-          <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setFormTarget('new')}>
-            <Plus className="h-4 w-4" />
-            {t('admin.ops.contracts.create', 'Create Contract')}
-          </Button>
+          <Can code="Contracts.Manage">
+            <Button className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setFormTarget('new')}>
+              <Plus className="h-4 w-4" />
+              {t('admin.ops.contracts.create', 'Create Contract')}
+            </Button>
+          </Can>
         }
       />
 

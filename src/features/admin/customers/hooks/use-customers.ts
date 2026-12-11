@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner';
 import { useTranslations } from '@/i18n/locale-context';
 import { customersApi, optionsApi } from '../api/customers.api';
-import type { CustomerListFilters, CustomerListParams } from '../types';
+import type { CustomerListFilters, CustomerListParams, ImportHandoff } from '../types';
 
 export const customerKeys = {
   all: ['admin', 'customers'] as const,
@@ -293,13 +293,18 @@ export function useCustomerActions() {
     ping: useMutation({
       mutationFn: customersApi.ping,
       onSuccess: (res) => {
-        const r = res as { average_latency?: string; packets?: { sent?: number; received?: number; loss?: string } };
+        const r = res as { reachable?: boolean; error?: string | null; sent?: number; received?: number; loss_percent?: number; average_latency_ms?: number | null };
+        // A 200 can still be a failed ping: router unreachable, or no active session.
+        if (r?.error || !r?.reachable) {
+          toast.error(r?.error || t('admin.customers.toast.pingFailed', 'Ping failed: the router is unreachable'));
+          return;
+        }
         toast.success(
           t('admin.customers.toast.ping', 'Ping: {avg} average, {received}/{sent} received ({loss} loss)', {
-            avg: r?.average_latency ?? 'N/A',
-            received: r?.packets?.received ?? 0,
-            sent: r?.packets?.sent ?? 0,
-            loss: r?.packets?.loss ?? '—',
+            avg: r.average_latency_ms == null ? 'N/A' : `${Math.round(r.average_latency_ms)} ms`,
+            received: r.received ?? 0,
+            sent: r.sent ?? 0,
+            loss: `${r.loss_percent ?? 0}%`,
           }),
         );
       },
@@ -344,8 +349,9 @@ export function useCustomerActions() {
 export function useImportCustomers() {
   const invalidate = useInvalidateCustomers();
   return useMutation({
-    mutationFn: (v: { file: File; onProgress?: (p: number) => void }) => customersApi.importExcel(v.file, v.onProgress),
-    onSuccess: () => invalidate(),
+    mutationFn: (v: { handoff: ImportHandoff; total: number }) => customersApi.importWizard(v.handoff, v.total),
+    // Earlier chunks stay committed even when a later request fails.
+    onSettled: () => invalidate(),
   });
 }
 

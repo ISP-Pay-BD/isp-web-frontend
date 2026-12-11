@@ -47,6 +47,7 @@ export function toEmployeeBody(values: EmployeeFormValues): Record<string, unkno
     nid_number: values.nidNumber.trim(),
     status: values.status,
   };
+  if (values.roleId) body.role_id = Number(values.roleId);
   if (values.password) {
     body.password = values.password;
     body.re_password = values.rePassword;

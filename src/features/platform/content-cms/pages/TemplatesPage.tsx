@@ -21,6 +21,7 @@ import { TemplateDialog } from '../components/TemplateDialog';
 import { CmsImage } from '../components/CmsImage';
 import { CmsLoadError } from '../components/CmsLoadError';
 import type { LandingTemplate } from '../types';
+import { Can, useCan } from '@/lib/permissions';
 
 export function TemplatesPage() {
   const t = useTranslations();
@@ -39,6 +40,8 @@ export function TemplatesPage() {
     [items],
   );
 
+  const canManage = useCan()('Platform.Content.Manage');
+
   const openNew = () => {
     setEditing(null);
     setDialogOpen(true);
@@ -56,9 +59,11 @@ export function TemplatesPage() {
         { label: t('platform.cms.templates.crumb', 'Templates') },
       ]}
       actions={
-        <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.templates.new', 'New template')}
-        </Button>
+        <Can code="Platform.Content.Manage">
+          <Button size="sm" onClick={openNew} disabled={Boolean(error)}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t('platform.cms.templates.new', 'New template')}
+          </Button>
+        </Can>
       }
     />
   );
@@ -168,9 +173,9 @@ export function TemplatesPage() {
               : undefined
           }
           actionLabel={
-            items.length === 0 ? t('platform.cms.templates.new', 'New template') : undefined
+            canManage && items.length === 0 ? t('platform.cms.templates.new', 'New template') : undefined
           }
-          onAction={items.length === 0 ? openNew : undefined}
+          onAction={canManage && items.length === 0 ? openNew : undefined}
         />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -239,61 +244,67 @@ export function TemplatesPage() {
                       <ExternalLink className="h-4 w-4" />
                     </Button>
                   ) : null}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2"
-                    disabled={visibility.isPending}
-                    aria-label={
-                      tpl.published
-                        ? t('platform.cms.templates.hide', 'Hide from website')
-                        : t('platform.cms.templates.show', 'Show on website')
-                    }
-                    title={
-                      tpl.published
-                        ? t('platform.cms.templates.hide', 'Hide from website')
-                        : t('platform.cms.templates.show', 'Show on website')
-                    }
-                    onClick={() =>
-                      visibility.mutate(
-                        { tpl, visible: !tpl.published },
-                        {
-                          onSuccess: (x) =>
-                            toast.success(
-                              x.published
-                                ? t('platform.cms.templates.nowVisible', 'Template is now visible')
-                                : t(
-                                    'platform.cms.templates.nowHidden',
-                                    'Template hidden from website',
-                                  ),
-                            ),
-                        },
-                      )
-                    }
-                  >
-                    {tpl.published ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 px-2"
-                    aria-label={t('platform.cms.edit', 'Edit')}
-                    onClick={() => {
-                      setEditing(tpl);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive h-8 px-2"
-                    aria-label={t('platform.cms.delete', 'Delete')}
-                    onClick={() => setDeleting(tpl)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2"
+                      disabled={visibility.isPending}
+                      aria-label={
+                        tpl.published
+                          ? t('platform.cms.templates.hide', 'Hide from website')
+                          : t('platform.cms.templates.show', 'Show on website')
+                      }
+                      title={
+                        tpl.published
+                          ? t('platform.cms.templates.hide', 'Hide from website')
+                          : t('platform.cms.templates.show', 'Show on website')
+                      }
+                      onClick={() =>
+                        visibility.mutate(
+                          { tpl, visible: !tpl.published },
+                          {
+                            onSuccess: (x) =>
+                              toast.success(
+                                x.published
+                                  ? t('platform.cms.templates.nowVisible', 'Template is now visible')
+                                  : t(
+                                      'platform.cms.templates.nowHidden',
+                                      'Template hidden from website',
+                                    ),
+                              ),
+                          },
+                        )
+                      }
+                    >
+                      {tpl.published ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2"
+                      aria-label={t('platform.cms.edit', 'Edit')}
+                      onClick={() => {
+                        setEditing(tpl);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  </Can>
+                  <Can code="Platform.Content.Manage">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive h-8 px-2"
+                      aria-label={t('platform.cms.delete', 'Delete')}
+                      onClick={() => setDeleting(tpl)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </Can>
                 </span>
               </div>
             </Card>

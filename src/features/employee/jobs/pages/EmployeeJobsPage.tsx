@@ -1,5 +1,6 @@
 'use client';
 
+import { useCan } from '@/lib/permissions';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/features/shared/page-header';
@@ -25,6 +26,7 @@ type Filter = (typeof FILTERS)[number];
 const BADGE_STATUS: Record<JobStatus, string> = { opened: 'open', processing: 'in_progress', closed: 'closed' };
 
 export function EmployeeJobsPage() {
+  const canUpdate = useCan()('Self.Jobs.Update');
   const t = useTranslations();
   const [filterParam, setFilterParam] = useUrlParam('status');
   const status: Filter = (FILTERS as readonly string[]).includes(filterParam) ? (filterParam as Filter) : 'all';
@@ -154,7 +156,7 @@ export function EmployeeJobsPage() {
                     items={statusItems}
                     value={j.status}
                     onValueChange={(v) => v && v !== j.status && changeStatus(j.id, v as JobStatus)}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !canUpdate}
                   >
                     <SelectTrigger
                       className="w-full text-sm data-[size=default]:h-11 sm:w-[170px]"

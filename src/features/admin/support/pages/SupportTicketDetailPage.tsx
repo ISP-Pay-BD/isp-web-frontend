@@ -20,8 +20,10 @@ import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
 import { useReplyTicket, useSupportTicket, useTicketStatus, useTransferTicket } from '../hooks/use-support';
 import { TICKET_CATEGORIES, TICKET_STATUS_LABEL, type TicketStatus } from '../types';
+import { useCan } from '@/lib/permissions';
 
 export function SupportTicketDetailPage() {
+  const can = useCan();
   const t = useTranslations();
   const router = useRouter();
   const params = useParams();
@@ -118,7 +120,8 @@ export function SupportTicketDetailPage() {
                     </div>
                     <div className={cn('rounded-lg px-3 py-2 text-sm space-y-1', staff ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
                       <p className="text-xs font-semibold opacity-80">
-                        {msg.senderName}
+                        {msg.senderName ||
+                          (msg.fromCustomer ? t('admin.support.feedback.col.customer', 'Customer') : t('customer.ticket.supportTeam', 'Support team'))}
                         {msg.mine ? ` ${t('admin.support.detail.you', '(you)')}` : ''}
                       </p>
                       <p className="whitespace-pre-wrap">{msg.body}</p>
@@ -129,7 +132,7 @@ export function SupportTicketDetailPage() {
               })
             )}
           </CardContent>
-          <Can menu="support" action="send_msg">
+          <Can code="Tickets.Reply">
             <div className="border-t p-4 space-y-2">
               <Textarea placeholder={t('admin.support.detail.replyPlaceholder', 'Write your reply...')} value={reply} onChange={(e) => setReply(e.target.value)} className="min-h-[80px]" />
               <div className="flex justify-end">
@@ -164,7 +167,7 @@ export function SupportTicketDetailPage() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">{t('admin.support.col.status', 'Status')}</span>
-              <Select value={tk.status} items={statusItems} onValueChange={handleStatusChange} disabled={setStatus.isPending}>
+              <Select value={tk.status} items={statusItems} onValueChange={handleStatusChange} disabled={setStatus.isPending || !can('Tickets.Close')}>
                 <SelectTrigger aria-label={t('admin.support.ticketStatus', 'Ticket status')} className="w-36 h-8">
                   <SelectValue />
                 </SelectTrigger>
@@ -204,7 +207,7 @@ export function SupportTicketDetailPage() {
               </div>
             )}
             {tk.employees.length > 0 && (
-              <Can menu="support" action="update">
+              <Can code="Tickets.Assign">
                 <div className="space-y-2 pt-2 border-t">
                   <span className="text-muted-foreground text-xs font-semibold">{t('admin.support.detail.assignToEmployee', 'Assign to employee')}</span>
                   <div className="flex gap-2">

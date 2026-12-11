@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useImportRouterSecrets, useRouterDetail, useRouterLive } from '@/features/admin/routers/hooks/useRouterDetail';
 import { useTranslations } from '@/i18n/locale-context';
 import { RouterCaptivePanel } from '@/features/admin/routers/components/RouterCaptivePanel';
+import { Can } from '@/components/shared';
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
@@ -84,17 +85,19 @@ export function RouterDetailPage() {
               <RefreshCw className={cn('mr-1.5 h-4 w-4', live.isFetching && 'animate-spin')} />
               {t('admin.dashboard.refresh', 'Refresh')}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => importSecrets.mutate()}
-              disabled={importSecrets.isPending}
-            >
-              <Download className="mr-1.5 h-4 w-4" />
-              {importSecrets.isPending
-                ? t('admin.ops.routerDetail.importing', 'Importing…')
-                : t('admin.ops.routerDetail.importSecrets', 'Import Secrets')}
-            </Button>
+            <Can code="Routers.Sync">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => importSecrets.mutate()}
+                disabled={importSecrets.isPending}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                {importSecrets.isPending
+                  ? t('admin.ops.routerDetail.importing', 'Importing…')
+                  : t('admin.ops.routerDetail.importSecrets', 'Import Secrets')}
+              </Button>
+            </Can>
             <Link
               href={`/admin/routers/uplinks?router_id=${router.id}`}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}

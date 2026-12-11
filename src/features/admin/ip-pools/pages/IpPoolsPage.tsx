@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useCallback, useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
@@ -154,27 +155,31 @@ export function IpPoolsPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <Button
-              variant="ghost"
-              size="icon"
-              title={t('admin.ipPools.page.edit', 'Edit IP Pool')}
-              aria-label={t('admin.ipPools.page.edit', 'Edit IP Pool')}
-              onClick={() => {
-                setEditing(row.original);
-                setModalOpen(true);
-              }}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title={t('admin.ipPools.page.delete', 'Delete IP Pool')}
-              aria-label={t('admin.ipPools.page.delete', 'Delete IP Pool')}
-              onClick={() => setDeleteTarget(row.original)}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
+            <Can code="Ipam.Edit">
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('admin.ipPools.page.edit', 'Edit IP Pool')}
+                aria-label={t('admin.ipPools.page.edit', 'Edit IP Pool')}
+                onClick={() => {
+                  setEditing(row.original);
+                  setModalOpen(true);
+                }}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            </Can>
+            <Can code="Ipam.Delete">
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('admin.ipPools.page.delete', 'Delete IP Pool')}
+                aria-label={t('admin.ipPools.page.delete', 'Delete IP Pool')}
+                onClick={() => setDeleteTarget(row.original)}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -211,10 +216,12 @@ export function IpPoolsPage() {
         actions={
           <>
             <SyncPoolsMenu />
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t('admin.ipPools.page.add', 'Add IP Pool')}
-            </Button>
+            <Can code="Ipam.Create">
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('admin.ipPools.page.add', 'Add IP Pool')}
+              </Button>
+            </Can>
           </>
         }
       />
@@ -316,10 +323,12 @@ export function IpPoolsPage() {
                 <SelectItem value="private">{t('admin.ipPools.page.privatePools', 'Private pools')}</SelectItem>
               </SelectContent>
             </Select>
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              {t('admin.ipPools.page.add', 'Add IP Pool')}
-            </Button>
+            <Can code="Ipam.Create">
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('admin.ipPools.page.add', 'Add IP Pool')}
+              </Button>
+            </Can>
           </>
         }
       />

@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useState } from 'react';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,7 +39,7 @@ import {
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { useAuthStore } from '@/stores/auth-store';
+import { useCan } from '@/lib/permissions';
 import { useTranslations } from '@/i18n/locale-context';
 import {
   useCreateMovieServer,
@@ -56,7 +57,7 @@ const EMPTY_FORM: MovieServerInput = { name: '', url: '', details: '', rating: '
 export function MovieServersPage() {
   const t = useTranslations();
   // Server writes are tenant-admin only on the backend (POP accounts read + test).
-  const canManage = useAuthStore((st) => st.user?.role === 'admin');
+  const canManage = useCan()('MovieServers.Manage');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [search, setSearch] = useState('');
@@ -321,16 +322,18 @@ export function MovieServersPage() {
                         </Button>
                       </>
                     )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-xs h-8 gap-1.5 border-border/80 hover:bg-accent"
-                      disabled={testingId === srv.id}
-                      onClick={() => handleTest(srv)}
-                    >
-                      <Activity className={cn('h-3 w-3', testingId === srv.id && 'animate-pulse')} />
-                      {testingId === srv.id ? t('admin.movieServers.testing', 'Testing…') : t('admin.movieServers.test', 'Test')}
-                    </Button>
+                    <Can code="MovieServers.Manage">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-8 gap-1.5 border-border/80 hover:bg-accent"
+                        disabled={testingId === srv.id}
+                        onClick={() => handleTest(srv)}
+                      >
+                        <Activity className={cn('h-3 w-3', testingId === srv.id && 'animate-pulse')} />
+                        {testingId === srv.id ? t('admin.movieServers.testing', 'Testing…') : t('admin.movieServers.test', 'Test')}
+                      </Button>
+                    </Can>
                     <Button
                       size="sm"
                       className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 gap-1.5"

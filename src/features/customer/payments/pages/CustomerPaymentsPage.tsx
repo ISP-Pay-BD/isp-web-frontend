@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { CreditCard, Download, Receipt } from 'lucide-react';
@@ -84,29 +85,33 @@ export function CustomerPaymentsPage() {
         cell: ({ row }) =>
           row.original.status === 'paid' ? (
             <div className="flex w-full justify-end gap-1.5">
-              <Button
-                variant="outline"
-                className="h-11 gap-2 max-md:w-full md:h-8"
-                aria-label={t('customer.payments.viewInvoice', 'View invoice {number}', {
-                  number: row.original.invoice || `#${row.original.id}`,
-                })}
-                render={<Link href={`/customer/payments/${row.original.id}/invoice`} />}
-              >
-                <Receipt className="h-4 w-4" />
-                {t('customer.payments.invoice', 'Invoice')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-11 px-2 md:h-8"
-                aria-label={t('customer.payments.downloadPdf', 'Download PDF')}
-                onClick={async () => {
-                  const { blob, filename } = await http.download(`/v1/payments/${row.original.id}/pdf`);
-                  saveBlob(blob, filename ?? `invoice-${row.original.invoice || row.original.id}.pdf`);
-                }}
-              >
-                <Download className="h-4 w-4" />
-              </Button>
+              <Can code="Portal.Payments.DownloadInvoice">
+                <Button
+                  variant="outline"
+                  className="h-11 gap-2 max-md:w-full md:h-8"
+                  aria-label={t('customer.payments.viewInvoice', 'View invoice {number}', {
+                    number: row.original.invoice || `#${row.original.id}`,
+                  })}
+                  render={<Link href={`/customer/payments/${row.original.id}/invoice`} />}
+                >
+                  <Receipt className="h-4 w-4" />
+                  {t('customer.payments.invoice', 'Invoice')}
+                </Button>
+              </Can>
+              <Can code="Portal.Payments.DownloadInvoice">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-11 px-2 md:h-8"
+                  aria-label={t('customer.payments.downloadPdf', 'Download PDF')}
+                  onClick={async () => {
+                    const { blob, filename } = await http.download(`/v1/payments/${row.original.id}/pdf`);
+                    saveBlob(blob, filename ?? `invoice-${row.original.invoice || row.original.id}.pdf`);
+                  }}
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </Can>
             </div>
           ) : null,
       },
@@ -147,10 +152,12 @@ export function CustomerPaymentsPage() {
         { label: t('customer.nav.payments', 'Payments') },
       ]}
       actions={
-        <Button className="h-11 w-full gap-2 font-semibold sm:h-9 sm:w-auto" render={<Link href="/customer/payments/pay" />}>
-          <CreditCard className="h-4 w-4" />
-          {t('customer.payments.makePayment', 'Pay bill')}
-        </Button>
+        <Can code="Portal.Pay.View">
+          <Button className="h-11 w-full gap-2 font-semibold sm:h-9 sm:w-auto" render={<Link href="/customer/payments/pay" />}>
+            <CreditCard className="h-4 w-4" />
+            {t('customer.payments.makePayment', 'Pay bill')}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-6">

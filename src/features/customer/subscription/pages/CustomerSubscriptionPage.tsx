@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CreditCard, Zap, RefreshCw, Network, Cpu, Lock, ArrowRight, Info } from 'lucide-react';
@@ -93,12 +94,14 @@ export function CustomerSubscriptionPage() {
       subtitle={t('customer.subscription.subtitle', 'View your internet package, validity and renewal options.')}
       breadcrumbs={[customerCrumb, { label: title }]}
       actions={
-        <Button className="h-11 w-full gap-2 font-semibold sm:w-auto" render={<Link href="/customer/payments/pay" />}>
-          <CreditCard className="h-4 w-4" />
-          {currentPackage
-            ? t('customer.subscription.payAmount', 'Pay bill {amount}', { amount: formatBdtWithSymbol(currentPackage.priceBdt) })
-            : t('customer.subscription.payBill', 'Pay bill')}
-        </Button>
+        <Can code="Portal.Pay.View">
+          <Button className="h-11 w-full gap-2 font-semibold sm:w-auto" render={<Link href="/customer/payments/pay" />}>
+            <CreditCard className="h-4 w-4" />
+            {currentPackage
+              ? t('customer.subscription.payAmount', 'Pay bill {amount}', { amount: formatBdtWithSymbol(currentPackage.priceBdt) })
+              : t('customer.subscription.payBill', 'Pay bill')}
+          </Button>
+        </Can>
       }
     >
       <div className="space-y-6">
@@ -131,88 +134,92 @@ export function CustomerSubscriptionPage() {
             </div>
 
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
-              <Dialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
-                <DialogTrigger
-                  render={
-                    <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" disabled={packages.length === 0}>
-                      <Zap className="text-primary h-4 w-4" />
-                      {t('customer.subscription.changePackage', 'Change package')}
-                    </Button>
-                  }
-                />
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle>{t('customer.subscription.selectPackage', 'Select a package')}</DialogTitle>
-                    <DialogDescription className="text-sm">
-                      {t(
-                        'customer.subscription.switchHint',
-                        'Switching creates an invoice for the new package. Your current package stays active until it is paid.',
-                      )}
-                    </DialogDescription>
-                  </DialogHeader>
-
-                  <div className="grid gap-3 pt-2">
-                    {packages.map((pkg) => {
-                      const isCurrent = pkg.id === data.packageId;
-                      const isSelected = selectedPackageId === pkg.id || (isCurrent && !selectedPackageId);
-                      return (
-                        <button
-                          type="button"
-                          key={pkg.id}
-                          onClick={() => setSelectedPackageId(pkg.id)}
-                          aria-pressed={isSelected}
-                          className={cn(
-                            'flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors duration-200 ease-out',
-                            isSelected ? 'border-primary bg-primary/5 ring-primary ring-1' : 'hover:border-muted-foreground/40',
-                          )}
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-base font-bold">
-                                {pkg.name || t('customer.subscription.packageNo', 'Package #{id}', { id: pkg.id })}
-                              </span>
-                              {isCurrent && (
-                                <Badge variant="secondary" className="text-xs">
-                                  {t('customer.subscription.current', 'Current')}
-                                </Badge>
-                              )}
+              <Can code="Portal.Packages.Change">
+                <Dialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
+                  <DialogTrigger
+                    render={
+                      <Button variant="outline" className="h-11 w-full gap-2 sm:w-auto" disabled={packages.length === 0}>
+                        <Zap className="text-primary h-4 w-4" />
+                        {t('customer.subscription.changePackage', 'Change package')}
+                      </Button>
+                    }
+                  />
+                  <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                    <DialogHeader>
+                      <DialogTitle>{t('customer.subscription.selectPackage', 'Select a package')}</DialogTitle>
+                      <DialogDescription className="text-sm">
+                        {t(
+                          'customer.subscription.switchHint',
+                          'Switching creates an invoice for the new package. Your current package stays active until it is paid.',
+                        )}
+                      </DialogDescription>
+                    </DialogHeader>
+  
+                    <div className="grid gap-3 pt-2">
+                      {packages.map((pkg) => {
+                        const isCurrent = pkg.id === data.packageId;
+                        const isSelected = selectedPackageId === pkg.id || (isCurrent && !selectedPackageId);
+                        return (
+                          <button
+                            type="button"
+                            key={pkg.id}
+                            onClick={() => setSelectedPackageId(pkg.id)}
+                            aria-pressed={isSelected}
+                            className={cn(
+                              'flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 text-left transition-colors duration-200 ease-out',
+                              isSelected ? 'border-primary bg-primary/5 ring-primary ring-1' : 'hover:border-muted-foreground/40',
+                            )}
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-base font-bold">
+                                  {pkg.name || t('customer.subscription.packageNo', 'Package #{id}', { id: pkg.id })}
+                                </span>
+                                {isCurrent && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    {t('customer.subscription.current', 'Current')}
+                                  </Badge>
+                                )}
+                              </div>
+                              {pkg.bandwidth && <div className="text-muted-foreground text-sm">{pkg.bandwidth}</div>}
                             </div>
-                            {pkg.bandwidth && <div className="text-muted-foreground text-sm">{pkg.bandwidth}</div>}
-                          </div>
+  
+                            <div className="shrink-0 text-right">
+                              <div className="text-primary text-lg font-bold">{formatBdtWithSymbol(pkg.priceBdt)}</div>
+                              <span className="text-muted-foreground text-sm">{t('customer.subscription.perMonth', '/ month')}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+  
+                    <div className="mt-4 flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
+                      <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={() => setUpgradeDialogOpen(false)}>
+                        {t('common.cancel', 'Cancel')}
+                      </Button>
+                      <Button
+                        disabled={renewMutation.isPending || !selectedPackageId || selectedPackageId === data.packageId}
+                        onClick={() => selectedPackageId && handleRenew(selectedPackageId)}
+                        className="h-11 w-full gap-2 font-bold sm:w-auto"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${renewMutation.isPending ? 'animate-spin' : ''}`} />
+                        {t('customer.subscription.switchPay', 'Switch & Pay')}
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </Can>
 
-                          <div className="shrink-0 text-right">
-                            <div className="text-primary text-lg font-bold">{formatBdtWithSymbol(pkg.priceBdt)}</div>
-                            <span className="text-muted-foreground text-sm">{t('customer.subscription.perMonth', '/ month')}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="mt-4 flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:justify-end">
-                    <Button variant="ghost" className="h-11 w-full sm:w-auto" onClick={() => setUpgradeDialogOpen(false)}>
-                      {t('common.cancel', 'Cancel')}
-                    </Button>
-                    <Button
-                      disabled={renewMutation.isPending || !selectedPackageId || selectedPackageId === data.packageId}
-                      onClick={() => selectedPackageId && handleRenew(selectedPackageId)}
-                      className="h-11 w-full gap-2 font-bold sm:w-auto"
-                    >
-                      <RefreshCw className={`h-4 w-4 ${renewMutation.isPending ? 'animate-spin' : ''}`} />
-                      {t('customer.subscription.switchPay', 'Switch & Pay')}
-                    </Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-
-              <Button
-                onClick={() => handleRenew(data.packageId)}
-                disabled={renewMutation.isPending || !data.packageId}
-                className="h-11 w-full gap-2 font-bold shadow-md sm:w-auto"
-              >
-                <RefreshCw className={`h-4 w-4 ${renewMutation.isPending ? 'animate-spin' : ''}`} />
-                {t('customer.subscription.renewPlan', 'Renew plan')}
-              </Button>
+              <Can code="Portal.Subscription.Renew">
+                <Button
+                  onClick={() => handleRenew(data.packageId)}
+                  disabled={renewMutation.isPending || !data.packageId}
+                  className="h-11 w-full gap-2 font-bold shadow-md sm:w-auto"
+                >
+                  <RefreshCw className={`h-4 w-4 ${renewMutation.isPending ? 'animate-spin' : ''}`} />
+                  {t('customer.subscription.renewPlan', 'Renew plan')}
+                </Button>
+              </Can>
             </div>
           </div>
 
@@ -299,11 +306,13 @@ export function CustomerSubscriptionPage() {
                 </div>
               </div>
 
-              <Button variant="outline" className="h-11 w-full gap-2" render={<Link href="/customer/router" />}>
-                <Network className="h-4 w-4" />
-                {t('customer.subscription.openRouter', 'Open router tools')}
-                <ArrowRight className="ml-auto h-4 w-4" />
-              </Button>
+              <Can code="Portal.Router.View">
+                <Button variant="outline" className="h-11 w-full gap-2" render={<Link href="/customer/router" />}>
+                  <Network className="h-4 w-4" />
+                  {t('customer.subscription.openRouter', 'Open router tools')}
+                  <ArrowRight className="ml-auto h-4 w-4" />
+                </Button>
+              </Can>
             </CardContent>
           </Card>
         </div>

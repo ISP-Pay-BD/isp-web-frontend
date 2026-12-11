@@ -195,12 +195,12 @@ export function CustomerGroupsPage() {
             <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-primary/10 hover:text-primary" onClick={() => setMembersOf(row.original)} title={t('admin.ops.groups.members', 'Members')} aria-label={t('admin.ops.groups.members', 'Members')}>
               <Users className="h-3.5 w-3.5" />
             </Button>
-            <Can menu="customer" action="update">
+            <Can code="CustomerGroups.Manage">
               <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-primary/10 hover:text-primary" onClick={() => openEdit(row.original)} title={t('admin.ops.groups.editGroup', 'Edit group')} aria-label={t('admin.ops.groups.editGroup', 'Edit group')}>
                 <Edit className="h-3.5 w-3.5" />
               </Button>
             </Can>
-            <Can menu="customer" action="delete">
+            <Can code="CustomerGroups.Manage">
               <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:bg-destructive/10" onClick={() => setDeleteGroup(row.original)} title={t('admin.ops.groups.deleteGroup', 'Delete group')} aria-label={t('admin.ops.groups.deleteGroup', 'Delete group')}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -235,7 +235,7 @@ export function CustomerGroupsPage() {
           { label: t('admin.ops.groups.title', 'Customer Groups') },
         ]}
         actions={
-          <Can menu="customer" action="create">
+          <Can code="CustomerGroups.Manage">
             <Button
               size="sm"
               onClick={openCreate}
@@ -433,7 +433,7 @@ function MembersSheet({ group, onClose }: { group: CustomerGroup | null; onClose
           </SheetDescription>
         </SheetHeader>
 
-        <Can menu="customer" action="update">
+        <Can code="CustomerGroups.Manage">
           <div className="space-y-2">
             <Label htmlFor="addCustomers" className="text-xs font-semibold">{t('admin.ops.groups.addCustomers', 'Add customers')}</Label>
             <Input id="addCustomers" placeholder={t('admin.ops.groups.searchCustomers', 'Search customers by name, mobile or PPPoE...')} value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} className="h-9 text-xs" />
@@ -495,7 +495,7 @@ function MembersSheet({ group, onClose }: { group: CustomerGroup | null; onClose
                       {mem.willExpire ? ` · ${t('admin.ops.groups.expires', 'expires {date}', { date: mem.willExpire.slice(0, 10) })}` : ''}
                     </div>
                   </div>
-                  <Can menu="customer" action="update">
+                  <Can code="CustomerGroups.Manage">
                     <Button
                       size="sm"
                       variant="ghost"

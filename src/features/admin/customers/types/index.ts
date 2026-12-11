@@ -189,13 +189,50 @@ export interface FreeRequest {
   requestedAt: string | null;
 }
 
+/** `POST /v1/customers/import/preview` step 1: the sheet's headers and the server's suggested column mapping. */
+export interface ImportInspection {
+  tempToken: string;
+  headers: string[];
+  sampleRows: string[][];
+  suggestedMapping: Record<string, number>;
+  availableRouters: { id: number; name: string }[];
+  availablePackages: { id: number; package_name: string }[];
+  availableAreas: { id: number; area_name: string }[];
+  totalRows: number;
+}
+
+/** Step 2: what would be imported with the confirmed mapping and defaults. */
+export interface ImportPreview {
+  tempToken: string;
+  readyCount: number;
+  skippedCount: number;
+  skippedRows: { row: number; name: string; login: string; reason: string }[];
+}
+
+/** The confirmed step-2 choices; the server re-reads the cached upload with them. */
+export interface ImportHandoff {
+  temp_token: string;
+  /** field key -> column index, `null` = not in the sheet. */
+  mapping: Record<string, number | null>;
+  default_router_id?: number;
+  default_package_id?: number;
+  default_area_id?: number;
+  default_will_expire?: string;
+}
+
+/** `POST /v1/customers/bulk-import`: one chunk, all rows or none. */
+export interface ImportChunk {
+  rolled_back: boolean;
+  imported: number;
+  failed: number;
+  results: { row_index: number; error: string | null }[];
+}
+
 export interface ImportResult {
-  rowCount: number;
-  createdCount: number;
-  errorCount: number;
-  warningCount: number;
+  imported: number;
+  /** The server rejected a chunk and rolled it back; later rows were not sent. */
+  stopped: boolean;
   errors: { row: number; message: string }[];
-  warnings: { row: number; message: string }[];
 }
 
 export interface KycDocument {

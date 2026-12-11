@@ -29,6 +29,7 @@ import { useSetupRadius, useTestRouterConnection } from '@/features/admin/router
 import { useDisconnectLogs, useDisconnectSession, type DisconnectLog } from '@/features/admin/routers/hooks/useRouterSessions';
 import type { RouterRow } from '@/features/admin/routers/types';
 import { coaDisconnectSchema, type CoaDisconnectValues } from '../schemas/crm-ops.schema';
+import { Can } from '@/lib/permissions';
 
 const emptyCoa: CoaDisconnectValues = { username: '', routerId: '' };
 
@@ -166,26 +167,30 @@ export function RadiusPanelPage() {
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              disabled={busyId === row.original.id}
-              onClick={() => runTest(row.original)}
-            >
-              <Zap className="h-3.5 w-3.5 mr-1 text-amber-500" />
-              {t('admin.ops.radius.testApi', 'Test API')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs"
-              disabled={busyId === row.original.id}
-              onClick={() => runSetup(row.original)}
-            >
-              <Settings2 className="h-3.5 w-3.5 mr-1" />
-              {t('admin.ops.radius.setup', 'Setup RADIUS')}
-            </Button>
+            <Can code="Routers.Test">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                disabled={busyId === row.original.id}
+                onClick={() => runTest(row.original)}
+              >
+                <Zap className="h-3.5 w-3.5 mr-1 text-amber-500" />
+                {t('admin.ops.radius.testApi', 'Test API')}
+              </Button>
+            </Can>
+            <Can code="Routers.Control">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                disabled={busyId === row.original.id}
+                onClick={() => runSetup(row.original)}
+              >
+                <Settings2 className="h-3.5 w-3.5 mr-1" />
+                {t('admin.ops.radius.setup', 'Setup RADIUS')}
+              </Button>
+            </Can>
           </div>
         ),
       },
@@ -257,10 +262,12 @@ export function RadiusPanelPage() {
         breadcrumb={[{ label: 'Dashboard', url: '/admin/dashboard' }, { label: 'RADIUS', url: '/admin/radius' }, { label: 'Router tools' }]}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setCoaModalOpen(true)} disabled={routers.length === 0}>
-              <Send className="h-4 w-4 mr-1.5 text-primary" />
-              {t('admin.ops.radius.sendDisconnect', 'Send Disconnect')}
-            </Button>
+            <Can code="Routers.Control">
+              <Button variant="outline" size="sm" onClick={() => setCoaModalOpen(true)} disabled={routers.length === 0}>
+                <Send className="h-4 w-4 mr-1.5 text-primary" />
+                {t('admin.ops.radius.sendDisconnect', 'Send Disconnect')}
+              </Button>
+            </Can>
             <Link href="/admin/routers" className={cn(buttonVariants({ size: 'sm' }))}>
               <Server className="h-4 w-4 mr-1.5" />
               {t('admin.ops.radius.manageRouters', 'Manage Routers')}
@@ -363,10 +370,12 @@ export function RadiusPanelPage() {
               emptyDescription={t('admin.ops.radius.emptyLogsDesc', 'Every forced disconnect from this panel or the router users page is recorded here.')}
               server={logTable.server(logs.data?.meta.total ?? 0)}
               toolbarActions={
-                <Button size="sm" onClick={() => setCoaModalOpen(true)} disabled={routers.length === 0}>
-                  <Send className="h-4 w-4 mr-1.5" />
-                  {t('admin.ops.radius.sendDisconnect', 'Send Disconnect')}
-                </Button>
+                <Can code="Routers.Control">
+                  <Button size="sm" onClick={() => setCoaModalOpen(true)} disabled={routers.length === 0}>
+                    <Send className="h-4 w-4 mr-1.5" />
+                    {t('admin.ops.radius.sendDisconnect', 'Send Disconnect')}
+                  </Button>
+                </Can>
               }
             />
           )}

@@ -10,6 +10,7 @@ import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
+import { Can } from '@/components/shared/Can';
 
 /**
  * Router MAC binding (web customers/mac_ajax): binding locks the PPPoE secret
@@ -70,12 +71,16 @@ export function MacBindPage({ customerId }: { customerId: string }) {
             <span className="font-mono font-semibold">{binding.mac || '—'}</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || binding.isBound} onClick={() => macBind.mutate(customerId)}>
-              {macBind.isPending ? t('admin.customers.mac.binding', 'Binding…') : t('admin.customers.mac.bind', 'Bind current MAC')}
-            </Button>
-            <Button variant="outline" disabled={busy || !binding.isBound} onClick={() => macUnbind.mutate(customerId)}>
-              {macUnbind.isPending ? t('admin.customers.mac.unbinding', 'Unbinding…') : t('admin.customers.mac.unbind', 'Unbind')}
-            </Button>
+            <Can code="Customers.Edit">
+              <Button disabled={busy || binding.isBound} onClick={() => macBind.mutate(customerId)}>
+                {macBind.isPending ? t('admin.customers.mac.binding', 'Binding…') : t('admin.customers.mac.bind', 'Bind current MAC')}
+              </Button>
+            </Can>
+            <Can code="Customers.Edit">
+              <Button variant="outline" disabled={busy || !binding.isBound} onClick={() => macUnbind.mutate(customerId)}>
+                {macUnbind.isPending ? t('admin.customers.mac.unbinding', 'Unbinding…') : t('admin.customers.mac.unbind', 'Unbind')}
+              </Button>
+            </Can>
             <Link href={`/admin/customers/${customerId}`} className={buttonVariants({ variant: 'ghost' })}>
               {t('admin.customers.mac.backToCustomer', 'Back to customer')}
             </Link>

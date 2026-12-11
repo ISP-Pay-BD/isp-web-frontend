@@ -19,6 +19,7 @@ import { useAdminDetails, useExportActiveCustomers } from '../hooks/use-admin-ma
 import { AdminSubscriptionDialog, type SubscriptionTarget } from '../components/AdminSubscriptionDialog';
 import { planTypeLabel, statusLabel } from '../lib/labels';
 import type { AdminDetails } from '../api/admins.api';
+import { Can } from '@/lib/permissions';
 
 /** PHP `Admin::details` (Admin.php:923) — profile, customer counts, payments, funding and subscription audit. */
 export function AdminDetailsPage() {
@@ -77,15 +78,21 @@ export function AdminDetailsPage() {
         ]}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" render={<Link href={`/platform/admins/${id}/billing`} />}>
-              <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.admins.list.billing', 'Billing')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setSubTarget(subscription)}>
-              <CalendarClock className="mr-1.5 h-4 w-4" /> {t('platform.admins.sub.title', 'Update subscription')}
-            </Button>
-            <Button size="sm" variant="outline" disabled={exportCsv.isPending} onClick={onExport}>
-              <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.button', 'Export active customers')}
-            </Button>
+            <Can code="Platform.Billing.View">
+              <Button size="sm" variant="outline" render={<Link href={`/platform/admins/${id}/billing`} />}>
+                <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.admins.list.billing', 'Billing')}
+              </Button>
+            </Can>
+            <Can code="Platform.Billing.Manage">
+              <Button size="sm" variant="outline" onClick={() => setSubTarget(subscription)}>
+                <CalendarClock className="mr-1.5 h-4 w-4" /> {t('platform.admins.sub.title', 'Update subscription')}
+              </Button>
+            </Can>
+            <Can code="Platform.Tenants.View">
+              <Button size="sm" variant="outline" disabled={exportCsv.isPending} onClick={onExport}>
+                <Download className="mr-1.5 h-4 w-4" /> {t('platform.admins.export.button', 'Export active customers')}
+              </Button>
+            </Can>
           </div>
         }
       />

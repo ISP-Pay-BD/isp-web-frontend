@@ -32,6 +32,7 @@ import {
 import { ChartTooltip } from '@/components/shared/charts/ChartTooltip';
 
 import { platformService } from '@/lib/api/services/platform.service';
+import { Can } from '@/lib/permissions';
 
 export function PlatformDashboardPage() {
   const t = useTranslations();
@@ -69,9 +70,11 @@ export function PlatformDashboardPage() {
         subtitle={t('platform.dashboard.page.subtitle', 'Tenant health, revenue, and support across the network')}
         actions={
           <div className="flex items-center gap-2">
-            <Button render={<Link href="/platform/tenants/new" />}>
-                <Plus className="mr-1.5 h-4 w-4" /> {t('platform.dashboard.page.createTenant', 'Create tenant')}
-              </Button>
+            <Can code="Platform.Tenants.Create">
+              <Button render={<Link href="/platform/tenants/new" />}>
+                  <Plus className="mr-1.5 h-4 w-4" /> {t('platform.dashboard.page.createTenant', 'Create tenant')}
+                </Button>
+            </Can>
           </div>
         }
       />
@@ -283,9 +286,11 @@ export function PlatformDashboardPage() {
               <CardTitle className="text-base font-semibold">{t('platform.dashboard.page.topTenants', 'Top Tenants by Revenue')}</CardTitle>
               <CardDescription>{t('platform.dashboard.page.topTenantsHint', 'Highest platform payments over the last 6 months')}</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/admins" />}>
-                {t('common.viewAll', 'View all')} <ChevronRight className="ml-1 h-3 w-3" />
-              </Button>
+            <Can code="Platform.Admins.View">
+              <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/admins" />}>
+                  {t('common.viewAll', 'View all')} <ChevronRight className="ml-1 h-3 w-3" />
+                </Button>
+            </Can>
           </CardHeader>
           <CardContent>
             {data.topTenants.length === 0 ? (
@@ -338,9 +343,11 @@ export function PlatformDashboardPage() {
               <CardTitle className="text-base font-semibold">{t('platform.dashboard.page.contacts', 'Recent Inbound Contact Requests')}</CardTitle>
               <CardDescription>{t('platform.dashboard.page.contactsHint', 'Potential ISPs seeking platform onboarding')}</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/contacts" />}>
-                {t('common.viewAll', 'View all')} <ChevronRight className="ml-1 h-3 w-3" />
-              </Button>
+            <Can code="Platform.Content.View">
+              <Button variant="ghost" size="sm" className="text-xs" render={<Link href="/platform/contacts" />}>
+                  {t('common.viewAll', 'View all')} <ChevronRight className="ml-1 h-3 w-3" />
+                </Button>
+            </Can>
           </CardHeader>
           <CardContent>
             {data.recentContacts.length === 0 ? (

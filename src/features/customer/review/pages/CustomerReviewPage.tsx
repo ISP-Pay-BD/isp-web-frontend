@@ -1,5 +1,6 @@
 'use client';
 
+import { Can } from '@/lib/permissions';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { MessageSquareHeart, Star } from 'lucide-react';
@@ -145,13 +146,15 @@ function ReviewForm({ saved }: { saved: MyReview | null }) {
           <Textarea id="rv-quote" rows={5} {...register('quote')} />
           {err(errors.quote?.message)}
         </div>
-        <Button type="submit" className="h-11" disabled={isSubmitting}>
-          {isSubmitting
-            ? t('customer.review.saving', 'Saving…')
-            : saved
-              ? t('customer.review.update', 'Update review')
-              : t('customer.review.submit', 'Submit review')}
-        </Button>
+        <Can code="Portal.Review.Create">
+          <Button type="submit" className="h-11" disabled={isSubmitting}>
+            {isSubmitting
+              ? t('customer.review.saving', 'Saving…')
+              : saved
+                ? t('customer.review.update', 'Update review')
+                : t('customer.review.submit', 'Submit review')}
+          </Button>
+        </Can>
       </form>
     </Card>
   );

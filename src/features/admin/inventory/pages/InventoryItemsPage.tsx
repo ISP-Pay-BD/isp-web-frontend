@@ -59,8 +59,6 @@ import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { itemFormSchema, type ItemFormValues } from '../schemas/inventory.schema';
-const MENU = 'inventory_purchess';
-
 export function InventoryItemsPage() {
   return (
     <Suspense fallback={<PageSkeleton variant="table" rows={8} />}>
@@ -213,7 +211,7 @@ function InventoryItemsView() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuLabel>{t('admin.inventory.items.actions', 'Item Actions')}</DropdownMenuLabel>
-                <Can menu={MENU} action="update">
+                <Can code="Inventory.Edit">
                   <DropdownMenuItem
                     onClick={() => {
                       setEditing(item);
@@ -224,13 +222,13 @@ function InventoryItemsView() {
                     {t('admin.inventory.items.edit', 'Edit Item')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="create">
+                <Can code="Inventory.Create">
                   <DropdownMenuItem onClick={() => setAdjusting(item)}>
                     <SlidersHorizontal className="h-3.5 w-3.5 mr-2" />
                     {t('admin.inventory.items.adjust', 'Adjust Stock')}
                   </DropdownMenuItem>
                 </Can>
-                <Can menu={MENU} action="delete">
+                <Can code="Inventory.Delete">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-rose-500 focus:text-rose-500" onClick={() => setDeleting(item)}>
                     <Trash2 className="h-3.5 w-3.5 mr-2" />
@@ -265,7 +263,7 @@ function InventoryItemsView() {
               <Download className="mr-2 h-4 w-4" />
               {exporting ? t('admin.inventory.categories.exporting', 'Exporting…') : t('admin.inventory.categories.export', 'Export CSV')}
             </Button>
-            <Can menu={MENU} action="create">
+            <Can code="Inventory.Create">
               <Button size="sm" onClick={openCreate} className="h-9">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('admin.inventory.items.add', 'Add Item')}

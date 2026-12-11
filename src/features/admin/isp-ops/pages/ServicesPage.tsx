@@ -50,6 +50,7 @@ import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { catalogServiceSchema, type CatalogServiceValues } from '../schemas/crm-ops.schema';
 
 import { formatBdtWithSymbol } from '@/lib/format';
+import { Can } from '@/components/shared';
 const CARD_PAGE_SIZE = 12;
 
 const categoryConfig: Record<ServiceCategory, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; border: string }> = {
@@ -264,10 +265,12 @@ export function ServicesPage() {
               <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.dashboard.refresh', 'Refresh')}
             </Button>
-            <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
-              <Plus className="h-4 w-4" />
-              {t('admin.ops.services.newService', 'New Service')}
-            </Button>
+            <Can code="Services.Manage">
+              <Button size="sm" onClick={() => openForm(null)} className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm text-xs h-9 gap-1.5">
+                <Plus className="h-4 w-4" />
+                {t('admin.ops.services.newService', 'New Service')}
+              </Button>
+            </Can>
           </div>
         }
       />
@@ -370,16 +373,22 @@ export function ServicesPage() {
                           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelected(service); }}>
                             <Eye className="h-3.5 w-3.5 mr-2" /> {t('admin.ops.services.inspectDetails', 'Inspect Details')}
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openForm(service); }}>
-                            <Pencil className="h-3.5 w-3.5 mr-2" /> {t('admin.ops.services.edit', 'Edit')}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); toggleStatus(service); }}>
-                            <Sliders className="h-3.5 w-3.5 mr-2" /> {service.active ? t('admin.ops.services.deactivate', 'Deactivate') : t('admin.ops.services.activate', 'Activate')}
-                          </DropdownMenuItem>
+                          <Can code="Services.Manage">
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); openForm(service); }}>
+                              <Pencil className="h-3.5 w-3.5 mr-2" /> {t('admin.ops.services.edit', 'Edit')}
+                            </DropdownMenuItem>
+                          </Can>
+                          <Can code="Services.Manage">
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); toggleStatus(service); }}>
+                              <Sliders className="h-3.5 w-3.5 mr-2" /> {service.active ? t('admin.ops.services.deactivate', 'Deactivate') : t('admin.ops.services.activate', 'Activate')}
+                            </DropdownMenuItem>
+                          </Can>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-rose-400" onClick={(e) => { e.stopPropagation(); setDeleting(service); }}>
-                            <X className="h-3.5 w-3.5 mr-2" /> {t('common.delete', 'Delete')}
-                          </DropdownMenuItem>
+                          <Can code="Services.Manage">
+                            <DropdownMenuItem className="text-rose-400" onClick={(e) => { e.stopPropagation(); setDeleting(service); }}>
+                              <X className="h-3.5 w-3.5 mr-2" /> {t('common.delete', 'Delete')}
+                            </DropdownMenuItem>
+                          </Can>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -453,19 +462,23 @@ export function ServicesPage() {
                 ))}
               </Card>
               <div className="pt-4 flex gap-2">
-                <Button className="flex-1 font-semibold text-xs" disabled={save.isPending} onClick={() => toggleStatus(selected)}>
-                  {selected.active ? t('admin.ops.services.deactivateService', 'Deactivate Service') : t('admin.ops.services.activateService', 'Activate Service')}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="text-xs"
-                  onClick={() => {
-                    openForm(selected);
-                    setSelected(null);
-                  }}
-                >
-                  {t('admin.ops.services.edit', 'Edit')}
-                </Button>
+                <Can code="Services.Manage">
+                  <Button className="flex-1 font-semibold text-xs" disabled={save.isPending} onClick={() => toggleStatus(selected)}>
+                    {selected.active ? t('admin.ops.services.deactivateService', 'Deactivate Service') : t('admin.ops.services.activateService', 'Activate Service')}
+                  </Button>
+                </Can>
+                <Can code="Services.Manage">
+                  <Button
+                    variant="outline"
+                    className="text-xs"
+                    onClick={() => {
+                      openForm(selected);
+                      setSelected(null);
+                    }}
+                  >
+                    {t('admin.ops.services.edit', 'Edit')}
+                  </Button>
+                </Can>
                 <Button variant="outline" className="text-xs" onClick={() => setSelected(null)}>{t('common.close', 'Close')}</Button>
               </div>
             </div>

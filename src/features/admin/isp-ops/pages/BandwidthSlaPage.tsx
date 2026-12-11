@@ -25,6 +25,7 @@ import { CustomerPicker, OptionSelect } from '../components/NetOpsControls';
 import { formatCount } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
 import { slaFormSchema, type SlaFormValues } from '../schemas/billing-ops.schema';
+import { Can } from '@/components/shared/Can';
 
 const emptyForm: SlaFormValues = { name: '', scope: 'package', packageId: '', customer: null, committedMbps: '', uptimeTargetPct: '', status: 'active', notes: '' };
 
@@ -151,12 +152,16 @@ export function BandwidthSlaPage() {
       enableHiding: false,
       cell: ({ row }) => (
         <div className="flex items-center justify-end gap-1.5">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(row.original)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <Can code="BandwidthSla.Edit">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(row.original)} title={t('common.edit', 'Edit')} aria-label={t('common.edit', 'Edit')}>
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
+          <Can code="BandwidthSla.Delete">
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(row.original)} title={t('common.delete', 'Delete')} aria-label={t('common.delete', 'Delete')}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </Can>
         </div>
       ),
     },
@@ -189,10 +194,12 @@ export function BandwidthSlaPage() {
           { label: t('nav.bandwidth-sla', 'Bandwidth SLA') },
         ]}
         actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('admin.ops.bandwidthSla.newSla', 'New SLA')}
-          </Button>
+          <Can code="BandwidthSla.Create">
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t('admin.ops.bandwidthSla.newSla', 'New SLA')}
+            </Button>
+          </Can>
         }
       />
 

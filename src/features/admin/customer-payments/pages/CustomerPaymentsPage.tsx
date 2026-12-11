@@ -25,8 +25,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { Can } from '@/components/shared/Can';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { can } from '@/lib/permissions/can';
-import { useAuthStore } from '@/stores/auth-store';
+import { useCan } from '@/lib/permissions';
 import { PageHeader } from '@/features/admin/shared/components/PageHeader';
 import { DataTable } from '@/features/shared/data-table';
 import { Button } from '@/components/ui/button';
@@ -37,6 +36,7 @@ import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
+import { useAccessStore } from '@/stores/access-store';
 
 export function CustomerPaymentsPage() {
   const paymentsBase = usePaymentsBasePath();
@@ -73,9 +73,11 @@ export function CustomerPaymentsPage() {
   const [exporting, setExporting] = useState(false);
   const receipt = usePaymentReceipt(selectedId);
   const sendSms = useSendPaymentSms();
-  const user = useAuthStore((s) => s.user);
-  const canUpdate = Boolean(user && can(user.permissions, 'customer_payment', 'update', user.role));
-  const canDelete = Boolean(user && can(user.permissions, 'customer_payment', 'delete', user.role));
+  const can = useCan();
+  const platform = useAccessStore((s) => s.portal === 'platform');
+  const canUpdate = can(platform ? 'Platform.Billing.Manage' : 'Payments.Edit');
+  const canDelete = can(platform ? 'Platform.Billing.Manage' : 'Payments.Delete');
+  const collectCode = platform ? 'Platform.Billing.Manage' : 'Payments.Collect';
   const deleteOne = useDeletePayment();
   const deleteMany = useBulkDeletePayments();
   const [deleteTarget, setDeleteTarget] = useState<CustomerPaymentRow | null>(null);
@@ -289,7 +291,7 @@ export function CustomerPaymentsPage() {
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Can menu="reports" action="read">
+            <Can code={platform ? 'Platform.Billing.View' : 'Payments.Export'}>
               <Button
                 variant="outline"
                 size="sm"
@@ -305,12 +307,12 @@ export function CustomerPaymentsPage() {
                 {t('admin.customerPayments.list.exportCsv', 'Export CSV')}
               </Button>
             </Can>
-            <Can menu="customer_payment" action="create">
+            <Can code={platform ? 'Platform.Billing.Manage' : 'Invoices.Create'}>
               <Button variant="outline" size="sm" onClick={() => setManualOpen(true)} className="text-xs gap-1.5 border-border/80">
                 <FilePlus2 className="h-3.5 w-3.5" /> {t('admin.customerPayments.manualInvoice.title', 'Manual Invoice')}
               </Button>
             </Can>
-            <Can menu="customer_payment" action="create">
+            <Can code={collectCode}>
               <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-2xs gap-1.5" render={<Link href={`${paymentsBase}/new`} />}>
                   <Plus className="h-3.5 w-3.5" /> {t('admin.customerPayments.list.recordPayment', 'Record Payment')}
                 </Button>
@@ -499,7 +501,7 @@ export function CustomerPaymentsPage() {
                   </Button>
                 <div className="flex gap-2">
                   {r.customer ? (
-                    <Can menu="sms_message" action="create">
+                    <Can code={platform ? 'Platform.Billing.Manage' : 'Sms.Bulk'}>
                       <Button
                         size="sm"
                         variant="outline"

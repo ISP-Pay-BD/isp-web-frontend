@@ -8,14 +8,14 @@ import type { EmployeeItem, EmployeeListParams } from '../types';
 import type { EmployeeFormValues } from '../schemas';
 import { useHrMeta } from '../../shared/use-hr-meta';
 import { datePart, initials } from '../../shared/format';
-import { PageSkeleton, EmptyState, CurrencyDisplay, ConfirmDialog, StatusBadge } from '@/components/shared';
+import { PageSkeleton, EmptyState, CurrencyDisplay, ConfirmDialog, StatusBadge, Can } from '@/components/shared';
 import { DataTable } from '@/features/shared/data-table';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { DEFAULT_PAGE_SIZE } from '@/lib/constants/status';
 import { OpsSummaryStrip } from '@/components/shared/OpsSummaryStrip';
 import { EmployeeModal } from '../components/EmployeeModal';
 import { LoginAsEmployeeDialog } from '../components/LoginAsEmployeeDialog';
-import { useAuthStore } from '@/stores/auth-store';
+import { useCan } from '@/lib/permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -54,8 +54,8 @@ export function EmployeesPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [employeeToDelete, setEmployeeToDelete] = useState<EmployeeItem | null>(null);
   const [loginTarget, setLoginTarget] = useState<EmployeeItem | null>(null);
-  // Backend allows only the tenant admin to impersonate (PHP employee_login).
-  const isTenantAdmin = useAuthStore((st) => st.user?.role === 'admin');
+  // Signing in as another account is an access-management action.
+  const canLoginAs = useCan()('Access.Manage');
 
   const list = useEmployees({
     page: table.page,
@@ -162,7 +162,7 @@ export function EmployeesPage() {
               <Button variant="ghost" size="icon" title={t('admin.hr.employees.viewActivity', 'View activity & profile')} aria-label={t('admin.hr.employees.viewEmployee', 'View {name}', { name: emp.name })} className="hover:bg-primary/10 hover:text-primary" render={<Link href={`/admin/hr/employees/${emp.id}`} />}>
                 <Eye className="h-3.5 w-3.5" />
               </Button>
-              {isTenantAdmin ? (
+              {canLoginAs ? (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -175,32 +175,36 @@ export function EmployeesPage() {
                   <LogIn className="h-3.5 w-3.5" />
                 </Button>
               ) : null}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hover:bg-primary/10 hover:text-primary"
-                onClick={() => handleOpenEdit(emp)}
-                title={t('admin.hr.employees.editEmployee', 'Edit employee')}
-                aria-label={t('admin.hr.employees.editNamed', 'Edit {name}', { name: emp.name })}
-              >
-                <Edit2 className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-destructive hover:bg-destructive/10"
-                onClick={() => handleOpenDelete(emp)}
-                title={t('admin.hr.employees.deleteEmployee', 'Delete employee')}
-                aria-label={t('admin.hr.employees.deleteNamed', 'Delete {name}', { name: emp.name })}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              <Can code="Employees.Edit">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hover:bg-primary/10 hover:text-primary"
+                  onClick={() => handleOpenEdit(emp)}
+                  title={t('admin.hr.employees.editEmployee', 'Edit employee')}
+                  aria-label={t('admin.hr.employees.editNamed', 'Edit {name}', { name: emp.name })}
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </Button>
+              </Can>
+              <Can code="Employees.Delete">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-destructive hover:bg-destructive/10"
+                  onClick={() => handleOpenDelete(emp)}
+                  title={t('admin.hr.employees.deleteEmployee', 'Delete employee')}
+                  aria-label={t('admin.hr.employees.deleteNamed', 'Delete {name}', { name: emp.name })}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </Can>
             </div>
           );
         },
       },
     ],
-    [handleOpenEdit, handleOpenDelete, isTenantAdmin, t],
+    [handleOpenEdit, handleOpenDelete, canLoginAs, t],
   );
 
   const handleConfirmDelete = () => {
@@ -239,9 +243,11 @@ export function EmployeesPage() {
           </p>
         </div>
         <div>
-          <Button onClick={handleOpenCreate} disabled={!meta.data} className="gap-1.5 bg-primary font-semibold shadow-sm hover:bg-primary/90">
-            <UserPlus className="h-4 w-4" /> {t('admin.hr.employees.newEmployee', 'New Employee')}
-          </Button>
+          <Can code="Employees.Create">
+            <Button onClick={handleOpenCreate} disabled={!meta.data} className="gap-1.5 bg-primary font-semibold shadow-sm hover:bg-primary/90">
+              <UserPlus className="h-4 w-4" /> {t('admin.hr.employees.newEmployee', 'New Employee')}
+            </Button>
+          </Can>
         </div>
       </PageHero>
       <PageContent className="space-y-6 pb-16">

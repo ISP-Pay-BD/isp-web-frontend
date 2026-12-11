@@ -2,45 +2,52 @@
 
 import { useMemo } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
-import { canSee } from '@/lib/permissions/can';
-import { getNavigationForRole, type NavItem } from '@/config/navigation';
+import { useAccessStore } from '@/stores/access-store';
+import { useLocale } from '@/i18n/locale-context';
+import { isExpiredPathAllowed } from '@/lib/auth/route-access';
+import { toNavItems } from '@/lib/permissions/server-menu';
+import type { NavItem } from '@/config/navigation';
 import { useEngineCatalog } from '@/features/admin/engines/hooks/use-engines';
 
-/** Nav groups whose children are the live engine catalog (after their "All Engines" link). */
-const ENGINE_GROUPS: Record<string, string> = { engines: '/admin/engines', 'platform-engines': '/platform/engines' };
-const ENGINE_ROLES = new Set(['admin', 'resellerAdmin', 'super_admin']);
+/** Pages whose menu group also lists the live engine catalog. */
+const ENGINE_PAGES = ['/admin/engines', '/platform/engines'];
 
-function filterByPermission(items: NavItem[], permissions: import('@/types/auth').PermissionMap, role: import('@/types/auth').UserRole): NavItem[] {
-  return items
-    .filter((item) => canSee(item, permissions, role))
-    .map((item) => ({
-      ...item,
-      children: item.children
-        ? filterByPermission(item.children, permissions, role)
-        : undefined,
-    }))
-    .filter((item) => !item.children || item.children.length > 0 || item.href);
-}
-
+/** The menu of the signed-in user, as the server built it (`GET /v1/me/access`). */
 export function useFilteredNav(): NavItem[] {
   const user = useAuthStore((s) => s.user);
-  const engines = useEngineCatalog({ perPage: 50 }, { enabled: !!user && ENGINE_ROLES.has(user.role) });
+  const menu = useAccessStore((s) => s.menu);
+  const { locale } = useLocale();
+
+  const base = useMemo(
+    () =>
+      toNavItems(
+        menu,
+        locale,
+        user?.status === 'inactive' ? (href) => isExpiredPathAllowed(user.role, href) : undefined,
+      ),
+    [menu, locale, user],
+  );
+
+  const enginePage = useMemo(
+    () =>
+      ENGINE_PAGES.find((page) => base.some((i) => i.href === page || i.children?.some((c) => c.href === page))),
+    [base],
+  );
+  const engines = useEngineCatalog({ perPage: 50 }, { enabled: !!enginePage });
   const engineItems = engines.data?.items;
 
   return useMemo(() => {
-    if (!user) return [];
-    const isExpired = user.status === 'inactive';
-    const base = getNavigationForRole(user.role, isExpired);
-    return filterByPermission(base, user.permissions, user.role).map((item) => {
-      const basePath = ENGINE_GROUPS[item.id];
-      if (!basePath || !engineItems) return item;
-      return {
-        ...item,
-        children: [
-          ...(item.children ?? []),
-          ...engineItems.map((e) => ({ id: `engine-${e.slug}`, label: e.name, href: `${basePath}/${encodeURIComponent(e.slug)}` })),
-        ],
-      };
-    });
-  }, [user, engineItems]);
+    if (!enginePage || !engineItems) return base;
+    return base.map((item) =>
+      item.children?.some((c) => c.href === enginePage)
+        ? {
+            ...item,
+            children: [
+              ...item.children,
+              ...engineItems.map((e) => ({ id: `engine-${e.slug}`, label: e.name, section: item.section, href: `${enginePage}/${encodeURIComponent(e.slug)}` })),
+            ],
+          }
+        : item,
+    );
+  }, [base, enginePage, engineItems]);
 }

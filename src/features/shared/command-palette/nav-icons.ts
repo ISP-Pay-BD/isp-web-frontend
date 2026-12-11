@@ -88,10 +88,10 @@ import {
 } from 'lucide-react';
 
 /**
- * Every icon name used by `src/config/navigation` (plus Pin/Compass for
- * pinned shortcuts). An explicit map keeps the client bundle to these icons —
+ * Every icon name the server menu uses (plus Pin/Compass for pinned
+ * shortcuts). An explicit map keeps the client bundle to these icons —
  * `import * as` + a dynamic lookup shipped all ~4,000 lucide icons to every
- * page. Add the import here when a nav item starts using a new icon.
+ * page. Add the import here when a menu item starts using a new icon.
  */
 export const NAV_ICONS: Record<string, LucideIcon> = {
   Activity,
@@ -181,6 +181,10 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   Zap,
 };
 
+/** `layout-dashboard`, `layout_dashboard` and `LayoutDashboard` are the same icon. */
+const iconKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+const ICONS_BY_KEY = new Map(Object.entries(NAV_ICONS).map(([name, icon]) => [iconKey(name), icon]));
+
 export function getNavIcon(name?: string | null): LucideIcon | undefined {
-  return name ? NAV_ICONS[name] : undefined;
+  return name ? ICONS_BY_KEY.get(iconKey(name)) : undefined;
 }
