@@ -33,7 +33,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Trash2,
 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { http } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/utils/error-handler';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -78,6 +82,8 @@ export function SmsPage() {
   const [historyPageSize, setHistoryPageSize] = useState(10);
   const [historySearch, setHistorySearch] = useState('');
   const [historyStatus, setHistoryStatus] = useState('all');
+  const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
+  const [deletingLogs, setDeletingLogs] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debouncedSearch = useDebouncedValue(customerSearch);
@@ -177,8 +183,50 @@ export function SmsPage() {
     );
   };
 
+  const logRows = useMemo(() => logs.data?.items ?? [], [logs.data?.items]);
+  const allLogsSelected = logRows.length > 0 && logRows.every((r) => selectedLogIds.includes(r.id));
+
+  const handleBulkDeleteLogs = async () => {
+    if (selectedLogIds.length === 0) return;
+    setDeletingLogs(true);
+    try {
+      await Promise.all(selectedLogIds.map((id) => http.delete(`/v1/sms/${id}`)));
+      toast.success(t('admin.sms.page.logsDeleted', 'Selected SMS logs deleted'));
+      setSelectedLogIds([]);
+      logs.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setDeletingLogs(false);
+    }
+  };
+
   const historyColumns = useMemo<LegacyColumnDef<SmsLogRow, unknown>[]>(
     () => [
+      {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.sms.page.selectAllLogs', 'Select all logs')}
+            checked={allLogsSelected}
+            onCheckedChange={(checked) => setSelectedLogIds(checked ? logRows.map((r) => r.id) : [])}
+          />
+        ),
+        size: 40,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.sms.page.selectLog', 'Select SMS log')}
+            checked={selectedLogIds.includes(row.original.id)}
+            onCheckedChange={(checked) =>
+              setSelectedLogIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              )
+            }
+          />
+        ),
+      },
       {
         accessorKey: 'sentTo',
         header: t('admin.sms.page.colRecipient', 'Recipient'),
@@ -227,7 +275,7 @@ export function SmsPage() {
         ),
       },
     ],
-    [t],
+    [allLogsSelected, logRows, selectedLogIds, t],
   );
 
   if (recipients.isLoading && overview.isLoading) return <PageSkeleton variant="form" />;
@@ -768,8 +816,15 @@ export function SmsPage() {
               </CardTitle>
               <CardDescription className="text-xs">{t('admin.sms.page.historyDesc', 'Every SMS sent from this account with the gateway result')}</CardDescription>
             </div>
-            <Select
-              items={historyStatusItems}
+            <div className="flex items-center gap-2">
+              {selectedLogIds.length > 0 && (
+                <Button size="sm" variant="destructive" onClick={handleBulkDeleteLogs} disabled={deletingLogs} className="h-9 text-xs gap-1.5">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {t('admin.sms.page.deleteSelected', 'Delete ({n})', { n: selectedLogIds.length })}
+                </Button>
+              )}
+              <Select
+                items={historyStatusItems}
               value={historyStatus}
               onValueChange={(v) => {
                 if (v) {
@@ -789,6 +844,7 @@ export function SmsPage() {
                 ))}
               </SelectContent>
             </Select>
+            </div>
           </div>
         </CardHeader>
         <CardContent>

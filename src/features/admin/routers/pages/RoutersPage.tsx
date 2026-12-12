@@ -16,9 +16,10 @@ import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { DataTable } from '@/features/shared/data-table';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/i18n/locale-context';
-import { Plus, Router, RefreshCw, CheckCircle2, Edit, Trash2, Zap, Users } from 'lucide-react';
+import { Plus, Router, RefreshCw, CheckCircle2, Edit, Trash2, Zap, Users, Activity } from 'lucide-react';
 
 import { formatCount } from '@/lib/format';
 function liveLabel(r: RouterRow) {
@@ -40,6 +41,8 @@ export function RoutersPage() {
   const [selectedRouter, setSelectedRouter] = useState<RouterRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RouterRow | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDisableOpen, setBulkDisableOpen] = useState(false);
 
   const active = useMemo(() => options.data ?? [], [options.data]);
   const totalRouters = list.data?.meta.total ?? 0;
@@ -83,8 +86,34 @@ export function RoutersPage() {
     setModalOpen(true);
   };
 
+  const visibleRows = useMemo(() => list.data?.items ?? [], [list.data?.items]);
+  const allVisibleSelected = visibleRows.length > 0 && visibleRows.every((r) => selectedIds.includes(r.id));
+
   const columns = useMemo<LegacyColumnDef<RouterRow, unknown>[]>(
     () => [
+      {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.routers.list.selectAll', 'Select all routers')}
+            checked={allVisibleSelected}
+            onCheckedChange={(checked) => setSelectedIds(checked ? visibleRows.map((r) => r.id) : [])}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.routers.list.selectOne', 'Select {name}', { name: row.original.name })}
+            checked={selectedIds.includes(row.original.id)}
+            onCheckedChange={(checked) =>
+              setSelectedIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              )
+            }
+          />
+        ),
+      },
       {
         accessorKey: 'name',
         header: t('admin.routers.list.colRouter', 'Router Details'),
@@ -211,7 +240,7 @@ export function RoutersPage() {
         },
       },
     ],
-    [testingId, handleTestConnection, t],
+    [allVisibleSelected, handleTestConnection, selectedIds, t, testingId, visibleRows],
   );
 
   if (list.isLoading) {
@@ -245,6 +274,16 @@ export function RoutersPage() {
         ]}
         actions={
           <>
+            {selectedIds.length > 0 && (
+              <Button variant="destructive" size="sm" onClick={() => setBulkDisableOpen(true)}>
+                <Trash2 className="h-4 w-4 mr-1.5" />
+                {t('admin.routers.list.disableSelected', 'Disable ({n})', { n: selectedIds.length })}
+              </Button>
+            )}
+            <Link href="/admin/routers/uplinks" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <Activity className="h-4 w-4 mr-1.5" />
+              {t('admin.routers.list.uplinkAlerts', 'Uplink Alerts')}
+            </Link>
             <Button
               variant="outline"
               size="sm"
@@ -347,6 +386,21 @@ export function RoutersPage() {
         confirmLabel={t('admin.routers.list.deactivate', 'Deactivate')}
         destructive
         onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={bulkDisableOpen}
+        onOpenChange={setBulkDisableOpen}
+        title={t('admin.routers.list.bulkDisableTitle', 'Disable Selected Routers?')}
+        description={t('admin.routers.list.bulkDisableDesc', 'Deactivate {n} selected router(s)?', { n: selectedIds.length })}
+        confirmLabel={t('admin.routers.list.deactivate', 'Deactivate')}
+        destructive
+        onConfirm={async () => {
+          await Promise.all(selectedIds.map((id) => deleteRouter.mutateAsync(id)));
+          toast.success(t('admin.routers.list.bulkDisabled', 'Selected routers deactivated'));
+          setSelectedIds([]);
+          setBulkDisableOpen(false);
+        }}
       />
     </div>
   );

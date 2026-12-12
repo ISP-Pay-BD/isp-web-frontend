@@ -30,6 +30,17 @@ import {
 import { CalendarCheck, Download, Edit3 } from 'lucide-react';
 import { toast } from 'sonner';
 
+function formatDuration(checkIn: string | null, checkOut: string | null): string {
+  if (!checkIn || !checkOut) return '—';
+  const a = Date.parse(checkIn.replace(' ', 'T'));
+  const b = Date.parse(checkOut.replace(' ', 'T'));
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return '—';
+  const mins = Math.floor((b - a) / 60_000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 export function AttendancePage() {
   const t = useTranslations();
   const table = useServerTable(DEFAULT_PAGE_SIZE);
@@ -105,6 +116,12 @@ export function AttendancePage() {
         header: t('admin.hr.attendance.colCheckOut', 'Check-Out'),
         enableSorting: false,
         cell: ({ row }) => <span className="text-muted-foreground font-mono text-xs">{formatClock(row.original.checkOut) || '--'}</span>,
+      },
+      {
+        id: 'duration',
+        header: t('admin.hr.attendance.colDuration', 'Duration'),
+        enableSorting: false,
+        cell: ({ row }) => <span className="font-mono text-xs">{formatDuration(row.original.checkIn, row.original.checkOut)}</span>,
       },
       {
         accessorKey: 'status',

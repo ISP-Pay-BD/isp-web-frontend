@@ -13,6 +13,7 @@ import {
   type PopPackage,
 } from '../hooks/use-pop-packages';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useAuthStore } from '@/stores/auth-store';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
@@ -72,6 +73,7 @@ export function PopPackagesPage() {
   const popsQuery = usePops();
   const [pickedPop, setPickedPop] = useState<string | null>(null);
   const popId = pickedPop ?? popsQuery.data?.[0]?.id ?? null;
+  const isReseller = useAuthStore((s) => s.user?.role === 'resellerAdmin');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim());
   const { data, isLoading, isError, error, isFetching, refetch } = usePopPackages(
@@ -199,26 +201,29 @@ export function PopPackagesPage() {
         id: 'actions',
         header: t('common.actions', 'Actions'),
         enableHiding: false,
-        cell: ({ row }) => (
-          <div className="flex justify-end">
-            <Can menu="Resellers" action="update">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => openEdit(row.original)}
-                title={t('admin.popPackages.packages.editPrices', 'Edit prices')}
-                aria-label={t(
-                  'admin.popPackages.packages.editPricesFor',
-                  'Edit prices for {name}',
-                  { name: row.original.name },
-                )}
-                className="text-primary hover:bg-primary/10 h-7 w-7 p-0"
-              >
-                <Edit className="h-3.5 w-3.5" />
-              </Button>
-            </Can>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const editButton = (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => openEdit(row.original)}
+              title={t('admin.popPackages.packages.editPrices', 'Edit prices')}
+              aria-label={t(
+                'admin.popPackages.packages.editPricesFor',
+                'Edit prices for {name}',
+                { name: row.original.name },
+              )}
+              className="text-primary hover:bg-primary/10 h-7 w-7 p-0"
+            >
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+          );
+          return (
+            <div className="flex justify-end">
+              {isReseller ? editButton : <Can menu="Resellers" action="update">{editButton}</Can>}
+            </div>
+          );
+        },
       },
     ],
     [openEdit, t],

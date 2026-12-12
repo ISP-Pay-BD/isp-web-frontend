@@ -8,6 +8,7 @@ export interface IspPackage {
   sellingPrice: number | null;
   pricingType: 'weekly' | 'monthly' | 'yearly';
   status: 'active' | 'inactive';
+  visibility: 'visible' | 'hidden';
   mikrotikProfile: string | null;
   /** `reseller_packages.preview` days; null = none recorded (package period applies). */
   preview: number | null;

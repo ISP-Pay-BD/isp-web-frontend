@@ -3,6 +3,8 @@ import type { IspPackage } from '../types';
 
 export type StatusFilter = 'all' | 'active' | 'inactive';
 
+export type VisibilityFilter = 'all' | 'visible' | 'hidden';
+
 export type PackageViewMode = 'table' | 'grid';
 
 export type CycleLabelMap = Record<IspPackage['pricingType'], string>;
@@ -16,6 +18,7 @@ export const EMPTY_FORM: PackageFormValues = {
   selling_price: '',
   pricing_type: 'monthly',
   status: 'active',
+  visibility: 'visible',
   mikrotik_profile: '',
   preview: '',
 };

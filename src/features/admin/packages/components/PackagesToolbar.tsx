@@ -6,7 +6,14 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/i18n/locale-context';
 import type { usePackageSummary } from '../hooks/use-packages';
-import type { PackageViewMode, StatusFilter } from './package-helpers';
+import type { PackageViewMode, StatusFilter, VisibilityFilter } from './package-helpers';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 type PackageSummary = ReturnType<typeof usePackageSummary>['data'];
 
@@ -15,6 +22,8 @@ interface PackagesToolbarProps {
   onSearchChange: (value: string) => void;
   statusFilter: StatusFilter;
   onStatusFilterChange: (value: StatusFilter) => void;
+  visibilityFilter: VisibilityFilter;
+  onVisibilityFilterChange: (value: VisibilityFilter) => void;
   viewMode: PackageViewMode;
   onViewModeChange: (value: PackageViewMode) => void;
   summary: PackageSummary;
@@ -27,6 +36,8 @@ export function PackagesToolbar({
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
+  visibilityFilter,
+  onVisibilityFilterChange,
   viewMode,
   onViewModeChange,
   summary,
@@ -94,6 +105,25 @@ export function PackagesToolbar({
             </Button>
           ))}
         </div>
+
+        <Select
+          value={visibilityFilter}
+          onValueChange={(v) => onVisibilityFilterChange((v as VisibilityFilter) || 'all')}
+          items={{
+            all: t('admin.packages.page.visAll', 'All Visibility'),
+            visible: t('admin.packages.page.visibleShort', 'Visible'),
+            hidden: t('admin.packages.page.hiddenShort', 'Hidden'),
+          }}
+        >
+          <SelectTrigger aria-label={t('admin.packages.page.visibility', 'Customer Visibility')} className="h-9 min-w-[130px] text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('admin.packages.page.visAll', 'All Visibility')}</SelectItem>
+            <SelectItem value="visible">{t('admin.packages.page.visibleShort', 'Visible')}</SelectItem>
+            <SelectItem value="hidden">{t('admin.packages.page.hiddenShort', 'Hidden')}</SelectItem>
+          </SelectContent>
+        </Select>
 
         <div className="bg-muted/40 border-border/60 flex items-center rounded-xl border p-1">
           <button

@@ -11,7 +11,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import { systemSettingsApi } from '../api/system-settings.api';
 import { SettingsSectionForm, type FieldGroup } from './SettingsSectionForm';
 
-function SyncApkCard({ r2Enabled }: { r2Enabled: boolean }) {
+function SyncApkCard({ r2Enabled, downloadUrl }: { r2Enabled: boolean; downloadUrl?: string }) {
   const t = useTranslations();
   const queryClient = useQueryClient();
   const sync = useMutation({
@@ -44,18 +44,28 @@ function SyncApkCard({ r2Enabled }: { r2Enabled: boolean }) {
                 )}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!r2Enabled || sync.isPending}
-          onClick={() => sync.mutate()}
-          className="shrink-0"
-        >
-          <CloudUpload className="mr-1.5 h-4 w-4" />
-          {sync.isPending
-            ? t('platform.systemSettings.app.syncing', 'Uploading…')
-            : t('platform.systemSettings.app.syncButton', 'Sync APK to R2')}
-        </Button>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          {downloadUrl ? (
+            <Button
+              type="button"
+              variant="outline"
+              render={<a href={downloadUrl} target="_blank" rel="noopener noreferrer" />}
+            >
+              {t('platform.systemSettings.app.testDownload', 'Test download')}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!r2Enabled || sync.isPending}
+            onClick={() => sync.mutate()}
+          >
+            <CloudUpload className="mr-1.5 h-4 w-4" />
+            {sync.isPending
+              ? t('platform.systemSettings.app.syncing', 'Uploading…')
+              : t('platform.systemSettings.app.syncButton', 'Sync APK to R2')}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
@@ -175,7 +185,7 @@ export function AppVersionSection() {
     <SettingsSectionForm
       section="app_version"
       groups={groups}
-      footer={(v) => <SyncApkCard r2Enabled={v.r2_enabled === 'yes'} />}
+      footer={(v) => <SyncApkCard r2Enabled={v.r2_enabled === 'yes'} downloadUrl={v.app_download_url} />}
     />
   );
 }

@@ -220,7 +220,7 @@ export function useSaveSmsTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name, body }: { id?: string; name: string; body: string }) => {
-      const payload = { template_name: name, message_body: body };
+      const payload = { name, body };
       return id ? http.put(`/v1/sms/templates/${id}`, payload) : http.post('/v1/sms/templates', payload);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'sms', 'templates'] }),

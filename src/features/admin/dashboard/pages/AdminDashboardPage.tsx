@@ -28,7 +28,12 @@ import {
   Banknote,
   Landmark,
   CreditCard,
+  SlidersHorizontal,
+  Activity,
 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
@@ -42,6 +47,7 @@ import { SpotlightCard } from '@/components/motion/SpotlightCard';
 import { formatDateTime, formatBdtWithSymbol, numberLocale, COMPACT_FORMAT } from '@/lib/format';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useTranslations } from '@/i18n/locale-context';
+import { useAuthStore } from '@/stores/auth-store';
 import { useAdminDashboard } from '../hooks/use-admin-dashboard';
 
 // Heavy client-only libraries are split out of the initial bundle.
@@ -69,8 +75,29 @@ function NoData({ text }: { text?: string }) {
 
 export function AdminDashboardPage() {
   const t = useTranslations();
+  const isReseller = useAuthStore((s) => s.user?.role === 'resellerAdmin');
   const { data: stats, isLoading, isError, error, isFetching, refetch } = useAdminDashboard();
   const [geoSearch, setGeoSearch] = useState('');
+  const [prefs, setPrefs] = useState<{ showAttention: boolean; showKpis: boolean }>(() => {
+    if (typeof window === 'undefined') return { showAttention: true, showKpis: true };
+    try {
+      const raw = window.localStorage.getItem('admin_dashboard_prefs_v1');
+      return raw ? { showAttention: true, showKpis: true, ...JSON.parse(raw) } : { showAttention: true, showKpis: true };
+    } catch {
+      return { showAttention: true, showKpis: true };
+    }
+  });
+  const updatePrefs = (patch: Partial<{ showAttention: boolean; showKpis: boolean }>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem('admin_dashboard_prefs_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   const filteredGeoRevenue = useMemo(() => {
     if (!stats?.geoRevenue) return [];
@@ -175,6 +202,30 @@ export function AdminDashboardPage() {
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
                 {t('admin.dashboard.refresh', 'Refresh')}
               </Button>
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <Button size="sm" variant="ghost" className="ui-press text-xs text-muted-foreground">
+                      <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                      {t('admin.dashboard.customize', 'Customize')}
+                    </Button>
+                  }
+                />
+                <PopoverContent align="end" className="w-60 p-3 space-y-3">
+                  <div className="text-xs font-semibold">{t('admin.dashboard.widgets', 'Dashboard Widgets')}</div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="dash-attention" className="text-xs">{t('admin.dashboard.attention.title', 'Needs attention')}</Label>
+                    <Switch id="dash-attention" checked={prefs.showAttention} onCheckedChange={(v) => updatePrefs({ showAttention: v })} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="dash-kpis" className="text-xs">{t('admin.dashboard.primaryKpis', 'Primary KPIs')}</Label>
+                    <Switch id="dash-kpis" checked={prefs.showKpis} onCheckedChange={(v) => updatePrefs({ showKpis: v })} />
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <Button size="sm" variant="ghost" className="ui-press text-xs text-muted-foreground" render={<Link href="/admin/routers/uplinks" />}>
+                <Activity className="mr-1.5 h-3.5 w-3.5" /> {t('admin.dashboard.uplinks', 'Uplinks')}
+              </Button>
               <Can menu="sms_message" action="read">
                 <Button size="sm" variant="ghost" className="ui-press text-xs text-muted-foreground" render={<Link href="/admin/sms" />}>
                     <Send className="mr-1.5 h-3.5 w-3.5" /> {t('admin.dashboard.dueSms', 'Due SMS')}
@@ -195,8 +246,35 @@ export function AdminDashboardPage() {
         />
       </div>
 
+      {/* Reseller Remaining Fund banner */}
+      {isReseller && stats.currentBalance !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Landmark className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium">
+                {t('admin.dashboard.reseller.remainingFund', 'Remaining Fund')}
+              </p>
+              <p className="font-mono text-xl font-bold text-foreground">
+                {formatBdtWithSymbol(stats.currentBalance)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" className="text-xs" render={<Link href="/admin/pop/funding" />}>
+              {t('admin.dashboard.reseller.viewLedger', 'Funding Ledger')}
+            </Button>
+            <Button size="sm" className="text-xs" render={<Link href="/admin/self-recharge" />}>
+              {t('admin.dashboard.reseller.addFund', 'Self Recharge')}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Needs attention: only what requires action; hidden when all clear */}
-      {attention.length > 0 && (
+      {prefs.showAttention && attention.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" role="region" aria-label={t('admin.dashboard.attention.title', 'Needs attention')}>
           <span className="text-foreground mr-1 text-sm font-semibold">{t('admin.dashboard.attention.title', 'Needs attention')}</span>
           {attention.map((a) => (
@@ -213,6 +291,7 @@ export function AdminDashboardPage() {
       )}
 
       {/* Primary KPIs */}
+      {prefs.showKpis && (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Link href="/admin/customers?status=active" className="group block no-underline">
           <SpotlightCard className="h-full border border-border/70 p-4 transition hover:border-primary/50">
@@ -341,6 +420,7 @@ export function AdminDashboardPage() {
           </SpotlightCard>
         </Link>
       </div>
+      )}
 
       {/* Metric strips */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

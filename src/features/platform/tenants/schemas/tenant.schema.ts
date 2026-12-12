@@ -25,6 +25,8 @@ export const tenantFormSchema = z
     ownerPassword: z.string().optional(),
     packageId: z.string().optional(),
     address: z.string().max(255, 'Too long').optional(),
+    billingMode: z.enum(['trial', 'paid']).optional(),
+    trialDays: z.string().optional(),
   })
   .superRefine((v, ctx) => {
     const needOwnerContact = v.mode === 'edit' || v.ownerMode === 'new';

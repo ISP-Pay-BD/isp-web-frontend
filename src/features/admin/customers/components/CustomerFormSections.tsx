@@ -235,6 +235,27 @@ export function ServiceSection({ showExpiry = true }: { showExpiry?: boolean }) 
         <Field label={t('admin.customers.form.billingStatus', 'Billing Status')} error={err('billing_status')}>
           <SelectField name="billing_status" placeholder={t('admin.customers.form.selectBillingStatus', 'Select billing status')} options={billingStatuses} />
         </Field>
+        <Field label={t('admin.customers.form.latitude', 'Latitude (GPS)')} error={err('latitude')}>
+          <Input {...register('latitude')} placeholder="23.8103" className="font-mono" autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.longitude', 'Longitude (GPS)')} error={err('longitude')}>
+          <Input {...register('longitude')} placeholder="90.4125" className="font-mono" autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.cableRequirement', 'Cable Requirement (m)')} error={err('cable_requirement')}>
+          <Input {...register('cable_requirement')} autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.fiberCode', 'Fiber / TJ Code')} error={err('fiber_code')}>
+          <Input {...register('fiber_code')} autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.numberOfCore', 'Number of Core')} error={err('number_of_core')}>
+          <Input {...register('number_of_core')} inputMode="numeric" autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.coreColor', 'Core Color')} error={err('core_color')}>
+          <Input {...register('core_color')} autoComplete="off" />
+        </Field>
+        <Field label={t('admin.customers.form.otc', 'OTC Charge (৳)')} error={err('otc')}>
+          <Input {...register('otc')} inputMode="decimal" className="font-mono" autoComplete="off" />
+        </Field>
         {showExpiry && (
           <Field
             htmlFor="will_expire"

@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { PlatformPageHeader } from '@/features/platform/shared';
+import { PlatformPageHeader, platformDate } from '@/features/platform/shared';
 import { DataTable } from '@/features/shared/data-table';
 import { formatBdt, formatCount } from '@/lib/format';
 import { toast } from 'sonner';
@@ -183,6 +183,16 @@ export function TenantsListPage() {
           >
             {t(`status.${row.original.status}`, row.original.status)}
           </Badge>
+        ),
+      },
+      {
+        accessorKey: 'createdAt',
+        header: t('platform.tenants.list.colCreated', 'Created'),
+        size: 130,
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {row.original.createdAt ? platformDate(row.original.createdAt) : '—'}
+          </span>
         ),
       },
       {

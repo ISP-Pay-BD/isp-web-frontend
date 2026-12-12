@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,9 +18,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatBdt } from '@/lib/format';
 import { toast } from 'sonner';
-import { Save, ArrowLeft } from 'lucide-react';
+import { Save, ArrowLeft, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale } from '@/i18n/locale-context';
+import {
+  DEFAULT_TENANT_LOGIN_CONFIG,
+  parseTenantLoginConfig,
+  TenantLoginEditorCard,
+  type TenantLoginConfig,
+} from '../components/TenantLoginEditorCard';
 
 interface TenantFormPageProps {
   tenantId?: string;
@@ -38,6 +44,9 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isEdit = Boolean(tenantId);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [loginConfig, setLoginConfig] = useState<TenantLoginConfig>(DEFAULT_TENANT_LOGIN_CONFIG);
 
   const tenantQuery = useQuery({
     queryKey: ['platform', 'tenants', tenantId],
@@ -69,12 +78,15 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
       ownerPassword: '',
       packageId: '',
       address: '',
+      billingMode: 'trial',
+      trialDays: '7',
     },
   });
 
   const tenant = tenantQuery.data?.tenant;
   useEffect(() => {
     if (!tenant) return;
+    setLoginConfig(parseTenantLoginConfig(tenant.loginPortal));
     form.reset({
       mode: 'edit',
       name: tenant.name,
@@ -100,7 +112,7 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
   const baseDomain = optionsQuery.data?.baseDomain ?? '';
 
   const saveMutation = useMutation({
-    mutationFn: (v: TenantFormValues) => {
+    mutationFn: async (v: TenantFormValues) => {
       const portal = {
         name: v.name,
         slug: v.slug,
@@ -109,27 +121,42 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
         secondary_color: v.secondaryColor ?? '',
         status: v.status,
         notes: v.notes ?? '',
+        login_portal: loginConfig,
       };
-      if (isEdit) {
-        const ownerFields = tenant?.ownerUserId
-          ? { owner_name: v.ownerName, owner_email: v.ownerEmail, owner_mobile: v.ownerPhone }
-          : {};
-        return platformService.updateTenant(tenantId!, { ...portal, ...ownerFields });
+      const result = isEdit
+        ? await platformService.updateTenant(tenantId!, {
+            ...portal,
+            ...(tenant?.ownerUserId
+              ? { owner_name: v.ownerName, owner_email: v.ownerEmail, owner_mobile: v.ownerPhone }
+              : {}),
+          })
+        : await platformService.createTenant(
+            v.ownerMode === 'existing'
+              ? {
+                  ...portal,
+                  owner_mode: 'existing',
+                  owner_user_id: Number(v.ownerUserId),
+                  billing_mode: v.billingMode,
+                  trial_days: v.billingMode === 'trial' && v.trialDays ? Number(v.trialDays) : undefined,
+                }
+              : {
+                  ...portal,
+                  owner_mode: 'new',
+                  owner_name: v.ownerName,
+                  owner_email: v.ownerEmail,
+                  owner_mobile: v.ownerPhone,
+                  owner_password: v.ownerPassword,
+                  package_id: v.packageId ? Number(v.packageId) : undefined,
+                  billing_mode: v.billingMode,
+                  trial_days: v.billingMode === 'trial' && v.trialDays ? Number(v.trialDays) : undefined,
+                  address: v.address ?? '',
+                },
+          );
+      const id = result?.id ?? tenantId;
+      if (logoFile && id) {
+        await platformService.uploadTenantLogo(String(id), logoFile);
       }
-      return platformService.createTenant(
-        v.ownerMode === 'existing'
-          ? { ...portal, owner_mode: 'existing', owner_user_id: Number(v.ownerUserId) }
-          : {
-              ...portal,
-              owner_mode: 'new',
-              owner_name: v.ownerName,
-              owner_email: v.ownerEmail,
-              owner_mobile: v.ownerPhone,
-              owner_password: v.ownerPassword,
-              package_id: v.packageId ? Number(v.packageId) : undefined,
-              address: v.address ?? '',
-            },
-      );
+      return result;
     },
     onSuccess: (result) => {
       toast.success(isEdit ? t('platform.tenants.form.toast.updated', 'Tenant portal updated') : t('platform.tenants.form.toast.created', 'Tenant portal created'));
@@ -256,6 +283,37 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
                 </div>
               </div>
               <div className="space-y-2">
+                <Label htmlFor="tenantLogo">{t('platform.tenants.form.logo', 'Portal Logo (PNG, JPG, WebP, SVG, max 2MB)')}</Label>
+                <div className="flex items-center gap-4">
+                  {(logoPreview || tenant?.logoUrl) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={logoPreview ?? tenant?.logoUrl ?? ''}
+                      alt={t('platform.tenants.form.logoPreview', 'Portal logo preview')}
+                      className="h-12 w-12 rounded-lg border border-border/60 object-contain bg-muted/30 p-1"
+                    />
+                  ) : null}
+                  <label
+                    htmlFor="tenantLogo"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-xs font-medium hover:bg-accent"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {logoFile ? logoFile.name : t('platform.tenants.form.chooseLogo', 'Choose logo')}
+                  </label>
+                  <input
+                    id="tenantLogo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] ?? null;
+                      setLogoFile(f);
+                      setLogoPreview(f ? URL.createObjectURL(f) : null);
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="notes">{t('platform.tenants.form.notes', 'Internal Notes')}</Label>
                 <Textarea id="notes" rows={3} {...form.register('notes')} />
                 <FieldError message={errors.notes?.message} />
@@ -338,6 +396,21 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
                         <Label htmlFor="address">{t('platform.tenants.form.address', 'Address (optional)')}</Label>
                         <Input id="address" {...form.register('address')} />
                       </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="billingMode">{t('platform.tenants.form.billingMode', 'Initial billing mode')}</Label>
+                          <select id="billingMode" {...form.register('billingMode')} className={selectClass}>
+                            <option value="trial">{t('platform.tenants.form.modeTrial', 'Free Trial')}</option>
+                            <option value="paid">{t('platform.tenants.form.modePaid', 'Paid Active Cycle')}</option>
+                          </select>
+                        </div>
+                        {form.watch('billingMode') === 'trial' ? (
+                          <div className="space-y-2">
+                            <Label htmlFor="trialDays">{t('platform.tenants.form.trialDays', 'Trial days')}</Label>
+                            <Input id="trialDays" type="number" min={1} max={365} {...form.register('trialDays')} />
+                          </div>
+                        ) : null}
+                      </div>
                     </>
                   ) : null}
                 </>
@@ -347,6 +420,13 @@ export function TenantFormPage({ tenantId }: TenantFormPageProps) {
             </CardContent>
           </Card>
         </div>
+
+        <TenantLoginEditorCard
+          value={loginConfig}
+          onChange={setLoginConfig}
+          companyName={form.watch('name')}
+          primaryColor={form.watch('primaryColor')}
+        />
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" render={<Link href={isEdit ? `/platform/tenants/${tenantId}` : '/platform/tenants'} />}>

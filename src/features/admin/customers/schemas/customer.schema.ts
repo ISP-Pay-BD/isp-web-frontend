@@ -21,6 +21,13 @@ const base = {
   connection_type: z.string().optional(),
   client_type: z.string().optional(),
   billing_status: z.string().optional(),
+  latitude: z.string().optional(),
+  longitude: z.string().optional(),
+  cable_requirement: z.string().optional(),
+  fiber_code: z.string().optional(),
+  number_of_core: z.string().optional(),
+  core_color: z.string().optional(),
+  otc: z.string().optional(),
 };
 
 export const customerEditSchema = z.object({

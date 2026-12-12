@@ -5,6 +5,8 @@ import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { Can } from '@/components/shared/Can';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { formatCount } from '@/lib/format';
 import type { useLocale } from '@/i18n/locale-context';
 import { priceOf, type CycleLabelMap } from './package-helpers';
@@ -15,6 +17,10 @@ interface BuildPackageColumnsArgs {
   onSelect: (pkg: IspPackage) => void;
   onEdit: (pkg: IspPackage) => void;
   onDelete: (pkg: IspPackage) => void;
+  selectedIds: string[];
+  allVisibleSelected: boolean;
+  onToggleAll: (checked: boolean) => void;
+  onToggleOne: (id: string, checked: boolean) => void;
 }
 
 /** Table column definitions for the packages list (call inside a useMemo). */
@@ -24,8 +30,31 @@ export function buildPackageColumns({
   onSelect,
   onEdit,
   onDelete,
+  selectedIds,
+  allVisibleSelected,
+  onToggleAll,
+  onToggleOne,
 }: BuildPackageColumnsArgs): LegacyColumnDef<IspPackage, unknown>[] {
   return [
+    {
+      id: 'select',
+      header: () => (
+        <Checkbox
+          aria-label={t('admin.packages.page.selectAll', 'Select all packages')}
+          checked={allVisibleSelected}
+          onCheckedChange={(checked) => onToggleAll(Boolean(checked))}
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <Checkbox
+          aria-label={t('admin.packages.page.selectOne', 'Select {name}', { name: row.original.name })}
+          checked={selectedIds.includes(row.original.id)}
+          onCheckedChange={(checked) => onToggleOne(row.original.id, Boolean(checked))}
+        />
+      ),
+    },
     {
       accessorKey: 'name',
       header: t('admin.packages.page.colName', 'Plan Name & ID'),
@@ -113,6 +142,17 @@ export function buildPackageColumns({
       accessorKey: 'status',
       header: t('admin.customers.list.statusLabel', 'Status'),
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
+    },
+    {
+      accessorKey: 'visibility',
+      header: t('admin.packages.page.visibility', 'Customer Visibility'),
+      cell: ({ row }) => (
+        <Badge variant="outline" tone={row.original.visibility === 'hidden' ? 'warning' : 'success'} className="text-xs">
+          {row.original.visibility === 'hidden'
+            ? t('admin.packages.page.hiddenShort', 'Hidden')
+            : t('admin.packages.page.visibleShort', 'Visible')}
+        </Badge>
+      ),
     },
     {
       id: 'actions',

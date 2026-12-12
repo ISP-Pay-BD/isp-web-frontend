@@ -200,6 +200,7 @@ export function filterParams(f: CustomerListFilters = {}): Record<string, unknow
     conn_status: f.connStatus,
     expiry: f.expiry,
     area_id: f.areaId,
+    sub_area_id: f.subAreaId,
     package_id: f.packageId,
     router_id: f.routerId,
     access_type: f.accessType,
@@ -257,12 +258,12 @@ export const customersApi = {
 
   create: (body: Record<string, unknown>) => http.post<Raw>(`/v1/reseller/customers/create/${getResellerId()}`, body),
   update: (id: string, body: Record<string, unknown>) => http.post<Raw>(`${base()}/${id}`, body),
-  remove: (id: string) => http.delete(`${base()}/${id}`),
+  remove: (id: string) => http.delete(`/v1/customers/${id}`),
 
   bulkDelete: (ids: string[]) => http.post<Raw>(`${base()}/bulk-delete`, { ids }),
   bulkRecharge: (ids: string[], willExpire: string, packageId?: string) =>
     http.post<Raw>(`${base()}/bulk-recharge`, { ids, will_expire: willExpire, package_id: packageId || undefined }),
-  bulkUpdateRouter: (ids: string[], routerId: string) => http.post<Raw>(`${base()}/bulk-update-router`, { ids, router_id: routerId }),
+  bulkUpdateRouter: (ids: string[], routerId: string) => http.post<Raw>('/v1/customers/bulk-update-router', { ids, router_id: routerId }),
   bulkChangePackage: (ids: string[], packageId: string) => http.post<Raw>('/v1/customers/bulk-change-package', { ids, package_id: packageId }),
   bulkConnStatus: (ids: string[], status: 'conn' | 'disconn') => http.post<Raw>('/v1/customers/bulk-conn-status', { ids, status }),
   syncPppoe: (customerId?: string) => http.post<Raw>(`${base()}/sync-pppoe`, customerId ? { customer_id: customerId } : {}),
@@ -275,7 +276,7 @@ export const customersApi = {
     http.post<Raw>(`/v1/reseller/voice-sms/${getResellerId()}/send`, { template_id: templateId, send_to: ids }),
 
   kick: (id: string) => http.post<Raw>(`/v1/customers/${id}/kick`),
-  ping: (id: string) => http.post<Raw>(`${base()}/${id}/ping`),
+  ping: (id: string) => http.get<Raw>(`/v1/customers/${id}/ping`),
   refreshOnu: (id: string) => http.post<Raw>(`/v1/customers/${id}/refresh-onu`),
 
   macStatus: async (id: string, signal?: AbortSignal) => {
@@ -334,15 +335,59 @@ export const customersApi = {
   importExcel: async (file: File, onProgress?: (percent: number) => void): Promise<ImportResult> => {
     const fd = new FormData();
     fd.append('excel_file', file);
-    const raw = await http.upload<Raw>(`${base()}/import-excel`, fd, onProgress);
-    const rows = (v: unknown) => (Array.isArray(v) ? (v as Raw[]) : []).map((e) => ({ row: num(e.row), message: clean(e.message) }));
+    const step1 = await http.upload<Raw>('/v1/customers/import/preview', fd, (p) => onProgress?.(Math.round(p * 0.4)));
+    const tempToken = clean(step1.tempToken);
+    const mapping = obj(step1.suggestedMapping);
+    const step2 = await http.post<Raw>('/v1/customers/import/preview', {
+      temp_token: tempToken,
+      is_mapped: true,
+      mapping,
+    });
+    onProgress?.(70);
+    const previewData = Array.isArray(step2.previewData) ? (step2.previewData as Raw[]) : [];
+    const skipped = Array.isArray(step2.skippedRows) ? (step2.skippedRows as Raw[]) : [];
+    const warnings = skipped.map((s) => ({
+      row: num(s.excel_row ?? s.row),
+      message: clean(s.reason ?? s.message) || 'Skipped during preview',
+    }));
+    if (previewData.length === 0) {
+      onProgress?.(100);
+      return {
+        rowCount: num(step2.totalInFile ?? warnings.length),
+        createdCount: 0,
+        errorCount: 0,
+        warningCount: warnings.length,
+        errors: [],
+        warnings,
+      };
+    }
+    const commit = await http.post<Raw>('/v1/customers/bulk-import', {
+      rows: previewData.map((r) => ({
+        name: clean(r.name),
+        mobile: clean(r.mobile),
+        email: clean(r.email) || undefined,
+        address: clean(r.address) || undefined,
+        package_id: num(r.package_id) || undefined,
+        area_id: num(r.area_id) || undefined,
+        router_id: num(r.router_id) || undefined,
+        pppoe_name: clean(r.pppoe_secret) || undefined,
+        pppoe_profile: clean(r.pppoe_profile) || undefined,
+        will_expire: clean(r.will_expire) || undefined,
+        status: clean(r.status) || undefined,
+      })),
+    });
+    onProgress?.(100);
+    const results = Array.isArray(commit.results) ? (commit.results as Raw[]) : [];
+    const errors = results
+      .filter((r) => !r.ok)
+      .map((r) => ({ row: num(r.row), message: clean(r.error ?? r.message) || 'Import failed' }));
     return {
-      rowCount: num(raw.row_count),
-      createdCount: num(raw.created_count),
-      errorCount: num(raw.error_count),
-      warningCount: num(raw.warning_count),
-      errors: rows(raw.errors),
-      warnings: rows(raw.warnings),
+      rowCount: num(step2.totalInFile) || previewData.length + warnings.length,
+      createdCount: num(commit.imported ?? (commit.committed ? previewData.length : 0)),
+      errorCount: num(commit.failed) || errors.length,
+      warningCount: warnings.length,
+      errors,
+      warnings,
     };
   },
 

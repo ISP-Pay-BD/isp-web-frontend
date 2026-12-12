@@ -24,7 +24,9 @@ import { OpsSummaryStrip } from '@/components/shared/OpsSummaryStrip';
 import { Can } from '@/components/shared/Can';
 import { DataTable } from '@/features/shared/data-table';
 import { toast } from 'sonner';
-import { Phone, Mic, Radio, Plus, Volume2, CheckCircle2, Edit, Trash2 } from 'lucide-react';
+import { Phone, Mic, Radio, Plus, Volume2, CheckCircle2, Edit, Trash2, Wallet } from 'lucide-react';
+import { http } from '@/lib/api/client';
+import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
 import { useMessageBatches, useSmsRecipients } from '@/features/admin/sms/hooks/use-sms';
@@ -64,6 +66,10 @@ export function VoiceSmsPage() {
   const [clip, setClip] = useState({ name: '', messageId: '' });
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedGateway, setSelectedGateway] = useState('');
+  const [savingGateway, setSavingGateway] = useState(false);
+  const [balanceText, setBalanceText] = useState<string | null>(null);
+  const [checkingBalance, setCheckingBalance] = useState(false);
 
   const templates = useVoiceTemplates({ page, pageSize, search });
   const allTemplates = useVoiceTemplates({ page: 1, pageSize: 100 });
@@ -79,6 +85,35 @@ export function VoiceSmsPage() {
   const areas = recipients.data?.areas ?? [];
   const audience = recipients.data?.audienceTotal ?? 0;
   const gatewayName = gatewayKey ? (GATEWAY_NAMES[gatewayKey] ?? gatewayKey) : t('admin.voiceSms.page.notConfigured', 'Not configured');
+
+  const handleSaveGateway = async () => {
+    const gw = selectedGateway || gatewayKey;
+    if (!gw) return;
+    setSavingGateway(true);
+    try {
+      await http.put('/v1/voice-sms/gateway', { gateway: gw });
+      toast.success(t('admin.voiceSms.page.gatewaySaved', 'Voice gateway updated'));
+      settings.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSavingGateway(false);
+    }
+  };
+
+  const handleCheckBalance = async () => {
+    setCheckingBalance(true);
+    try {
+      const res = await http.get<{ balance?: string | number; message?: string }>('/v1/voice-sms/balance');
+      const val = res?.balance !== undefined ? String(res.balance) : (res?.message ?? '—');
+      setBalanceText(val);
+      toast.success(t('admin.voiceSms.page.balanceFetched', 'Balance: {val}', { val }));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setCheckingBalance(false);
+    }
+  };
 
   const openEditor = (tpl: VoiceTemplate | null) => {
     setEditing(tpl);
@@ -377,8 +412,33 @@ export function VoiceSmsPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
             <div className="space-y-2">
-              <Label className="text-xs font-semibold">{t('admin.voiceSms.page.gateway', 'Voice Gateway')}</Label>
-              <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-2 font-mono text-xs">{gatewayName}</div>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">{t('admin.voiceSms.page.gateway', 'Voice Gateway')}</Label>
+                <Button type="button" size="sm" variant="ghost" onClick={handleCheckBalance} disabled={checkingBalance} className="h-6 px-2 text-xs gap-1">
+                  <Wallet className="h-3 w-3" />
+                  {checkingBalance ? t('admin.voiceSms.page.checking', 'Checking…') : t('admin.voiceSms.page.checkBalance', 'Check Balance')}
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Select value={selectedGateway || gatewayKey || 'awajdigital'} onValueChange={(v) => v && setSelectedGateway(v)}>
+                  <SelectTrigger className="h-8 text-xs flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(GATEWAY_NAMES).map(([k, label]) => (
+                      <SelectItem key={k} value={k} className="text-xs">{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="button" size="sm" variant="outline" onClick={handleSaveGateway} disabled={savingGateway} className="h-8 text-xs">
+                  {t('common.save', 'Save')}
+                </Button>
+              </div>
+              {balanceText !== null && (
+                <div className="text-xs font-mono text-emerald-600 dark:text-emerald-400">
+                  {t('admin.voiceSms.page.balanceLabel', 'Balance: {val}', { val: balanceText })}
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">

@@ -18,7 +18,7 @@ import { useTranslations } from '@/i18n/locale-context';
 import type { BulkModal, CustomerActions } from './list-helpers';
 
 /** L3-6: flip on once ImportCustomersPage drives the preview → commit flow. */
-const IMPORT_ENABLED = false;
+const IMPORT_ENABLED = true;
 
 interface CustomerListHeaderActionsProps {
   listFilters: CustomerListFilters;

@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { DataTable } from '@/features/shared/data-table';
 import type { PlatformAdminUser } from '@/features/platform/types';
+import { http } from '@/lib/api/client';
 import { useTranslations } from '@/i18n/locale-context';
 import { planTypeLabel, statusLabel } from '../lib/labels';
 import { expiryInfo, paymentState, trialDaysLeft } from '../lib/subscription-state';
@@ -66,9 +67,14 @@ export function AdminsListPage() {
 
   const impersonate = useLoginAsAdmin(() => setLoginTarget(null));
 
-  const copySubscriptionLink = async () => {
+  const copySubscriptionLink = async (tenantId: string | null) => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/admin/subscription`);
+      let path = '/admin/subscription';
+      if (tenantId) {
+        const res = await http.get<{ url: string }>(`/v1/platform/tenants/${tenantId}/subscription-link`);
+        if (res?.url) path = res.url;
+      }
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
       toast.success(t('platform.admins.list.linkCopied', 'Subscription link copied'));
     } catch {
       toast.error(t('platform.admins.list.copyFailed', 'Could not copy the link'));
@@ -313,7 +319,7 @@ export function AdminsListPage() {
               <Button size="sm" variant="outline" className={iconButton} aria-label={details} title={details} render={<Link href={`/platform/admins/${a.id}`} />}>
                 <Eye className="h-3.5 w-3.5" />
               </Button>
-              <Button size="sm" variant="outline" className={iconButton} aria-label={copy} title={copy} onClick={copySubscriptionLink}>
+              <Button size="sm" variant="outline" className={iconButton} aria-label={copy} title={copy} onClick={() => void copySubscriptionLink(a.tenantId)}>
                 <Link2 className="h-3.5 w-3.5" />
               </Button>
               <Button

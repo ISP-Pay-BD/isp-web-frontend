@@ -41,6 +41,8 @@ interface PackageFormDialogProps {
   pricingType: PackageFormValues['pricing_type'];
   /** Current `watch('status')` value, read by the page that owns the form. */
   status: PackageFormValues['status'];
+  /** Current `watch('visibility')` value. */
+  visibility: PackageFormValues['visibility'];
   errors: FieldErrors<PackageFormValues>;
   isSubmitting: boolean;
   cycleLabel: CycleLabelMap;
@@ -58,6 +60,7 @@ export function PackageFormDialog({
   setValue,
   pricingType,
   status,
+  visibility,
   errors,
   isSubmitting,
   cycleLabel,
@@ -229,6 +232,34 @@ export function PackageFormDialog({
                 <p className="text-destructive text-xs">{te(errors.status.message ?? '')}</p>
               )}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="visibility" className="text-xs font-semibold">
+              {t('admin.packages.page.visibility', 'Customer Visibility')}
+            </Label>
+            <Select
+              value={visibility}
+              onValueChange={(v) =>
+                v && setValue('visibility', v as PackageFormValues['visibility'])
+              }
+              items={{
+                visible: t('admin.packages.page.visible', 'Visible to Customer'),
+                hidden: t('admin.packages.page.hidden', 'Hidden from Customer'),
+              }}
+            >
+              <SelectTrigger id="visibility" className="h-9 w-full text-xs shadow-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="visible">
+                  {t('admin.packages.page.visible', 'Visible to Customer')}
+                </SelectItem>
+                <SelectItem value="hidden">
+                  {t('admin.packages.page.hidden', 'Hidden from Customer')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="pt-2">

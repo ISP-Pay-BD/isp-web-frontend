@@ -48,6 +48,7 @@ export interface CreateCampaignPayload {
   body: string;
   audience_type?: 'all' | 'customers' | 'resellers' | 'employees' | 'tenant';
   tenant_id?: number;
+  target_user_ids?: number[];
   image_url?: string;
   action_url?: string;
   data?: Record<string, unknown>;
@@ -61,11 +62,15 @@ export interface TestPushPayload {
 export const pushService = {
   // ── Device Token Registration ──────────────────────────────────────────
   registerToken: async (payload: DeviceTokenPayload): Promise<{ success: boolean; message: string }> => {
-    return await http.post<{ success: boolean; message: string }>('/v1/devices/push-token', payload);
+    return await http.post<{ success: boolean; message: string }>('/v1/devices/push-token', {
+      token: payload.token,
+      platform: payload.device_type,
+      app_version: payload.app_version,
+    });
   },
 
   unregisterToken: async (token: string): Promise<{ success: boolean; message: string }> => {
-    return await http.delete<{ success: boolean; message: string }>('/v1/devices/push-token', { token });
+    return await http.delete<{ success: boolean; message: string }>('/v1/devices/push-token', undefined, { token });
   },
 
   // ── Admin Push Management ──────────────────────────────────────────────
@@ -90,7 +95,14 @@ export const pushService = {
   },
 
   sendCampaign: async (payload: CreateCampaignPayload): Promise<PushCampaign> => {
-    return await http.post<PushCampaign>('/v1/push/campaigns', payload);
+    const target_roles =
+      payload.audience_type && payload.audience_type !== 'all' && payload.audience_type !== 'tenant'
+        ? [payload.audience_type]
+        : undefined;
+    return await http.post<PushCampaign>('/v1/push/campaigns', {
+      ...payload,
+      target_roles,
+    });
   },
 
   sendTestPush: async (payload: TestPushPayload): Promise<{ success: boolean; message: string }> => {

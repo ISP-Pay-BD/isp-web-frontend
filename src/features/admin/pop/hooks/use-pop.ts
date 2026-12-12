@@ -1,6 +1,7 @@
 'use client';
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from '@/lib/api/client';
 import { adminService } from '@/lib/api/services/admin.service';
 import { mapFundingEntry, mapFundingSummary, mapPop } from '../types';
 
@@ -89,6 +90,59 @@ export function useTogglePopNegative() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (popId: string) => adminService.togglePopNegative(popId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useTogglePopStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ popId, active }: { popId: string; active: boolean }) =>
+      http.post(`/v1/resellers/${popId}/${active ? 'reactivate' : 'suspend'}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useTogglePopFund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ popId, fundEnabled }: { popId: string; fundEnabled: boolean }) =>
+      http.post(`/v1/pops/${popId}/fund-enabled`, { fund_enabled: fundEnabled }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useTogglePopClients() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ popId, status }: { popId: string; status: 'active' | 'inactive' }) =>
+      http.post(`/v1/pops/${popId}/clients-status`, { status }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useDeletePopFunding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ popId, fundingId }: { popId: string; fundingId: string }) =>
+      http.delete(`/v1/pops/${popId}/funding/${fundingId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useUpdatePop() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: { name?: string; code?: string; contact_phone?: string } }) =>
+      http.patch(`/v1/resellers/${id}`, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
+  });
+}
+
+export function useDeletePop() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => http.delete(`/v1/pops/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: popKeys.all }),
   });
 }

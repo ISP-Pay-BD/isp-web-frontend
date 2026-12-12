@@ -21,6 +21,7 @@ export function mapPackage(r: Raw): IspPackage {
     sellingPrice: numeric(r.selling_price),
     pricingType: pricing === 'weekly' || pricing === 'yearly' ? pricing : 'monthly',
     status: str(r.status) === 'inactive' ? 'inactive' : 'active',
+    visibility: str(r.visibility) === 'hidden' ? 'hidden' : 'visible',
     mikrotikProfile: str(r.mikrotik_profile) || null,
     preview: numeric(r.preview),
     subscriberCount: num(r.subscriber_count),
@@ -35,12 +36,13 @@ const body = (v: PackageFormValues) =>
   Object.fromEntries(Object.entries(v).filter(([, value]) => value !== undefined && value !== ''));
 
 export const packagesApi = {
-  list: async (params: { page: number; perPage: number; search?: string; status?: string }, signal?: AbortSignal) => {
+  list: async (params: { page: number; perPage: number; search?: string; status?: string; visibility?: string }, signal?: AbortSignal) => {
     const res = await http.getPage<Raw>(base(), {
       page: params.page,
       per_page: params.perPage,
       search: params.search || undefined,
       status: params.status && params.status !== 'all' ? params.status : undefined,
+      visibility: params.visibility && params.visibility !== 'all' ? params.visibility : undefined,
     }, { signal });
     return { items: res.items.map(mapPackage), meta: res.meta };
   },
@@ -57,4 +59,5 @@ export const packagesApi = {
   create: (v: PackageFormValues) => http.post(base(), body(v)),
   update: (id: string, v: PackageFormValues) => http.put(`${base()}/${id}`, body(v)),
   remove: (id: string) => http.delete(`${base()}/${id}`),
+  bulkRemove: (ids: string[]) => Promise.all(ids.map((id) => http.delete(`${base()}/${id}`))),
 };

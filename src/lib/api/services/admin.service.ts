@@ -67,9 +67,8 @@ export const adminService = {
     return await http.post(`/v1/reseller/customers/${finalId}/${customerId}/mac-bind`);
   },
 
-  importExcel: async (formData: FormData, onProgress?: (percent: number) => void, resellerId?: string | number) => {
-    const finalId = resellerId || getResellerId();
-    return await http.upload(`/v1/reseller/customers/${finalId}/import-excel`, formData, onProgress);
+  importExcel: async (formData: FormData, onProgress?: (percent: number) => void) => {
+    return await http.upload('/v1/customers/import/preview', formData, onProgress);
   },
 
   createEmployee: async (data: Record<string, unknown>, resellerId?: string | number) => {
@@ -93,9 +92,19 @@ export const adminService = {
     return await http.getPage<Record<string, unknown>>('/v1/pops', params, { signal });
   },
 
-  /** POST /api/v1/pops — PopController::create (admin_name, mobile, email, password, …). */
+  /** POST /api/v1/resellers — creates the POP, reseller-admin login, and package list. */
   createPop: async (payload: Record<string, unknown>) => {
-    return await http.post<Record<string, unknown>>('/v1/pops', payload);
+    const name = String(payload.name ?? payload.admin_name ?? '').trim();
+    const email = String(payload.email ?? '').trim();
+    const mobile = String(payload.mobile ?? payload.contact_phone ?? '').trim();
+    return await http.post<Record<string, unknown>>('/v1/resellers', {
+      name,
+      username: String(payload.username ?? (email || mobile)).trim(),
+      email,
+      mobile: mobile || undefined,
+      contact_phone: mobile || undefined,
+      password: payload.password ? String(payload.password) : undefined,
+    });
   },
 
   /** POST /api/v1/pops/{id}/toggle-negative — toggle allow_negative flag. */

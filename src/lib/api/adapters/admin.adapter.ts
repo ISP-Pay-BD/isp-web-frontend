@@ -153,6 +153,7 @@ export interface AdminDashboardResult {
   routerActive: number;
   routerInactive: number;
   allResellers: number;
+  currentBalance: number | null;
   customerQuota: { used: number; limit: number; percent: number; isUnlimited: boolean } | null;
   ticketStats: { open: number; ongoing: number; solved: number; closed: number; total: number; solvedRate: number | null };
   monthlyTrend: { month: string; collected: number; pending: number }[];
@@ -250,6 +251,7 @@ export function transformBackendDashboardStats(raw: Record<string, unknown>): Ad
     routerActive: n(raw.router_active),
     routerInactive: n(raw.router_inactive),
     allResellers: n(raw.all_resellers ?? raw.total_pop_resellers ?? raw.pop_total),
+    currentBalance: raw.current_balance !== undefined && raw.current_balance !== null ? n(raw.current_balance) : null,
     customerQuota: quota
       ? {
           used: n(quota.used),

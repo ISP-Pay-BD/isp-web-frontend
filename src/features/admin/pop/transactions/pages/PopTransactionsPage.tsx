@@ -11,8 +11,11 @@ import {
   Receipt,
   Printer,
   FileText,
+  Trash2,
 } from 'lucide-react';
-import { usePopFunding, usePops, type PopFundingEntry, type PopReseller } from '../../hooks/use-pop';
+import { toast } from 'sonner';
+import { useDeletePopFunding, usePopFunding, usePops, type PopFundingEntry, type PopReseller } from '../../hooks/use-pop';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PopSelect } from '../../components/PopSelect';
 import { TableSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -40,6 +43,8 @@ export function PopTransactionsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [selectedTx, setSelectedTx] = useState<PopFundingEntry | null>(null);
+  const [deleteTx, setDeleteTx] = useState<PopFundingEntry | null>(null);
+  const deleteFunding = useDeletePopFunding();
   const { data, isLoading, isError, error, refetch, isFetching } = usePopFunding(pop?.id ?? null, {
     page,
     pageSize,
@@ -135,7 +140,7 @@ export function PopTransactionsPage() {
         id: 'actions',
         header: t('admin.pop.transactions.colReceipt', 'Receipt'),
         cell: ({ row }) => (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1">
             <Button
               size="sm"
               variant="ghost"
@@ -144,6 +149,15 @@ export function PopTransactionsPage() {
               aria-label={t('admin.pop.transactions.openVoucher', 'Open voucher')}
             >
               <FileText className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDeleteTx(row.original)}
+              className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+              aria-label={t('admin.pop.funding.deleteEntry', 'Delete entry')}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
         ),
@@ -383,6 +397,22 @@ export function PopTransactionsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTx)}
+        onOpenChange={(open) => !open && setDeleteTx(null)}
+        title={t('admin.pop.funding.deleteTitle', 'Delete Funding Entry')}
+        description={t('admin.pop.funding.deleteDesc', 'Are you sure you want to delete this funding entry?')}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          if (pop && deleteTx) {
+            await deleteFunding.mutateAsync({ popId: pop.id, fundingId: deleteTx.id });
+            toast.success(t('admin.pop.funding.deleted', 'Funding entry deleted'));
+            setDeleteTx(null);
+          }
+        }}
+      />
     </div>
   );
 }

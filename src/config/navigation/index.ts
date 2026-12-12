@@ -99,6 +99,13 @@ export const employeeNavigation: NavItem[] = [
     icon: 'User',
     roles: ['employee'],
   },
+  {
+    id: 'emp-change-password',
+    label: 'Change Password',
+    href: '/employee/change-password',
+    icon: 'KeyRound',
+    roles: ['employee'],
+  },
 ];
 
 export const marketingNavLinks = [

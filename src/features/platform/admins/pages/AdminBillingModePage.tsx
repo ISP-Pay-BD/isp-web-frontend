@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { PlatformPageHeader, platformDate } from '@/features/platform/shared';
+import { PlatformPageHeader, platformDate, platformDateTime } from '@/features/platform/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -172,6 +172,48 @@ export function AdminBillingModePage() {
       </div>
 
       <WalletAdjustCard adminId={id} />
+
+      <Card className="border-border/60 shadow-sm ring-1 ring-border/60">
+        <CardHeader>
+          <CardTitle className="text-base">{t('platform.admins.wallet.recentTransactions', 'Recent wallet transactions')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {(data.walletTransactions ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('platform.admins.wallet.noTransactions', 'No wallet transactions yet.')}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border/60 text-left text-xs text-muted-foreground">
+                    <th className="py-2 pr-4 font-medium">{t('common.date', 'Date')}</th>
+                    <th className="py-2 pr-4 font-medium">{t('common.type', 'Type')}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{t('common.amount', 'Amount')}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{t('platform.admins.wallet.balance', 'Balance')}</th>
+                    <th className="py-2 font-medium">{t('common.description', 'Description')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {(data.walletTransactions ?? []).map((tx) => (
+                    <tr key={tx.id}>
+                      <td className="py-2 pr-4 font-mono text-xs whitespace-nowrap">{platformDateTime(tx.date)}</td>
+                      <td className="py-2 pr-4 capitalize">
+                        <Badge variant="outline" tone={tx.type === 'credit' ? 'success' : 'warning'}>
+                          {tx.type}
+                        </Badge>
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono tabular-nums">
+                        {tx.amountBdt >= 0 ? `+৳${formatBdt(tx.amountBdt)}` : `-৳${formatBdt(Math.abs(tx.amountBdt))}`}
+                      </td>
+                      <td className="py-2 pr-4 text-right font-mono tabular-nums">৳{formatBdt(tx.balanceBdt)}</td>
+                      <td className="py-2 text-xs text-muted-foreground">{tx.description}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <ConfirmDialog
         open={Boolean(confirm)}

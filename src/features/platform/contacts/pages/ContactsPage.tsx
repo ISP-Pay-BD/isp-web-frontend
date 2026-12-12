@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Mail, Phone } from 'lucide-react';
+import { Search, Mail, Phone, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { toast } from 'sonner';
 import type { PlatformContact } from '@/features/platform/types';
 import { useTranslations } from '@/i18n/locale-context';
@@ -28,6 +29,9 @@ export function ContactsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,6 +55,32 @@ export function ContactsPage() {
       void queryClient.invalidateQueries({ queryKey: ['platform', 'contacts'] });
       void queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] });
     },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => platformService.deleteLead(id),
+    onSuccess: (_, id) => {
+      toast.success(t('platform.contacts.list.toast.deleted', 'Contact deleted'));
+      setDeleteTarget(null);
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'contacts'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] });
+    },
+    onSettled: () => setDeleteTarget(null),
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map((id) => platformService.deleteLead(id)));
+    },
+    onSuccess: () => {
+      toast.success(t('platform.contacts.list.toast.bulkDeleted', 'Selected contacts deleted'));
+      setSelectedIds([]);
+      setConfirmBulkDelete(false);
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'contacts'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] });
+    },
+    onSettled: () => setConfirmBulkDelete(false),
   });
 
   if (isLoading) return <PageSkeleton variant="table" rows={5} />;
@@ -109,22 +139,53 @@ export function ContactsPage() {
             className="pl-8 h-9 text-xs"
           />
         </div>
-        <select
-          aria-label={t('platform.contacts.list.filterStatus', 'Filter by status')}
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-          className="h-9 rounded-md border border-input bg-background px-3 text-xs capitalize"
-        >
-          <option value="">{t('platform.contacts.list.allStatuses', 'All statuses')}</option>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          {data.items.length > 0 ? (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={data.items.length > 0 && data.items.every((c) => selectedIds.includes(c.id))}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setSelectedIds(data.items.map((c) => c.id));
+                  } else {
+                    setSelectedIds([]);
+                  }
+                }}
+                className="h-3.5 w-3.5 rounded border-input"
+              />
+              {t('common.selectAll', 'Select all')}
+            </label>
+          ) : null}
+          {selectedIds.length > 0 ? (
+            <Button
+              size="sm"
+              variant="destructive"
+              className="h-9 text-xs"
+              disabled={bulkDeleteMutation.isPending}
+              onClick={() => setConfirmBulkDelete(true)}
+            >
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+              {t('platform.contacts.list.deleteSelected', 'Delete Selected ({n})', { n: selectedIds.length })}
+            </Button>
+          ) : null}
+          <select
+            aria-label={t('platform.contacts.list.filterStatus', 'Filter by status')}
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 rounded-md border border-input bg-background px-3 text-xs capitalize"
+          >
+            <option value="">{t('platform.contacts.list.allStatuses', 'All statuses')}</option>
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -153,6 +214,17 @@ export function ContactsPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="checkbox"
+                        aria-label={t('platform.contacts.list.selectContact', 'Select {name}', { name: c.name })}
+                        checked={selectedIds.includes(c.id)}
+                        onChange={(e) => {
+                          setSelectedIds((prev) =>
+                            e.target.checked ? [...prev, c.id] : prev.filter((item) => item !== c.id),
+                          );
+                        }}
+                        className="h-3.5 w-3.5 rounded border-input"
+                      />
                       <span className="font-bold text-sm text-foreground">{c.name}</span>
                       <Badge variant="outline" className="text-xs font-mono">
                         {c.source}
@@ -179,25 +251,42 @@ export function ContactsPage() {
                         &ldquo;{c.message}&rdquo;
                       </p>
                     ) : null}
-                    <div className="text-xs text-muted-foreground font-mono pt-1">{platformDateTime(c.createdAt)}</div>
+                    <div className="text-xs text-muted-foreground font-mono pt-1 flex flex-wrap gap-3">
+                      <span>{t('platform.contacts.list.created', 'Created')}: {platformDateTime(c.createdAt)}</span>
+                      {c.updatedAt ? (
+                        <span>{t('platform.contacts.list.updated', 'Updated')}: {platformDateTime(c.updatedAt)}</span>
+                      ) : null}
+                    </div>
                   </div>
-                  <Select
-                    value={c.status}
-                    items={statusItems}
-                    disabled={statusMutation.isPending}
-                    onValueChange={(value) => statusMutation.mutate({ id: c.id, status: value as PlatformContact['status'] })}
-                  >
-                    <SelectTrigger aria-label={t('platform.contacts.list.contactStatus', 'Contact status')} className="h-8 w-fit min-w-[130px] capitalize shrink-0 text-xs font-semibold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {STATUS_OPTIONS.map((s) => (
-                        <SelectItem key={s} value={s} className="capitalize text-xs">
-                          {statusLabel(s)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Select
+                      value={c.status}
+                      items={statusItems}
+                      disabled={statusMutation.isPending}
+                      onValueChange={(value) => statusMutation.mutate({ id: c.id, status: value as PlatformContact['status'] })}
+                    >
+                      <SelectTrigger aria-label={t('platform.contacts.list.contactStatus', 'Contact status')} className="h-8 w-fit min-w-[130px] capitalize shrink-0 text-xs font-semibold">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_OPTIONS.map((s) => (
+                          <SelectItem key={s} value={s} className="capitalize text-xs">
+                            {statusLabel(s)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                      title={t('common.delete', 'Delete')}
+                      aria-label={t('common.delete', 'Delete')}
+                      onClick={() => setDeleteTarget(c.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -222,6 +311,28 @@ export function ContactsPage() {
           </Button>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('platform.contacts.list.deleteConfirmTitle', 'Delete contact?')}
+        description={t('platform.contacts.list.deleteConfirmDesc', 'This inquiry will be permanently deleted.')}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget);
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmBulkDelete}
+        onOpenChange={setConfirmBulkDelete}
+        title={t('platform.contacts.list.bulkDeleteTitle', 'Delete selected contacts?')}
+        description={t('platform.contacts.list.bulkDeleteDesc', 'Delete {n} selected inquiries permanently?', { n: selectedIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={() => bulkDeleteMutation.mutate(selectedIds)}
+      />
     </div>
   );
 }

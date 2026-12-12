@@ -48,6 +48,7 @@ export function useAreaMutations() {
       onSuccess: refresh(t('admin.areas.toast.updated', 'Service area updated')),
     }),
     remove: useMutation({ mutationFn: (id: string) => areasApi.remove([id]), onSuccess: refresh(t('admin.areas.toast.deleted', 'Service area deleted')) }),
+    bulkRemove: useMutation({ mutationFn: (ids: string[]) => areasApi.remove(ids), onSuccess: refresh(t('admin.areas.toast.bulkDeleted', 'Selected service areas deleted')) }),
     createSub: useMutation({
       mutationFn: (v: { areaId: string; body: AreaPayload }) => areasApi.createSub(v.areaId, v.body),
       meta: { silent: true },
@@ -59,5 +60,6 @@ export function useAreaMutations() {
       onSuccess: refresh(t('admin.areas.toast.subUpdated', 'Sub-area updated')),
     }),
     removeSub: useMutation({ mutationFn: (id: string) => areasApi.removeSub([id]), onSuccess: refresh(t('admin.areas.toast.subDeleted', 'Sub-area deleted')) }),
+    bulkRemoveSub: useMutation({ mutationFn: (ids: string[]) => areasApi.removeSub(ids), onSuccess: refresh(t('admin.areas.toast.subBulkDeleted', 'Selected sub-areas deleted')) }),
   };
 }

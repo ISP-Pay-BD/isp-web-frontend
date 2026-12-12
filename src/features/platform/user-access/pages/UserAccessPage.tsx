@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '@/features/shared/data-table';
 import type { PlatformAdminUser } from '@/features/platform/types';
 import { PlatformRoleDefaultsCard } from '../components/PlatformRoleDefaultsCard';
+import { CustomAccessTable } from '@/features/admin/user-access/components/CustomAccessTable';
 
 import { formatCount } from '@/lib/format';
 import { useLocale } from '@/i18n/locale-context';
@@ -166,6 +167,17 @@ export function UserAccessPage() {
       </div>
 
       <PlatformRoleDefaultsCard />
+
+      <Card className="border-border/60 bg-card shadow-xs">
+        <CardHeader className="border-border/40 border-b pb-3">
+          <CardTitle className="text-base font-bold">
+            {t('platform.userAccess.page.customAccess', 'Custom User Access Overrides')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <CustomAccessTable />
+        </CardContent>
+      </Card>
 
       <Card className="border-border/60 bg-card shadow-xs">
         <CardHeader className="border-border/40 border-b pb-3">

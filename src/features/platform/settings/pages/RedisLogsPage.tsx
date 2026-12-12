@@ -12,6 +12,7 @@ import { formatCount } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
 import { SystemLogsPanel } from '../components/SystemLogsPanel';
 import { DatabaseBackupsPanel } from '../components/DatabaseBackupsPanel';
+import { RedisKeysPanel } from '../components/RedisKeysPanel';
 
 const LEVEL_STYLES: Record<string, string> = {
   info: 'border-blue-500/30 text-blue-600 bg-blue-500/10',
@@ -134,6 +135,7 @@ export function RedisLogsPage() {
         </CardContent>
       </Card>
 
+      <RedisKeysPanel />
       <SystemLogsPanel />
       <DatabaseBackupsPanel />
     </div>

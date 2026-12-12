@@ -89,11 +89,16 @@ export const employeeService = {
   },
   advances: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/advances', params, { signal }),
   requestAdvance: (body: { amount: number; reason: string }) =>
-    http.post<RawRow>('/v1/employee-portal/advances', body),
+    http.post<RawRow>('/v1/employee-portal/advances', {
+      amount_cents: Math.round(Number(body.amount) * 100),
+      reason: body.reason,
+    }),
 
   attendance: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/attendance', params, { signal }),
   checkIn: (coords?: Coordinates) => http.post<RawRow>('/v1/employee-portal/attendance/check-in', coords ?? {}),
   checkOut: (coords?: Coordinates) => http.post<RawRow>('/v1/employee-portal/attendance/check-out', coords ?? {}),
+  recordLocation: (coords: Coordinates & { address?: string }) =>
+    http.post<RawRow>('/v1/employee-portal/location', coords),
 
   /** Support tickets assigned to the signed-in employee (`data: { items, stats }`). */
   jobs: (params: Params, signal?: AbortSignal) => http.getPage<RawRow>('/v1/employee-portal/jobs', params, { listKey: 'items', signal }),

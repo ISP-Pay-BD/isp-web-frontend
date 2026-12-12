@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { platformService } from '@/lib/api/services/platform.service';
 import { PlatformPageHeader, platformDate, platformDateTime } from '@/features/platform/shared';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -9,8 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatBdt, formatCount } from '@/lib/format';
-import { ExternalLink, Edit2, Globe, Ticket, HeartPulse, Wallet } from 'lucide-react';
+import { ExternalLink, Edit2, Globe, Ticket, HeartPulse, Wallet, User, Ban, CheckCircle2, Info } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { useTranslations } from '@/i18n/locale-context';
 
 interface TenantDetailPageProps {
@@ -28,9 +29,22 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
   const t = useTranslations();
+  const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'tenants', tenantId],
     queryFn: ({ signal }) => platformService.getTenantById(tenantId, signal),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (next: 'active' | 'suspended') => platformService.setTenantStatus(tenantId, next),
+    onSuccess: (_, next) => {
+      toast.success(
+        next === 'active'
+          ? t('platform.tenants.list.toast.activated', 'Portal activated')
+          : t('platform.tenants.list.toast.suspended', 'Portal suspended'),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'tenants'] });
+    },
   });
 
   if (isLoading) return <PageSkeleton variant="detail" rows={5} />;
@@ -68,10 +82,31 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
                 <HeartPulse className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.health', 'Health')}
               </Button>
             {tenant.ownerUserId ? (
-              <Button variant="outline" size="sm" render={<Link href={`/platform/admins/${tenant.ownerUserId}/billing`} />}>
+              <>
+                <Button variant="outline" size="sm" render={<Link href={`/platform/admins/${tenant.ownerUserId}`} />}>
+                  <User className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.ownerProfile', 'Owner profile')}
+                </Button>
+                <Button variant="outline" size="sm" render={<Link href={`/platform/admins/${tenant.ownerUserId}/billing`} />}>
                   <Wallet className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.billing', 'Billing')}
                 </Button>
+              </>
             ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={statusMutation.isPending}
+              onClick={() => statusMutation.mutate(tenant.status === 'active' ? 'suspended' : 'active')}
+            >
+              {tenant.status === 'active' ? (
+                <>
+                  <Ban className="mr-1.5 h-4 w-4 text-amber-600" /> {t('platform.tenants.list.suspendPortal', 'Suspend Portal')}
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="mr-1.5 h-4 w-4 text-emerald-600" /> {t('platform.tenants.list.activatePortal', 'Activate Portal')}
+                </>
+              )}
+            </Button>
             <Button size="sm" className="bg-primary hover:bg-primary/90" render={<Link href={`/platform/tenants/${tenant.id}/edit`} />}>
                 <Edit2 className="mr-1.5 h-4 w-4" /> {t('platform.tenants.detail.edit', 'Edit')}
               </Button>
@@ -163,6 +198,22 @@ export function TenantDetailPage({ tenantId }: TenantDetailPageProps) {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-border/60 bg-muted/20">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Info className="h-4 w-4 text-primary" /> {t('platform.tenants.detail.howItWorksTitle', 'How it works')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-xs text-muted-foreground space-y-1">
+          <p>
+            {t(
+              'platform.tenants.detail.howItWorksBody',
+              'Each tenant portal is served on its own subdomain with isolated subscribers, routers, billing, and branding. Suspending a portal blocks logins and API access while preserving all data.',
+            )}
+          </p>
+        </CardContent>
+      </Card>
 
       <Card className="border-border/60">
         <CardHeader className="flex flex-row items-center justify-between">

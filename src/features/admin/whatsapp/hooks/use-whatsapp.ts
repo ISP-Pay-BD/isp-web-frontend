@@ -17,7 +17,10 @@ import {
   type WaMetaForm,
 } from '../types';
 
-const WA = '/v1/reseller/whatsapp';
+const waBase = () =>
+  typeof window !== 'undefined' && window.location.pathname.startsWith('/platform/whatsapp')
+    ? '/v1/platform/whatsapp'
+    : '/v1/reseller/whatsapp';
 
 export const waKeys = {
   all: ['admin', 'whatsapp'] as const,
@@ -41,7 +44,7 @@ interface ListParams {
 export function useWhatsAppSettings() {
   return useQuery({
     queryKey: waKeys.settings,
-    queryFn: async ({ signal }) => mapSettings(await http.get<unknown>(`${WA}/settings`, undefined, signal)),
+    queryFn: async ({ signal }) => mapSettings(await http.get<unknown>(`${waBase()}/settings`, undefined, signal)),
   });
 }
 
@@ -49,7 +52,7 @@ export function useSaveWhatsAppSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (form: WaMetaForm) =>
-      http.put(`${WA}/settings`, {
+      http.put(`${waBase()}/settings`, {
         phone_number_id: form.phoneNumberId,
         display_phone: form.displayPhone,
         waba_id: form.wabaId,
@@ -74,7 +77,7 @@ export function useEmbeddedSignup() {
   return useMutation({
     mutationFn: (body: { code: string; waba_id?: string; phone_number_id?: string }) =>
       http.post<{ display_phone?: string; phone_number_id?: string; waba_id?: string }>(
-        `${WA}/embedded-signup/callback`,
+        `${waBase()}/embedded-signup/callback`,
         body,
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: waKeys.settings }),
@@ -85,7 +88,7 @@ export function useEmbeddedSignup() {
 export function useRestartWahaSession() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => http.post(`${WA}/sessions`),
+    mutationFn: () => http.post(`${waBase()}/sessions`),
     onSuccess: () => qc.invalidateQueries({ queryKey: waKeys.settings }),
   });
 }
@@ -97,7 +100,7 @@ export function useWhatsAppConversations() {
   return useQuery({
     queryKey: waKeys.conversations,
     queryFn: async ({ signal }) => {
-      const res = await http.get<{ conversations?: unknown[] }>(`${WA}/conversations`, undefined, signal);
+      const res = await http.get<{ conversations?: unknown[] }>(`${waBase()}/conversations`, undefined, signal);
       return (res?.conversations ?? []).map(mapConversation);
     },
     refetchInterval: 30_000,
@@ -109,7 +112,7 @@ export function useWhatsAppConversation(id: string | null) {
   return useQuery({
     queryKey: waKeys.conversation(id ?? ''),
     queryFn: async ({ signal }) => {
-      const res = await http.get<{ messages?: unknown[]; wa_phone?: string }>(`${WA}/conversations/${encodeURIComponent(id ?? '')}`, undefined, signal);
+      const res = await http.get<{ messages?: unknown[]; wa_phone?: string }>(`${waBase()}/conversations/${encodeURIComponent(id ?? '')}`, undefined, signal);
       return { messages: (res?.messages ?? []).map(mapMessage), phone: String(res?.wa_phone ?? '') };
     },
     enabled: Boolean(id),
@@ -121,7 +124,7 @@ export function useWhatsAppConversation(id: string | null) {
 export function useSendWhatsApp() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { to: string; text: string; provider: 'meta' | 'waha' }) => http.post(`${WA}/send`, payload),
+    mutationFn: (payload: { to: string; text: string; provider: 'meta' | 'waha' }) => http.post(`${waBase()}/send`, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: waKeys.conversations });
       qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'conversation'] });
@@ -137,7 +140,7 @@ export function useWhatsAppTemplates({ page, pageSize, search, category }: ListP
   return useQuery({
     queryKey: waKeys.templates(params),
     queryFn: async ({ signal }) => {
-      const res = await http.getPage<unknown>(`${WA}/templates`, params, { listKey: 'templates', signal });
+      const res = await http.getPage<unknown>(`${waBase()}/templates`, params, { listKey: 'templates', signal });
       return {
         items: res.items.map(mapTemplate),
         meta: res.meta,
@@ -164,7 +167,7 @@ export function useSaveWhatsAppTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: WaTemplateInput) =>
-      http.post(`${WA}/templates`, {
+      http.post(`${waBase()}/templates`, {
         id: input.id || undefined,
         name: input.name,
         language: input.language,
@@ -181,7 +184,7 @@ export function useSaveWhatsAppTemplate() {
 export function useDeleteWhatsAppTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => http.delete(`${WA}/templates/${id}`),
+    mutationFn: (id: string) => http.delete(`${waBase()}/templates/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'templates'] }),
   });
 }
@@ -189,7 +192,7 @@ export function useDeleteWhatsAppTemplate() {
 export function useTestWhatsAppTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, to, params }: { id: string; to: string; params: string[] }) => http.post(`${WA}/templates/${id}/test`, { to, params }),
+    mutationFn: ({ id, to, params }: { id: string; to: string; params: string[] }) => http.post(`${waBase()}/templates/${id}/test`, { to, params }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'logs'] }),
   });
 }
@@ -207,7 +210,7 @@ export function useWhatsAppLogs({ page, pageSize, search, direction, status }: L
   return useQuery({
     queryKey: waKeys.logs(params),
     queryFn: async ({ signal }) => {
-      const res = await http.getPage<unknown>(`${WA}/message-log`, params, { listKey: 'logs', signal });
+      const res = await http.getPage<unknown>(`${waBase()}/message-log`, params, { listKey: 'logs', signal });
       return { items: res.items.map(mapLog), meta: res.meta, stats: mapLogStats(res.raw.stats) };
     },
     placeholderData: keepPreviousData,
@@ -221,7 +224,7 @@ export function useWhatsAppOptIns({ page, pageSize, search, status }: ListParams
   return useQuery({
     queryKey: waKeys.optIns(params),
     queryFn: async ({ signal }) => {
-      const res = await http.getPage<unknown>(`${WA}/opt-ins`, params, { listKey: 'opt_ins', signal });
+      const res = await http.getPage<unknown>(`${waBase()}/opt-ins`, params, { listKey: 'opt_ins', signal });
       const stats = (res.raw.stats ?? {}) as Record<string, unknown>;
       return {
         items: res.items.map(mapOptIn),
@@ -237,7 +240,7 @@ export function useSaveOptIn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ phone, optedIn }: { phone: string; optedIn: boolean }) =>
-      http.post(`${WA}/opt-ins`, { wa_phone: phone, marketing_opt_in: optedIn }),
+      http.post(`${waBase()}/opt-ins`, { wa_phone: phone, marketing_opt_in: optedIn }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'opt-ins'] }),
   });
 }
@@ -245,7 +248,7 @@ export function useSaveOptIn() {
 export function useDeleteOptIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => http.delete(`${WA}/opt-ins/${id}`),
+    mutationFn: (id: string) => http.delete(`${waBase()}/opt-ins/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'opt-ins'] }),
   });
 }
@@ -257,7 +260,7 @@ export function useWhatsAppCampaigns({ page, pageSize, search }: ListParams) {
   return useQuery({
     queryKey: waKeys.campaigns(params),
     queryFn: async ({ signal }) => {
-      const res = await http.getPage<unknown>(`${WA}/campaigns`, params, { listKey: 'campaigns', signal });
+      const res = await http.getPage<unknown>(`${waBase()}/campaigns`, params, { listKey: 'campaigns', signal });
       return {
         items: res.items.map(mapCampaign),
         meta: res.meta,
@@ -273,7 +276,7 @@ export function useCreateCampaign() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, templateId }: { name: string; templateId: string }) =>
-      http.post<Record<string, unknown>>(`${WA}/campaigns`, { name, template_id: templateId }),
+      http.post<Record<string, unknown>>(`${waBase()}/campaigns`, { name, template_id: templateId }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'whatsapp', 'campaigns'] }),
   });
 }
@@ -282,7 +285,7 @@ export function useLaunchCampaign() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await http.post<{ stats?: { sent?: number; failed?: number } }>(`${WA}/campaigns/${id}/launch`);
+      const res = await http.post<{ stats?: { sent?: number; failed?: number } }>(`${waBase()}/campaigns/${id}/launch`);
       return { sent: num(res?.stats?.sent), failed: num(res?.stats?.failed) };
     },
     onSettled: () => {

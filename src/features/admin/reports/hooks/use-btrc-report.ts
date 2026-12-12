@@ -35,12 +35,23 @@ export interface BtrcFilters {
   status: string;
   clientType: string;
   areaId: string;
+  resellerId?: string;
+  fromDate?: string;
+  toDate?: string;
 }
 
 type Raw = Record<string, unknown>;
 
 function toParams(f: Omit<BtrcFilters, 'page' | 'pageSize'>) {
-  return { search: f.search, status: f.status, client_type: f.clientType, area_id: f.areaId };
+  return {
+    search: f.search,
+    status: f.status,
+    client_type: f.clientType,
+    area_id: f.areaId,
+    reseller_id: f.resellerId,
+    from_date: f.fromDate,
+    to_date: f.toDate,
+  };
 }
 
 /** GET /v1/reports/btrc — server-paginated subscriber census + whole-set summary. */

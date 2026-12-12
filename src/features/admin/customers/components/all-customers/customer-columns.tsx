@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Edit, Eye, MoreHorizontal, Phone, AlertCircle, Copy, Receipt, MessageSquare, Server, Trash2 } from 'lucide-react';
+import { Edit, Eye, MoreHorizontal, Phone, AlertCircle, Copy, Receipt, MessageSquare, Server, Trash2, Link2 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 
@@ -255,6 +255,15 @@ export function buildCustomerColumns({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="cursor-pointer gap-2 text-xs" render={<Link href={`/admin/customer-payments/new?customerId=${c.id}`} />}>
                   <Receipt className="h-3.5 w-3.5 text-emerald-500" /> {t('admin.customers.list.collectPayment', 'Collect Payment')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer gap-2 text-xs"
+                  onClick={() => {
+                    const url = `${window.location.origin}/pay?customer=${encodeURIComponent(c.id)}`;
+                    handleCopy(url, t('admin.customers.list.subscriptionLink', 'Subscription Link'));
+                  }}
+                >
+                  <Link2 className="h-3.5 w-3.5 text-sky-500" /> {t('admin.customers.list.copySubLink', 'Copy Subscription Link')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer gap-2 text-xs"

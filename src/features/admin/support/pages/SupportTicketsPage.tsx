@@ -25,7 +25,11 @@ import { Can } from '@/components/shared/Can';
 import { OpsSummaryStrip } from '@/components/shared/OpsSummaryStrip';
 import { DataTable } from '@/features/shared/data-table';
 import { toast } from 'sonner';
-import { Eye, LifeBuoy, Plus, CheckCircle2 } from 'lucide-react';
+import { Eye, LifeBuoy, Plus, CheckCircle2, Trash2, ArrowRightLeft } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { http } from '@/lib/api/client';
+import { useEmployees } from '@/features/admin/hr/employees/hooks/use-employees';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/api/utils/error-handler';
@@ -62,6 +66,12 @@ export function SupportTicketsPage() {
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newTicket, setNewTicket] = useState(EMPTY_TICKET);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferEmployeeId, setTransferEmployeeId] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const employeesQuery = useEmployees({ page: 1, perPage: 100, search: '', designation: 'all', status: 'active', sort: 'name', dir: 'asc' });
   const [customer, setCustomer] = useState<SmsRecipient | null>(null);
   const [customerQuery, setCustomerQuery] = useState('');
   const debouncedCustomerQuery = useDebouncedValue(customerQuery);
@@ -99,8 +109,71 @@ export function SupportTicketsPage() {
     );
   };
 
+  const ticketItems = useMemo(() => tickets.data?.items ?? [], [tickets.data?.items]);
+  const allVisibleSelected = ticketItems.length > 0 && ticketItems.every((x) => selectedIds.includes(x.id));
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await http.post('/v1/staff-tickets/delete', { ids: selectedIds.map(Number) });
+      toast.success(t('admin.support.toast.bulkDeleted', 'Selected tickets deleted'));
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      tickets.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkTransfer = async () => {
+    if (selectedIds.length === 0 || !transferEmployeeId) return;
+    setBulkBusy(true);
+    try {
+      await http.post('/v1/staff-tickets/transfer', {
+        ticket_ids: selectedIds.map(Number),
+        employee_ids: [Number(transferEmployeeId)],
+      });
+      toast.success(t('admin.support.toast.transferred', 'Selected tickets transferred'));
+      setSelectedIds([]);
+      setTransferEmployeeId('');
+      setTransferOpen(false);
+      tickets.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const columns = useMemo<LegacyColumnDef<StaffTicket, unknown>[]>(
     () => [
+      {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.support.col.selectAll', 'Select all tickets')}
+            checked={allVisibleSelected}
+            onCheckedChange={(checked) => setSelectedIds(checked ? ticketItems.map((x) => x.id) : [])}
+          />
+        ),
+        size: 40,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.support.col.selectOne', 'Select ticket #{id}', { id: row.original.id })}
+            checked={selectedIds.includes(row.original.id)}
+            onCheckedChange={(checked) =>
+              setSelectedIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              )
+            }
+          />
+        ),
+      },
       {
         accessorKey: 'id',
         header: t('admin.support.col.id', 'Ticket ID'),
@@ -195,7 +268,7 @@ export function SupportTicketsPage() {
         ),
       },
     ],
-    [t],
+    [allVisibleSelected, selectedIds, t, ticketItems],
   );
 
   const statusItems = {
@@ -337,10 +410,24 @@ export function SupportTicketsPage() {
               },
             }}
             toolbarActions={
-              <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
-                <Plus className="h-4 w-4" />
-                {t('admin.support.new', 'New Ticket')}
-              </Button>
+              <div className="flex items-center gap-2">
+                {selectedIds.length > 0 && (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => setTransferOpen(true)} className="gap-1.5 text-xs">
+                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                      {t('admin.support.bulkTransfer', 'Transfer ({n})', { n: selectedIds.length })}
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => setBulkDeleteOpen(true)} className="gap-1.5 text-xs">
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t('admin.support.bulkDelete', 'Delete ({n})', { n: selectedIds.length })}
+                    </Button>
+                  </>
+                )}
+                <Button size="sm" onClick={() => setCreateModalOpen(true)} className="gap-1.5">
+                  <Plus className="h-4 w-4" />
+                  {t('admin.support.new', 'New Ticket')}
+                </Button>
+              </div>
             }
           />
         </CardContent>
@@ -456,6 +543,48 @@ export function SupportTicketsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('admin.support.transferTitle', 'Transfer Selected Tickets')}</DialogTitle>
+            <DialogDescription>
+              {t('admin.support.transferDesc', 'Assign {n} selected ticket(s) to a staff member.', { n: selectedIds.length })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 space-y-2">
+            <Label className="text-xs font-semibold">{t('admin.support.assignEmployee', 'Staff Member')}</Label>
+            <Select value={transferEmployeeId} onValueChange={(v) => setTransferEmployeeId(v || '')}>
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue placeholder={t('admin.support.selectEmployee', 'Select staff member')} />
+              </SelectTrigger>
+              <SelectContent>
+                {(employeesQuery.data?.items ?? []).map((emp) => (
+                  <SelectItem key={emp.id} value={emp.id}>
+                    {emp.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTransferOpen(false)}>{t('common.cancel', 'Cancel')}</Button>
+            <Button disabled={!transferEmployeeId || bulkBusy} onClick={handleBulkTransfer}>
+              {t('admin.support.confirmTransfer', 'Transfer')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={t('admin.support.bulkDeleteTitle', 'Delete Selected Tickets')}
+        description={t('admin.support.bulkDeleteDesc', 'Are you sure you want to delete {n} selected ticket(s)?', { n: selectedIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={handleBulkDelete}
+      />
     </div>
   );
 }

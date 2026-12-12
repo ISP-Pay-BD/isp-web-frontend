@@ -22,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { LocaleToggle } from '@/components/shared/LocaleToggle';
 import { notificationService, type AppNotification } from '@/lib/api/services/notification.service';
+import { http } from '@/lib/api/client';
+import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { useTranslations } from '@/i18n/locale-context';
 import { ThemeCustomizerModal } from './ThemeCustomizerModal';
 import { ThemeToggle } from './ThemeToggle';
@@ -54,6 +56,8 @@ export function PortalHeader({ portal }: PortalHeaderProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [themeCustomizerOpen, setThemeCustomizerOpen] = useState(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [unreadTickets, setUnreadTickets] = useState(0);
+  const [resellerBalance, setResellerBalance] = useState<number | null>(null);
   const [notificationsList, setNotificationsList] = useState<AppNotification[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const showCommandPalette = true;
@@ -86,7 +90,25 @@ export function PortalHeader({ portal }: PortalHeaderProps) {
   useEffect(() => {
     if (!authReady) return;
     notificationService.getUnreadCount().then((count) => setUnreadNotifications(count));
-  }, [authReady]);
+    if (portal === 'admin') {
+      http
+        .get<{ stats?: { unread?: number } }>('/v1/staff-tickets', { per_page: 1 })
+        .then((res) => setUnreadTickets(Number(res?.stats?.unread ?? 0)))
+        .catch(() => undefined);
+      if (user?.role === 'resellerAdmin') {
+        http
+          .get<{ balance_cents?: number; balance?: number; fund?: number }>('/v1/reseller/me')
+          .then((res) => {
+            const bdt =
+              typeof res?.balance_cents === 'number'
+                ? res.balance_cents / 100
+                : Number(res?.balance ?? res?.fund ?? NaN);
+            if (Number.isFinite(bdt)) setResellerBalance(bdt);
+          })
+          .catch(() => undefined);
+      }
+    }
+  }, [authReady, portal, user?.role]);
 
   const loadNotifications = useCallback(async () => {
     const list = await notificationService.getNotifications(1, 10);
@@ -169,6 +191,35 @@ export function PortalHeader({ portal }: PortalHeaderProps) {
               </kbd>
             </Button>
           ) : null}
+
+          {/* Reseller Wallet Balance Pill */}
+          {portal === 'admin' && user?.role === 'resellerAdmin' && resellerBalance !== null && (
+            <Link
+              href="/admin/pop/funding"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 h-8 text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15 transition-colors"
+              title={t('common.header.resellerBalance', 'Reseller Wallet Balance')}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              <CurrencyDisplay amount={resellerBalance} />
+            </Link>
+          )}
+
+          {/* Unseen Support Tickets Shortcut */}
+          {portal === 'admin' && (
+            <Link
+              href="/admin/support"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground relative flex h-10 w-10 items-center justify-center rounded-lg border border-transparent sm:h-8 sm:w-8 transition-colors hover:border-border"
+              aria-label={t('common.header.supportTickets', 'Support Tickets')}
+              title={t('common.header.supportTickets', 'Support Tickets')}
+            >
+              <LifeBuoy className="h-4 w-4" />
+              {unreadTickets > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-xs font-bold text-white shadow">
+                  {unreadTickets > 99 ? '99+' : unreadTickets}
+                </span>
+              )}
+            </Link>
+          )}
 
           {/* Live Notifications Popover */}
           <Popover

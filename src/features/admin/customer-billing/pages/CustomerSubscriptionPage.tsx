@@ -1,15 +1,27 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CalendarDays, Package, Phone, Receipt } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Package, Phone, Receipt, Server } from 'lucide-react';
+import { toast } from 'sonner';
 import { PageHero, PageContent } from '@/components/motion/PageHero';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { usePackageOptions, useRouterOptions } from '@/features/admin/customers/hooks/use-customers';
+import { customersApi } from '@/features/admin/customers/api/customers.api';
 import { ApiError } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { formatBdPhone, formatDate } from '@/lib/format';
@@ -137,6 +149,8 @@ export function CustomerSubscriptionPage({ id }: { id: string }) {
           />
         </div>
 
+        <SubscriptionChangesCard id={id} onUpdated={() => refetch()} />
+
         {sub.history.length ? (
           <Card>
             <CardContent className="py-4">
@@ -179,6 +193,136 @@ export function CustomerSubscriptionPage({ id }: { id: string }) {
         ) : null}
       </PageContent>
     </div>
+  );
+}
+
+function SubscriptionChangesCard({ id, onUpdated }: { id: string; onUpdated: () => void }) {
+  const t = useTranslations();
+  const packagesQuery = usePackageOptions();
+  const routersQuery = useRouterOptions();
+  const [pkgId, setPkgId] = useState('');
+  const [routerId, setRouterId] = useState('');
+  const [connDate, setConnDate] = useState('');
+  const [busy, setBusy] = useState<'pkg' | 'router' | 'date' | null>(null);
+
+  const packages = packagesQuery.data ?? [];
+  const routers = routersQuery.data ?? [];
+
+  const applyPackage = async () => {
+    if (!pkgId) return;
+    setBusy('pkg');
+    try {
+      await customersApi.bulkChangePackage([id], pkgId);
+      toast.success(t('admin.customerBilling.packageChanged', 'Package updated'));
+      setPkgId('');
+      onUpdated();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const applyRouter = async () => {
+    if (!routerId) return;
+    setBusy('router');
+    try {
+      await customersApi.bulkUpdateRouter([id], routerId);
+      toast.success(t('admin.customerBilling.routerChanged', 'Router updated'));
+      setRouterId('');
+      onUpdated();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const applyConnectionDate = async () => {
+    if (!connDate) return;
+    setBusy('date');
+    try {
+      await customersApi.update(id, { created_at: connDate });
+      toast.success(t('admin.customerBilling.connDateChanged', 'Connection date updated'));
+      setConnDate('');
+      onUpdated();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm font-semibold">
+          {t('admin.customerBilling.changesTitle', 'Package, Router & Connection Date')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 md:grid-cols-3">
+        <div className="space-y-2">
+          <Label className="text-xs font-medium flex items-center gap-1.5">
+            <Package className="h-3.5 w-3.5 text-muted-foreground" />
+            {t('admin.customerBilling.changePackage', 'Change Package')}
+          </Label>
+          <div className="flex gap-2">
+            <Select value={pkgId} onValueChange={(v) => setPkgId(v || '')}>
+              <SelectTrigger className="h-9 text-xs flex-1">
+                <SelectValue placeholder={t('admin.customerBilling.selectPackage', 'Select package')} />
+              </SelectTrigger>
+              <SelectContent>
+                {packages.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" disabled={!pkgId || busy !== null} onClick={applyPackage} className="h-9 text-xs">
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-xs font-medium flex items-center gap-1.5">
+            <Server className="h-3.5 w-3.5 text-muted-foreground" />
+            {t('admin.customerBilling.changeRouter', 'Change Router')}
+          </Label>
+          <div className="flex gap-2">
+            <Select value={routerId} onValueChange={(v) => setRouterId(v || '')}>
+              <SelectTrigger className="h-9 text-xs flex-1">
+                <SelectValue placeholder={t('admin.customerBilling.selectRouter', 'Select router')} />
+              </SelectTrigger>
+              <SelectContent>
+                {routers.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" disabled={!routerId || busy !== null} onClick={applyRouter} className="h-9 text-xs">
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-xs font-medium flex items-center gap-1.5">
+            <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
+            {t('admin.customerBilling.editConnDate', 'Edit Connection Date')}
+          </Label>
+          <div className="flex gap-2">
+            <Input type="date" value={connDate} onChange={(e) => setConnDate(e.target.value)} className="h-9 text-xs flex-1" />
+            <Button size="sm" variant="outline" disabled={!connDate || busy !== null} onClick={applyConnectionDate} className="h-9 text-xs">
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

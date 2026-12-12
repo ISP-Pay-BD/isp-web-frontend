@@ -15,8 +15,10 @@ import {
   History,
   MapPin,
   Search,
+  Trash2,
 } from 'lucide-react';
-import { useCreatePopFunding, usePopFunding, usePops, type PopFundingEntry, type PopReseller } from '../../hooks/use-pop';
+import { useCreatePopFunding, useDeletePopFunding, usePopFunding, usePops, type PopFundingEntry, type PopReseller } from '../../hooks/use-pop';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PopSelect } from '../../components/PopSelect';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -34,6 +36,7 @@ import { todayYmd } from '@/features/admin/accounting/shared/table-utils';
 import { cn } from '@/lib/utils';
 import { useLocale } from '@/i18n/locale-context';
 import { formatBdtWithSymbol } from '@/lib/format';
+import { useAuthStore } from '@/stores/auth-store';
 /** Field names match PopFundingController::create so 422 details map 1:1. */
 const fundingSchema = z.object({
   type: z.enum(['credit', 'debit']),
@@ -70,6 +73,7 @@ const emptyForm = (): FundingFormValues => ({
 
 export function PopFundingPage() {
   const { t, te } = useLocale();
+  const isReseller = useAuthStore((s) => s.user?.role === 'resellerAdmin');
   const [selectedPop, setSelectedPop] = useState<PopReseller | null>(null);
   const [cardPage, setCardPage] = useState(1);
   const [ledgerPage, setLedgerPage] = useState(1);
@@ -89,6 +93,8 @@ export function PopFundingPage() {
   const popsQuery = usePops({ page: cardPage, pageSize: CARD_PAGE_SIZE, search });
   const ledgerQuery = usePopFunding(selectedPop?.id ?? null, { page: ledgerPage, pageSize: ledgerPageSize });
   const fundingMutation = useCreatePopFunding();
+  const deleteFunding = useDeletePopFunding();
+  const [deleteTarget, setDeleteTarget] = useState<PopFundingEntry | null>(null);
 
   const {
     register,
@@ -106,6 +112,11 @@ export function PopFundingPage() {
   const amount = Number(watch('amount')) || 0;
   const fundingType = watch('type');
   const pops = popsQuery.data?.items ?? [];
+  useEffect(() => {
+    if (isReseller && !selectedPop && pops.length > 0) {
+      setSelectedPop(pops[0]);
+    }
+  }, [isReseller, selectedPop, pops]);
   const ledgerRows = useMemo(() => ledgerQuery.data?.items ?? [], [ledgerQuery.data]);
   const selectPop = useCallback((pop: PopReseller | null) => {
     setSelectedPop(pop);
@@ -163,6 +174,24 @@ export function PopFundingPage() {
         header: t('admin.pop.funding.colMemo', 'Memo'),
         cell: ({ row }) => (
           <span className="block max-w-[280px] truncate text-muted-foreground">{row.original.comments || '—'}</span>
+        ),
+      },
+      {
+        id: 'actions',
+        header: () => <span className="sr-only">{t('admin.customers.list.colActions', 'Actions')}</span>,
+        cell: ({ row }) => (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+              aria-label={t('admin.pop.funding.deleteEntry', 'Delete funding entry')}
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         ),
       },
     ],
@@ -268,7 +297,8 @@ export function PopFundingPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Left Column: Funding Form */}
+        {/* Left Column: Funding Form (ISP admin only) */}
+        {!isReseller && (
         <div className="lg:col-span-2 space-y-6">
           <Card className="border-border/60 bg-card shadow-sm ring-1 ring-border/60 overflow-hidden">
             <CardHeader className="pb-3 border-b border-border/40">
@@ -419,9 +449,10 @@ export function PopFundingPage() {
             </CardContent>
           </Card>
         </div>
+        )}
 
         {/* Right Column: POP Wallet Cards */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className={isReseller ? 'lg:col-span-5 space-y-4' : 'lg:col-span-3 space-y-4'}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold flex items-center gap-2">
               <Building2 className="h-4 w-4 text-primary" /> {t('admin.pop.funding.partnerWallets', 'POP Partner Wallets')}
@@ -566,6 +597,22 @@ export function PopFundingPage() {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('admin.pop.funding.deleteTitle', 'Delete Funding Entry')}
+        description={t('admin.pop.funding.deleteDesc', 'Are you sure you want to delete this funding entry?')}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          if (selectedPop && deleteTarget) {
+            await deleteFunding.mutateAsync({ popId: selectedPop.id, fundingId: deleteTarget.id });
+            toast.success(t('admin.pop.funding.deleted', 'Funding entry deleted'));
+            setDeleteTarget(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { LoginAsEmployeeDialog } from '../components/LoginAsEmployeeDialog';
 import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslations } from '@/i18n/locale-context';
 import { UserPlus, Edit2, Trash2, Phone, MapPin, Eye, LogIn } from 'lucide-react';
@@ -54,6 +55,8 @@ export function EmployeesPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [employeeToDelete, setEmployeeToDelete] = useState<EmployeeItem | null>(null);
   const [loginTarget, setLoginTarget] = useState<EmployeeItem | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   // Backend allows only the tenant admin to impersonate (PHP employee_login).
   const isTenantAdmin = useAuthStore((st) => st.user?.role === 'admin');
 
@@ -70,8 +73,9 @@ export function EmployeesPage() {
   const meta = useHrMeta();
   const { create, update, remove } = useEmployeeMutations();
 
-  const employees = list.data?.items ?? [];
+  const employees = useMemo(() => list.data?.items ?? [], [list.data?.items]);
   const total = list.data?.meta.total ?? 0;
+  const allVisibleSelected = employees.length > 0 && employees.every((e) => selectedIds.includes(e.id));
   const designations = meta.data?.designations ?? [];
   const designationItems = Object.fromEntries([['all', t('admin.hr.employees.allRoles', 'All Roles')], ...designations.map((d) => [d.value, d.label])]);
 
@@ -81,6 +85,29 @@ export function EmployeesPage() {
 
   const columns = useMemo<LegacyColumnDef<EmployeeItem, unknown>[]>(
     () => [
+      {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.hr.employees.selectAll', 'Select all employees')}
+            checked={allVisibleSelected}
+            onCheckedChange={(checked) => setSelectedIds(checked ? employees.map((e) => e.id) : [])}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.hr.employees.selectOne', 'Select {name}', { name: row.original.name })}
+            checked={selectedIds.includes(row.original.id)}
+            onCheckedChange={(checked) =>
+              setSelectedIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              )
+            }
+          />
+        ),
+      },
       {
         accessorKey: 'name',
         header: t('admin.hr.employees.colName', 'Name & Designation'),
@@ -126,6 +153,24 @@ export function EmployeesPage() {
             <span className="text-xs">{row.original.areaLabel || '—'}</span>
           </div>
         ),
+      },
+      {
+        accessorKey: 'nidNumber',
+        header: t('admin.hr.employees.colNid', 'NID'),
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.nidNumber ? (
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-xs">{row.original.nidNumber}</span>
+              {row.original.nidVerified && (
+                <Badge variant="outline" tone="success" className="text-xs">
+                  {t('admin.hr.employees.nidVerified', 'Verified')}
+                </Badge>
+              )}
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
       },
       {
         accessorKey: 'salary',
@@ -200,7 +245,7 @@ export function EmployeesPage() {
         },
       },
     ],
-    [handleOpenEdit, handleOpenDelete, isTenantAdmin, t],
+    [allVisibleSelected, employees, handleOpenEdit, handleOpenDelete, isTenantAdmin, selectedIds, t],
   );
 
   const handleConfirmDelete = () => {
@@ -238,7 +283,12 @@ export function EmployeesPage() {
             {t('admin.hr.employees.subtitle', 'Manage organization team members, field technicians, designations, and salary structures.')}
           </p>
         </div>
-        <div>
+        <div className="flex items-center gap-2">
+          {selectedIds.length > 0 && (
+            <Button variant="destructive" onClick={() => setBulkDeleteOpen(true)} className="gap-1.5 font-semibold shadow-sm">
+              <Trash2 className="h-4 w-4" /> {t('admin.hr.employees.deleteSelected', 'Delete ({n})', { n: selectedIds.length })}
+            </Button>
+          )}
           <Button onClick={handleOpenCreate} disabled={!meta.data} className="gap-1.5 bg-primary font-semibold shadow-sm hover:bg-primary/90">
             <UserPlus className="h-4 w-4" /> {t('admin.hr.employees.newEmployee', 'New Employee')}
           </Button>
@@ -344,6 +394,21 @@ export function EmployeesPage() {
         confirmLabel={t('common.delete', 'Delete')}
         destructive
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={t('admin.hr.employees.bulkDeleteTitle', 'Delete Selected Employees')}
+        description={t('admin.hr.employees.bulkDeleteDesc', 'Are you sure you want to delete {n} selected employee(s)?', { n: selectedIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          await Promise.all(selectedIds.map((id) => remove.mutateAsync(id)));
+          toast.success(t('admin.hr.employees.bulkDeleted', 'Selected employees deleted'));
+          setSelectedIds([]);
+          setBulkDeleteOpen(false);
+        }}
       />
     </div>
   );

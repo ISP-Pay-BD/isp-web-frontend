@@ -8,7 +8,7 @@ import type { PackageFormValues } from '../schemas/package.schema';
 
 const PACKAGES = ['admin', 'packages'] as const;
 
-export function usePackages(params: { page: number; perPage: number; search?: string; status?: string }) {
+export function usePackages(params: { page: number; perPage: number; search?: string; status?: string; visibility?: string }) {
   return useQuery({
     queryKey: [...PACKAGES, 'list', params],
     queryFn: ({ signal }) => packagesApi.list(params, signal),
@@ -38,5 +38,6 @@ export function usePackageMutations() {
       onSuccess: refresh(t('admin.packages.toast.updated', 'Package updated')),
     }),
     remove: useMutation({ mutationFn: (id: string) => packagesApi.remove(id), onSuccess: refresh(t('admin.packages.toast.deleted', 'Package deleted')) }),
+    bulkRemove: useMutation({ mutationFn: (ids: string[]) => packagesApi.bulkRemove(ids), onSuccess: refresh(t('admin.packages.toast.bulkDeleted', 'Selected packages deleted')) }),
   };
 }

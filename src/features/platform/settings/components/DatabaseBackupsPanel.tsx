@@ -19,10 +19,13 @@ export function DatabaseBackupsPanel() {
   const qc = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [showTables, setShowTables] = useState(false);
+  const [gzip, setGzip] = useState(true);
+  const [dropTable, setDropTable] = useState(true);
+  const [structureOnly, setStructureOnly] = useState(false);
   const db = useQuery({ queryKey: KEY, queryFn: ({ signal }) => systemApi.database(signal) });
 
   const exportNow = useMutation({
-    mutationFn: () => systemApi.exportDatabase(),
+    mutationFn: () => systemApi.exportDatabase({ gzip, drop_table: dropTable, structure_only: structureOnly }),
     onSuccess: (r) => {
       if (r.status === 'running') {
         // The dump runs in the background on the server; refresh the list
@@ -51,10 +54,24 @@ export function DatabaseBackupsPanel() {
     <Card className="border-border/60">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="text-sm">{t('platform.system.db.title', 'Database & backups')}</CardTitle>
-        <Button size="sm" disabled={exportNow.isPending} onClick={() => exportNow.mutate()}>
-          {exportNow.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <DatabaseBackup className="mr-1.5 h-3.5 w-3.5" />}
-          {exportNow.isPending ? t('platform.system.db.exporting', 'Exporting…') : t('platform.system.db.export', 'Export now')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={gzip} onChange={(e) => setGzip(e.target.checked)} />
+            GZIP
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={dropTable} onChange={(e) => setDropTable(e.target.checked)} />
+            DROP TABLE
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={structureOnly} onChange={(e) => setStructureOnly(e.target.checked)} />
+            {t('platform.system.db.structureOnly', 'Structure only')}
+          </label>
+          <Button size="sm" disabled={exportNow.isPending} onClick={() => exportNow.mutate()}>
+            {exportNow.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <DatabaseBackup className="mr-1.5 h-3.5 w-3.5" />}
+            {exportNow.isPending ? t('platform.system.db.exporting', 'Exporting…') : t('platform.system.db.export', 'Export now')}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {db.isError ? (

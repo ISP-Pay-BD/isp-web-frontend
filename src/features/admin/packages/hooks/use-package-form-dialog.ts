@@ -34,6 +34,7 @@ export function usePackageFormDialog(m: ReturnType<typeof usePackageMutations>) 
         selling_price: pkg.sellingPrice !== null ? String(pkg.sellingPrice) : '',
         pricing_type: pkg.pricingType,
         status: pkg.status,
+        visibility: pkg.visibility,
         mikrotik_profile: pkg.mikrotikProfile ?? '',
         preview: pkg.preview !== null ? String(pkg.preview) : '',
       });

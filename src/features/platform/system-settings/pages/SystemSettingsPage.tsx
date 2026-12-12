@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, LogIn, MessageSquare, ShoppingBag, Smartphone, Wifi } from 'lucide-react';
+import { Clock, CreditCard, Globe, LogIn, Mail, MessageSquare, Radio, Server, ShoppingBag, Smartphone, Wifi } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlatformPageHeader } from '@/features/platform/shared';
 import { useTranslations } from '@/i18n/locale-context';
@@ -9,9 +9,22 @@ import { LoginPortalSection } from '../components/LoginPortalSection';
 import { CaptivePortalSection } from '../components/CaptivePortalSection';
 import { CronjobSection } from '../components/CronjobSection';
 import { ShopSettingsSection } from '../components/ShopSettingsSection';
-import { SmsBalanceSection } from '../components/SmsBalanceSection';
+import {
+  EmailTemplatesSection,
+  GeneralSettingsSection,
+  PaymentGatewaysSection,
+  RadiusSettingsSection,
+  SmsGatewaySection,
+  SmtpSettingsSection,
+} from '../components/PlatformExtraSettingsSections';
 
 const TABS = [
+  { value: 'general', icon: Globe, label: 'General', render: () => <GeneralSettingsSection /> },
+  { value: 'smtp', icon: Server, label: 'SMTP', render: () => <SmtpSettingsSection /> },
+  { value: 'email_templates', icon: Mail, label: 'Email templates', render: () => <EmailTemplatesSection /> },
+  { value: 'sms', icon: MessageSquare, label: 'SMS', render: () => <SmsGatewaySection /> },
+  { value: 'payment', icon: CreditCard, label: 'Payment', render: () => <PaymentGatewaysSection /> },
+  { value: 'radius', icon: Radio, label: 'RADIUS', render: () => <RadiusSettingsSection /> },
   {
     value: 'app_version',
     icon: Smartphone,
@@ -37,7 +50,6 @@ const TABS = [
     label: 'Shop',
     render: () => <ShopSettingsSection />,
   },
-  { value: 'sms', icon: MessageSquare, label: 'SMS balance', render: () => <SmsBalanceSection /> },
 ] as const;
 
 export function SystemSettingsPage() {

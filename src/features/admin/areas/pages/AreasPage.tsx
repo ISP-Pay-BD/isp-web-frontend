@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -94,6 +95,10 @@ export function AreasPage() {
   const [subAreaDialogOpen, setSubAreaDialogOpen] = useState(false);
   const [editingSubArea, setEditingSubArea] = useState<SubArea | null>(null);
   const [deleteSubArea, setDeleteSubArea] = useState<SubArea | null>(null);
+  const [selectedAreaIds, setSelectedAreaIds] = useState<string[]>([]);
+  const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
+  const [bulkDeleteAreasOpen, setBulkDeleteAreasOpen] = useState(false);
+  const [bulkDeleteSubsOpen, setBulkDeleteSubsOpen] = useState(false);
 
   const areaForm = useForm<AreaFormValues>({
     resolver: zodResolver(areaSchema),
@@ -169,6 +174,31 @@ export function AreasPage() {
   const subColumns = useMemo<LegacyColumnDef<SubArea, unknown>[]>(
     () => [
       {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.areas.page.selectAllSubs', 'Select all sub-areas')}
+            checked={subareas.length > 0 && subareas.every((s) => selectedSubIds.includes(s.id))}
+            onCheckedChange={(checked) => {
+              setSelectedSubIds(checked ? subareas.map((s) => s.id) : []);
+            }}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.areas.page.selectSub', 'Select {name}', { name: row.original.name })}
+            checked={selectedSubIds.includes(row.original.id)}
+            onCheckedChange={(checked) => {
+              setSelectedSubIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              );
+            }}
+          />
+        ),
+      },
+      {
         accessorKey: 'name',
         header: t('admin.areas.page.colSubName', 'Sub-area Name'),
         enableHiding: false,
@@ -231,7 +261,7 @@ export function AreasPage() {
         ),
       },
     ],
-    [openEditSubArea, t],
+    [openEditSubArea, selectedSubIds, subareas, t],
   );
 
   const onSubmitSubArea = async (values: AreaFormValues) => {
@@ -325,16 +355,30 @@ export function AreasPage() {
                       {data?.meta.total ?? 0}
                     </Badge>
                   </div>
-                  <Can menu="area" action="create">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={openCreateArea}
-                      className="h-7 px-2 text-xs font-semibold text-primary hover:bg-primary/10 gap-1"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> {t('admin.areas.page.add', 'Add')}
-                    </Button>
-                  </Can>
+                  <div className="flex items-center gap-1">
+                    {selectedAreaIds.length > 0 && (
+                      <Can menu="area" action="delete">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => setBulkDeleteAreasOpen(true)}
+                          className="h-7 px-2 text-xs font-semibold gap-1"
+                        >
+                          <Trash2 className="h-3 w-3" /> {t('admin.areas.page.deleteSelected', 'Delete ({n})', { n: selectedAreaIds.length })}
+                        </Button>
+                      </Can>
+                    )}
+                    <Can menu="area" action="create">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={openCreateArea}
+                        className="h-7 px-2 text-xs font-semibold text-primary hover:bg-primary/10 gap-1"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> {t('admin.areas.page.add', 'Add')}
+                      </Button>
+                    </Can>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -414,6 +458,17 @@ export function AreasPage() {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
+                          <div onClick={(e) => e.stopPropagation()} className="shrink-0 flex items-center">
+                            <Checkbox
+                              aria-label={t('admin.areas.page.selectArea', 'Select {name}', { name: area.name })}
+                              checked={selectedAreaIds.includes(area.id)}
+                              onCheckedChange={(checked) => {
+                                setSelectedAreaIds((prev) =>
+                                  checked ? [...prev, area.id] : prev.filter((id) => id !== area.id),
+                                );
+                              }}
+                            />
+                          </div>
                           <div
                             className={`p-2 rounded-lg transition-colors shrink-0 ${
                               isSelected
@@ -556,15 +611,29 @@ export function AreasPage() {
                       </div>
                     </div>
 
-                    <Can menu="area" action="create">
-                      <Button
-                        size="sm"
-                        onClick={openCreateSubArea}
-                        className="h-8 text-xs font-semibold gap-1.5 shadow-sm bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> {t('admin.areas.page.addSub', 'Add Sub-area')}
-                      </Button>
-                    </Can>
+                    <div className="flex items-center gap-2">
+                      {selectedSubIds.length > 0 && (
+                        <Can menu="area" action="delete">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => setBulkDeleteSubsOpen(true)}
+                            className="h-8 text-xs font-semibold gap-1.5"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> {t('admin.areas.page.deleteSelected', 'Delete ({n})', { n: selectedSubIds.length })}
+                          </Button>
+                        </Can>
+                      )}
+                      <Can menu="area" action="create">
+                        <Button
+                          size="sm"
+                          onClick={openCreateSubArea}
+                          className="h-8 text-xs font-semibold gap-1.5 shadow-sm bg-primary text-primary-foreground hover:bg-primary/90"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> {t('admin.areas.page.addSub', 'Add Sub-area')}
+                        </Button>
+                      </Can>
+                    </div>
                   </div>
 
                   {subQuery.isLoading ? (
@@ -730,6 +799,34 @@ export function AreasPage() {
             await m.removeSub.mutateAsync(deleteSubArea.id);
             setDeleteSubArea(null);
           }
+        }}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteAreasOpen}
+        onOpenChange={setBulkDeleteAreasOpen}
+        title={t('admin.areas.page.bulkDeleteTitle', 'Delete Selected Areas')}
+        description={t('admin.areas.page.bulkDeleteDesc', 'Are you sure you want to delete {n} selected service area(s)?', { n: selectedAreaIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          await m.bulkRemove.mutateAsync(selectedAreaIds);
+          setSelectedAreaIds([]);
+          setBulkDeleteAreasOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteSubsOpen}
+        onOpenChange={setBulkDeleteSubsOpen}
+        title={t('admin.areas.page.bulkDeleteSubTitle', 'Delete Selected Sub-areas')}
+        description={t('admin.areas.page.bulkDeleteSubDesc', 'Are you sure you want to delete {n} selected sub-area(s)?', { n: selectedSubIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          await m.bulkRemoveSub.mutateAsync(selectedSubIds);
+          setSelectedSubIds([]);
+          setBulkDeleteSubsOpen(false);
         }}
       />
     </div>

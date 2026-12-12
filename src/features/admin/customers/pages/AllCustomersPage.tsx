@@ -11,6 +11,7 @@ import {
   usePrefetchCustomer,
   usePackageOptions,
   useRouterOptions,
+  useSubAreaOptions,
 } from '../hooks/use-customers';
 import { QUICK_FILTER, useCustomerListUrl } from '../hooks/use-customer-list-url';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -59,12 +60,13 @@ export function AllCustomersPage() {
     () => ({
       search: state.search || undefined,
       areaId: state.area !== 'all' ? state.area : undefined,
+      subAreaId: state.subArea !== 'all' ? state.subArea : undefined,
       packageId: state.pkg !== 'all' ? state.pkg : undefined,
       routerId: state.router !== 'all' ? state.router : undefined,
       accessType: state.conn === 'pppoe' || state.conn === 'static' ? state.conn : undefined,
       resellerId: state.reseller || undefined,
     }),
-    [state.search, state.area, state.pkg, state.router, state.conn, state.reseller],
+    [state.search, state.area, state.subArea, state.pkg, state.router, state.conn, state.reseller],
   );
   const listFilters = useMemo<CustomerListFilters>(
     () => ({ ...scopeFilters, ...QUICK_FILTER[statusFilter], expiry: state.expiry !== 'all' ? state.expiry : undefined }),
@@ -74,6 +76,7 @@ export function AllCustomersPage() {
   const { data, isLoading, isError, isFetching, refetch } = useCustomers({ ...listFilters, page: state.page, perPage: state.pageSize });
   const summaryQuery = useCustomerSummary(scopeFilters);
   const areasQuery = useAreaOptions();
+  const subAreasQuery = useSubAreaOptions(state.area !== 'all' ? state.area : undefined);
   const packagesQuery = usePackageOptions();
   const routersQuery = useRouterOptions();
   const deleteMutation = useDeleteCustomer();
@@ -104,12 +107,13 @@ export function AllCustomersPage() {
 
   const clearFilters = () => {
     setSearchInput('');
-    update({ q: null, status: null, area: null, package: null, router: null, conn: null, expiry: null, resellerId: null });
+    update({ q: null, status: null, area: null, subArea: null, package: null, router: null, conn: null, expiry: null, resellerId: null });
   };
 
   const activeFilterCount = [
     statusFilter !== 'all',
     state.area !== 'all',
+    state.subArea !== 'all',
     state.pkg !== 'all',
     state.router !== 'all',
     state.conn !== 'all',
@@ -194,6 +198,7 @@ export function AllCustomersPage() {
         setSearchInput={setSearchInput}
         summary={summary}
         areaOptions={areaOptions}
+        subAreaOptions={subAreasQuery.data ?? []}
         packageOptions={packageOptions}
         routerOptions={routerOptions}
         activeFilterCount={activeFilterCount}

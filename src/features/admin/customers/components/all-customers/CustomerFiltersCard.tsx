@@ -26,6 +26,7 @@ interface CustomerFiltersCardProps {
   setSearchInput: (value: string) => void;
   summary: CustomerSummary | undefined;
   areaOptions: SelectOption[];
+  subAreaOptions: SelectOption[];
   packageOptions: PackageOption[];
   routerOptions: SelectOption[];
   activeFilterCount: number;
@@ -41,6 +42,7 @@ export function CustomerFiltersCard({
   setSearchInput,
   summary,
   areaOptions,
+  subAreaOptions,
   packageOptions,
   routerOptions,
   activeFilterCount,
@@ -133,8 +135,8 @@ export function CustomerFiltersCard({
         ) : null}
 
         {/* Bottom Row: Detailed Dropdown Filters (Area, Package, Router, Protocol, Expiry) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-border/40">
-          <Select value={state.area} onValueChange={(val) => update({ area: val || 'all' })} items={{ all: t('admin.customers.list.allAreas', 'All Coverage Areas'), ...labels(areaOptions) }}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 pt-2 border-t border-border/40">
+          <Select value={state.area} onValueChange={(val) => update({ area: val || 'all', subArea: null })} items={{ all: t('admin.customers.list.allAreas', 'All Coverage Areas'), ...labels(areaOptions) }}>
             <SelectTrigger className="h-9 text-xs bg-background border-border/60">
               <MapPin className="h-3 w-3 mr-1 text-muted-foreground shrink-0" />
               <SelectValue placeholder={t('admin.customers.list.allAreasShort', 'All Areas')} />
@@ -144,6 +146,26 @@ export function CustomerFiltersCard({
               {areaOptions.map((a) => (
                 <SelectItem key={a.id} value={a.id}>
                   {a.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={state.subArea}
+            onValueChange={(val) => update({ subArea: val || 'all' })}
+            disabled={state.area === 'all' || subAreaOptions.length === 0}
+            items={{ all: t('admin.customers.list.allSubAreas', 'All Sub-areas'), ...labels(subAreaOptions) }}
+          >
+            <SelectTrigger className="h-9 text-xs bg-background border-border/60">
+              <MapPin className="h-3 w-3 mr-1 text-muted-foreground shrink-0" />
+              <SelectValue placeholder={t('admin.customers.list.allSubAreas', 'All Sub-areas')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('admin.customers.list.allSubAreas', 'All Sub-areas')}</SelectItem>
+              {subAreaOptions.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
                 </SelectItem>
               ))}
             </SelectContent>

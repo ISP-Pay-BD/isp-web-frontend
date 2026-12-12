@@ -65,7 +65,9 @@
         "reset": "{count}টি আটকে থাকা লক মুছে ফেলা হয়েছে",
         "started": "{job} চালু হয়েছে",
         "skipped": "এখনো চলছে, লক রাখা হয়েছে: {jobs}"
-      }
+      },
+      "liveOn": "Live (4s)",
+      "liveOff": "Auto refresh"
     },
     "systemSettings": {
       "title": "সিস্টেম সেটিংস",
@@ -116,7 +118,8 @@
         "syncOff": "আগে Cloudflare R2 চালু করে R2-এর তথ্য সেভ করুন।",
         "syncButton": "APK R2-তে সিঙ্ক করুন",
         "syncing": "আপলোড হচ্ছে…",
-        "synced": "APK Cloudflare R2-তে আপলোড হয়েছে"
+        "synced": "APK Cloudflare R2-তে আপলোড হয়েছে",
+        "testDownload": "Test download"
       },
       "login": {
         "title": "প্ল্যাটফর্ম লগইন পেজ",
@@ -187,6 +190,48 @@
         "balanceOf": "{gateway} ব্যালান্স:",
         "failed": "ব্যালান্স দেখা যায়নি।",
         "idle": "একটি গেটওয়ে বেছে নিয়ে দেখুন — গ্রাহকদের কিছু পাঠানো হয় না।"
+      },
+      "general": {
+        "title": "General & Branding",
+        "appName": "App name",
+        "subtitle": "Subtitle",
+        "phone": "Support phone",
+        "email": "Support email",
+        "address": "Address",
+        "logoUrl": "Logo URL",
+        "iconUrl": "Icon URL"
+      },
+      "smtp": {
+        "title": "SMTP Mail Server",
+        "webmaster": "Webmaster email",
+        "host": "SMTP host",
+        "username": "Username",
+        "password": "Password (leave blank to keep)",
+        "port": "Port",
+        "encryption": "Encryption"
+      },
+      "emailTpl": {
+        "title": "Email Templates",
+        "resetRequest": "Password reset request",
+        "resetSuccess": "Password reset success",
+        "ticketAnswered": "Ticket answered",
+        "ticketUpdated": "Ticket updated",
+        "expiryWarning": "Expiry warning",
+        "expired": "Subscription expired"
+      },
+      "smsCfg": {
+        "title": "SMS & Voice Gateway",
+        "gateway": "Default gateway",
+        "senderId": "Sender ID",
+        "apiKey": "API key (leave blank to keep)",
+        "voiceEnabled": "Voice SMS enabled",
+        "voiceUrl": "Voice gateway URL"
+      },
+      "radius": {
+        "title": "RADIUS Server",
+        "enabled": "Enable RADIUS",
+        "ip": "Server IP / Host",
+        "secret": "Shared secret (blank = keep)"
       }
     },
     "whatsapp": {
@@ -206,7 +251,27 @@
     },
     "system": {
       "db": {
-        "started": "ডাটাবেস এক্সপোর্ট শুরু হয়েছে। শেষ হলে তালিকায় দেখাবে।"
+        "started": "ডাটাবেস এক্সপোর্ট শুরু হয়েছে। শেষ হলে তালিকায় দেখাবে।",
+        "structureOnly": "Structure only"
+      },
+      "redis": {
+        "browserTitle": "Redis Key Browser",
+        "searchKeys": "Search keys...",
+        "allCategories": "All categories",
+        "colCategory": "Category",
+        "colKey": "Key",
+        "colType": "Type",
+        "colValue": "Value",
+        "noKeys": "No Redis keys found."
+      },
+      "logs": {
+        "copied": "Visible log lines copied",
+        "liveOn": "Live (3s)",
+        "liveOff": "Live stream",
+        "copyVisible": "Copy visible",
+        "maxLines": "Max lines",
+        "wrap": "Wrap",
+        "autoScroll": "Auto-scroll"
       }
     },
     "registrations": {
@@ -224,6 +289,304 @@
       "rejected": "অনুরোধ বাতিল করা হয়েছে",
       "slugLabel": "টেন্যান্ট স্লাগ (ঐচ্ছিক)",
       "slugPlaceholder": "স্লাগ (খালি রাখলে স্বয়ংক্রিয়)"
+    },
+    "admins": {
+      "wallet": {
+        "recentTransactions": "Recent wallet transactions",
+        "noTransactions": "No wallet transactions yet.",
+        "balance": "Balance"
+      }
+    },
+    "contacts": {
+      "list": {
+        "toast": {
+          "deleted": "Contact deleted",
+          "bulkDeleted": "Selected contacts deleted"
+        },
+        "deleteSelected": "Delete Selected ({n})",
+        "selectContact": "Select {name}",
+        "created": "Created",
+        "updated": "Updated",
+        "deleteConfirmTitle": "Delete contact?",
+        "deleteConfirmDesc": "This inquiry will be permanently deleted.",
+        "bulkDeleteTitle": "Delete selected contacts?",
+        "bulkDeleteDesc": "Delete {n} selected inquiries permanently?"
+      }
+    },
+    "dashboard": {
+      "widget": {
+        "kpi": "Key metrics",
+        "trend": "Revenue trend",
+        "ops": "Super-Admin operations",
+        "topTenants": "Top tenants by revenue",
+        "contacts": "Recent inbound contacts"
+      },
+      "page": {
+        "customize": "Customize",
+        "allHiddenTitle": "All dashboard widgets are hidden",
+        "allHiddenDesc": "Use Customize to show or reorder dashboard widgets.",
+        "customizeTitle": "Customize dashboard widgets"
+      }
+    },
+    "fileManager": {
+      "folderCreated": "Folder created",
+      "fileSaved": "File saved",
+      "deleted": "Deleted",
+      "enableDelete": "Enable Delete",
+      "newFolder": "New Folder",
+      "folderName": "Folder name",
+      "deleteTitle": "Delete {name}?",
+      "deleteDesc": "This file or folder will be permanently deleted."
+    },
+    "plugins": {
+      "page": {
+        "uploadImage": "Upload image"
+      }
+    },
+    "revenue": {
+      "tabs": {
+        "title": "Detailed Revenue Reports",
+        "records": "Payment records",
+        "packages": "Admins by package"
+      },
+      "filter": {
+        "search": "Name, email or invoice...",
+        "allAdmins": "All Second Admins",
+        "allPackages": "All packages",
+        "typeAll": "All payment types",
+        "typeGateway": "Gateway",
+        "typeManual": "Manual",
+        "typeWallet": "Wallet",
+        "allMonths": "All months",
+        "year": "Year (e.g. 2026)",
+        "statusPaid": "Successful (Paid)",
+        "statusPending": "Pending / Open",
+        "statusAll": "All statuses",
+        "excludePayg": "Exclude PAYG",
+        "thisMonth": "This month"
+      },
+      "records": {
+        "count": "Records",
+        "totalAmount": "Filtered Total",
+        "empty": "No matching payment records."
+      },
+      "col": {
+        "invoice": "Invoice",
+        "admin": "Admin",
+        "email": "Email",
+        "package": "Package",
+        "month": "Month",
+        "amount": "Amount",
+        "paidVia": "Paid via",
+        "status": "Status",
+        "paidAt": "Paid at"
+      },
+      "period": {
+        "all": "All time",
+        "single": "Single month",
+        "range": "Month range"
+      },
+      "pkg": {
+        "totalPayments": "Period payments",
+        "totalAmount": "Period amount",
+        "occupiedNow": "Occupied now",
+        "periodPayments": "Period payments",
+        "adminsPaid": "Admins paid",
+        "periodAmount": "Period amount"
+      }
+    },
+    "showcase": {
+      "images": {
+        "maxSize": "Image must be 2 MB or smaller",
+        "uploaded": "Screenshot uploaded",
+        "reordered": "Image order saved",
+        "deleted": "Screenshot deleted",
+        "title": "Screenshots — {name}",
+        "titleFallback": "Screenshots",
+        "file": "Image (PNG, JPG, GIF, WebP, max 2 MB)",
+        "caption": "Caption (optional)",
+        "captionPlaceholder": "e.g. Dashboard overview",
+        "uploading": "Uploading…",
+        "upload": "Upload screenshot",
+        "empty": "No screenshots uploaded for this section yet.",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "saveOrder": "Save order",
+        "deleteTitle": "Delete screenshot?",
+        "deleteDesc": "This screenshot will be permanently removed.",
+        "manage": "Manage screenshots"
+      },
+      "integrations": {
+        "updated": "Integration updated",
+        "created": "Integration created",
+        "deleted": "Integration deleted",
+        "new": "New integration",
+        "empty": "No integrations yet",
+        "emptyHint": "Add Core Rail or Also Connects integrations shown on the landing page.",
+        "tierCore": "Core Rail",
+        "tierAlso": "Also connects",
+        "editTitle": "Edit {name}",
+        "newTitle": "New integration",
+        "name": "Name (2–150 chars) *",
+        "tier": "Type *",
+        "description": "Description (max 1000)",
+        "logo": "Logo image",
+        "iconClass": "Icon class (fallback)",
+        "deleteNamed": "Delete {name}?",
+        "deleteDesc": "This integration will be permanently deleted."
+      },
+      "page": {
+        "tabIntegrations": "Integrations"
+      }
+    },
+    "support": {
+      "tickets": {
+        "created": "Support ticket created",
+        "updated": "Support ticket updated",
+        "deleted": "Ticket deleted",
+        "bulkDeleted": "Selected tickets deleted",
+        "transferred": "Tickets transferred",
+        "transferSelected": "Transfer ({n})",
+        "deleteSelected": "Delete ({n})",
+        "newTicket": "New Ticket",
+        "transfer": "Transfer",
+        "subject": "Subject *",
+        "category": "Category *",
+        "priority": "Priority *",
+        "tenantOptional": "Tenant / ISP (Optional)",
+        "platformDefault": "Platform / Current",
+        "message": "Message *",
+        "editTitle": "Edit Ticket",
+        "remarks": "Internal Remarks",
+        "transferTitle": "Transfer Ticket(s)",
+        "targetTenant": "Target Tenant / ISP",
+        "selectTenant": "Keep current tenant",
+        "transferNote": "Transfer note / remarks",
+        "deleteTitle": "Delete ticket?",
+        "deleteDesc": "This ticket and all its replies will be permanently deleted.",
+        "bulkDeleteTitle": "Delete selected tickets?",
+        "bulkDeleteDesc": "Delete {n} selected tickets permanently?"
+      }
+    },
+    "tenants": {
+      "form": {
+        "loginEditor": "Portal Login Page",
+        "useDefaultLogin": "Use platform default",
+        "artworkStyle": "Left artwork style",
+        "artGlobe": "Globe",
+        "artTopology": "Network Topology",
+        "artMinimal": "Minimal",
+        "headline": "Headline",
+        "highlightWord": "Highlighted phrase",
+        "loginSubtitle": "Subtitle",
+        "cardHeading": "Card heading",
+        "cardSubheading": "Card subheading",
+        "featureBullets": "Feature bullets (max 5)",
+        "featureText": "Feature description",
+        "trustBadges": "Trust badges (max 3)",
+        "livePreview": "Live preview",
+        "logo": "Portal Logo (PNG, JPG, WebP, SVG, max 2MB)",
+        "logoPreview": "Portal logo preview",
+        "chooseLogo": "Choose logo",
+        "billingMode": "Initial billing mode",
+        "modeTrial": "Free Trial",
+        "modePaid": "Paid Active Cycle",
+        "trialDays": "Trial days"
+      },
+      "detail": {
+        "ownerProfile": "Owner profile",
+        "howItWorksTitle": "How it works",
+        "howItWorksBody": "Each tenant portal is served on its own subdomain with isolated subscribers, routers, billing, and branding. Suspending a portal blocks logins and API access while preserving all data."
+      },
+      "list": {
+        "colCreated": "Created"
+      }
+    },
+    "userAccess": {
+      "page": {
+        "customAccess": "Custom User Access Overrides"
+      }
+    }
+  },
+  "public": {
+    "subscription": {
+      "submitted": "Renewal request submitted",
+      "invalidTitle": "Invalid subscription link",
+      "invalidDesc": "This subscription link is invalid or has expired.",
+      "currentPlan": "Current plan",
+      "periodEnd": "Expires",
+      "status": "Status",
+      "submittedTitle": "Renewal Request Recorded",
+      "refLabel": "Invoice reference",
+      "renewTitle": "Renew Subscription",
+      "selectPlan": "Select Package",
+      "method": "Payment method",
+      "payerNumber": "Payer number",
+      "trxId": "Transaction ID",
+      "signedNote": "Verified signed portal link",
+      "submit": "Submit Renewal"
+    }
+  },
+  "common": {
+    "submitting": "Submitting...",
+    "refresh": "Refresh",
+    "date": "Date",
+    "type": "Type",
+    "amount": "Amount",
+    "description": "Description",
+    "selectAll": "Select all",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "reset": "Reset",
+    "done": "Done",
+    "viewEdit": "View / Edit",
+    "download": "Download",
+    "upload": "Upload",
+    "clear": "Clear",
+    "apply": "Apply",
+    "saving": "Saving...",
+    "add": "Add"
+  },
+  "admin": {
+    "push": {
+      "loadFailed": "Failed to load push notification metrics",
+      "titleRequired": "Campaign title is required",
+      "bodyRequired": "Notification message body is required",
+      "broadcastSuccess": "Push campaign broadcasted successfully!",
+      "broadcastFailed": "Failed to broadcast campaign",
+      "testRequired": "Please enter a title and message body for test",
+      "testTitleDefault": "Test Push Notification",
+      "testBodyDefault": "This is a test notification from ISP Billing system.",
+      "testSuccess": "Test push notification queued!",
+      "testFailed": "Failed to send test push",
+      "title": "FCM Push Notifications",
+      "subtitle": "Dispatch instant push notifications to mobile and web app users for billing alerts, offers, and outages.",
+      "ispTenant": "ISP / Tenant (Optional)",
+      "allIsps": "All ISPs (Platform-wide)",
+      "targetAudience": "Target Audience",
+      "reachCount": "Est. reach: {n}",
+      "audAll": "All Users (Broad Reach)",
+      "audCustomers": "Customers Only",
+      "audResellers": "Resellers Only",
+      "audEmployees": "Employees & Technicians",
+      "opensOnTap": "Opens on Tap (App Screen)",
+      "specificUsers": "Specific User IDs (Optional, comma-separated)",
+      "historyTitle": "Campaign Dispatch History",
+      "historyDesc": "Audit log of sent push campaigns and delivery metrics.",
+      "colCampaign": "Campaign",
+      "colAudience": "Audience",
+      "colTargets": "Targets",
+      "colDelivered": "Delivered",
+      "colFailed": "Failed",
+      "colSentBy": "Sent by",
+      "colStatus": "Status",
+      "colSentTime": "Sent Time",
+      "emptyHistory": "No push campaigns recorded yet."
+    }
+  },
+  "customer": {
+    "dash": {
+      "left": "{n} days left"
     }
   }
 }

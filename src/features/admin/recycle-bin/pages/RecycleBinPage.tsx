@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 import { PageHeader } from '@/features/shared/page-header';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -45,7 +46,8 @@ export function RecycleBinPage() {
   const restore = useRestoreRecycleBinItems();
   const purge = useDeleteRecycleBinItems();
   const empty = useEmptyRecycleBin();
-  const [confirmAction, setConfirmAction] = useState<{ type: 'restore' | 'delete' | 'emptyAll'; item?: RecycleBinItem } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ type: 'restore' | 'delete' | 'emptyAll' | 'bulkRestore' | 'bulkDelete'; item?: RecycleBinItem } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const counts = data?.counts ?? {};
   const binTotal = Object.values(counts).reduce((a, b) => a + Number(b), 0);
@@ -59,8 +61,34 @@ export function RecycleBinPage() {
     }));
   }, [data?.counts, t]);
 
+  const binItems = useMemo(() => data?.items ?? [], [data?.items]);
+  const allVisibleSelected = binItems.length > 0 && binItems.every((i) => selectedIds.includes(i.id));
+
   const columns = useMemo<LegacyColumnDef<RecycleBinItem, unknown>[]>(
     () => [
+      {
+        id: 'select',
+        header: () => (
+          <Checkbox
+            aria-label={t('admin.recycleBin.page.selectAll', 'Select all items')}
+            checked={allVisibleSelected}
+            onCheckedChange={(checked) => setSelectedIds(checked ? binItems.map((i) => i.id) : [])}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('admin.recycleBin.page.selectOne', 'Select {name}', { name: row.original.label })}
+            checked={selectedIds.includes(row.original.id)}
+            onCheckedChange={(checked) =>
+              setSelectedIds((prev) =>
+                checked ? [...prev, row.original.id] : prev.filter((id) => id !== row.original.id),
+              )
+            }
+          />
+        ),
+      },
       {
         accessorKey: 'entity',
         header: t('admin.recycleBin.page.colType', 'Type'),
@@ -139,7 +167,7 @@ export function RecycleBinPage() {
         ),
       },
     ],
-    [t],
+    [allVisibleSelected, binItems, selectedIds, t],
   );
 
   if (isLoading) return <PageSkeleton variant="table" rows={8} />;
@@ -170,6 +198,20 @@ export function RecycleBinPage() {
               : t('admin.recycleBin.page.toast.alreadyEmpty', 'Recycle bin is already empty'),
           ),
       });
+    } else if (action.type === 'bulkRestore') {
+      restore.mutate(selectedIds, {
+        onSuccess: () => {
+          toast.success(t('admin.recycleBin.page.toast.bulkRestored', '{n} item(s) restored', { n: selectedIds.length }));
+          setSelectedIds([]);
+        },
+      });
+    } else if (action.type === 'bulkDelete') {
+      purge.mutate(selectedIds, {
+        onSuccess: () => {
+          toast.success(t('admin.recycleBin.page.toast.bulkDeleted', '{n} item(s) permanently deleted', { n: selectedIds.length }));
+          setSelectedIds([]);
+        },
+      });
     } else if (action.item && action.type === 'restore') {
       const item = action.item;
       restore.mutate([item.id], {
@@ -193,7 +235,33 @@ export function RecycleBinPage() {
           { label: t('common.crumb.recycle_bin', 'Recycle Bin') },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedIds.length > 0 && (
+              <>
+                <Can menu="recycle_bin" action="restore">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setConfirmAction({ type: 'bulkRestore' })}
+                    className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs font-medium"
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    {t('admin.recycleBin.page.restoreSelected', 'Restore ({n})', { n: selectedIds.length })}
+                  </Button>
+                </Can>
+                <Can menu="recycle_bin" action="delete_forever">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setConfirmAction({ type: 'bulkDelete' })}
+                    className="text-xs font-medium"
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    {t('admin.recycleBin.page.deleteSelected', 'Delete ({n})', { n: selectedIds.length })}
+                  </Button>
+                </Can>
+              </>
+            )}
             <Button variant="outline" size="sm" onClick={() => refetch()} className="border-border/70 hover:border-border hover:bg-card/80 text-xs">
               <RotateCw className={cn('mr-1.5 h-3.5 w-3.5', isFetching && 'animate-spin')} />
               {t('admin.recycleBin.page.refresh', 'Refresh')}
@@ -288,25 +356,29 @@ export function RecycleBinPage() {
         title={
           confirmAction?.type === 'emptyAll'
             ? t('admin.recycleBin.page.confirm.emptyTitle', 'Empty the recycle bin?')
-            : confirmAction?.type === 'restore'
+            : confirmAction?.type === 'restore' || confirmAction?.type === 'bulkRestore'
               ? t('admin.recycleBin.page.confirm.restoreTitle', 'Restore item?')
               : t('admin.recycleBin.page.confirm.deleteTitle', 'Delete permanently?')
         }
         description={
           confirmAction?.type === 'emptyAll'
             ? t('admin.recycleBin.page.confirm.emptyDesc', 'All {n} deleted record(s) will be destroyed. This cannot be undone.', { n: formatCount(binTotal) })
-            : confirmAction?.type === 'restore'
-              ? t('admin.recycleBin.page.confirm.restoreDesc', 'Restore "{name}"?', { name: confirmAction.item?.label ?? '' })
-              : t('admin.recycleBin.page.confirm.deleteDesc', 'Permanently erase "{name}"? This cannot be undone.', { name: confirmAction?.item?.label ?? '' })
+            : confirmAction?.type === 'bulkRestore'
+              ? t('admin.recycleBin.page.confirm.bulkRestoreDesc', 'Restore {n} selected item(s)?', { n: selectedIds.length })
+              : confirmAction?.type === 'bulkDelete'
+                ? t('admin.recycleBin.page.confirm.bulkDeleteDesc', 'Permanently erase {n} selected item(s)? This cannot be undone.', { n: selectedIds.length })
+                : confirmAction?.type === 'restore'
+                  ? t('admin.recycleBin.page.confirm.restoreDesc', 'Restore "{name}"?', { name: confirmAction.item?.label ?? '' })
+                  : t('admin.recycleBin.page.confirm.deleteDesc', 'Permanently erase "{name}"? This cannot be undone.', { name: confirmAction?.item?.label ?? '' })
         }
         confirmLabel={
           confirmAction?.type === 'emptyAll'
             ? t('admin.recycleBin.page.confirm.emptyLabel', 'Empty bin')
-            : confirmAction?.type === 'restore'
+            : confirmAction?.type === 'restore' || confirmAction?.type === 'bulkRestore'
               ? t('admin.recycleBin.page.restore', 'Restore')
               : t('admin.recycleBin.page.deleteForever', 'Delete forever')
         }
-        destructive={confirmAction?.type !== 'restore'}
+        destructive={confirmAction?.type !== 'restore' && confirmAction?.type !== 'bulkRestore'}
         onConfirm={runConfirmed}
       />
     </div>

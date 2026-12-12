@@ -1,6 +1,6 @@
 'use client';
 
-import type { SVGProps } from 'react';
+import { useEffect, useState, type SVGProps } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Globe,
@@ -10,7 +10,13 @@ import {
   FolderTree,
   Puzzle,
   Settings,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
 } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,8 +39,68 @@ import { ChartTooltip } from '@/components/shared/charts/ChartTooltip';
 
 import { platformService } from '@/lib/api/services/platform.service';
 
+type WidgetId = 'kpi' | 'trend' | 'operations' | 'topTenants' | 'recentContacts';
+
+interface WidgetPref {
+  id: WidgetId;
+  visible: boolean;
+}
+
+const DEFAULT_WIDGETS: WidgetPref[] = [
+  { id: 'kpi', visible: true },
+  { id: 'trend', visible: true },
+  { id: 'operations', visible: true },
+  { id: 'topTenants', visible: true },
+  { id: 'recentContacts', visible: true },
+];
+const STORAGE_KEY = 'platform_dashboard_widgets_v1';
+
 export function PlatformDashboardPage() {
   const t = useTranslations();
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [widgets, setWidgets] = useState<WidgetPref[]>(DEFAULT_WIDGETS);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as WidgetPref[];
+        if (Array.isArray(parsed) && parsed.length > 0) setWidgets(parsed);
+      }
+    } catch {
+      // ignore invalid storage
+    }
+  }, []);
+
+  const updateWidgets = (next: WidgetPref[]) => {
+    setWidgets(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const toggleWidget = (id: WidgetId, visible: boolean) => {
+    updateWidgets(widgets.map((w) => (w.id === id ? { ...w, visible } : w)));
+  };
+
+  const moveWidget = (index: number, delta: -1 | 1) => {
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= widgets.length) return;
+    const copy = [...widgets];
+    const [item] = copy.splice(index, 1);
+    copy.splice(nextIdx, 0, item);
+    updateWidgets(copy);
+  };
+
+  const widgetLabels: Record<WidgetId, string> = {
+    kpi: t('platform.dashboard.widget.kpi', 'Key metrics'),
+    trend: t('platform.dashboard.widget.trend', 'Revenue trend'),
+    operations: t('platform.dashboard.widget.ops', 'Super-Admin operations'),
+    topTenants: t('platform.dashboard.widget.topTenants', 'Top tenants by revenue'),
+    recentContacts: t('platform.dashboard.widget.contacts', 'Recent inbound contacts'),
+  };
   const contactStatus: Record<string, string> = {
     new: t('status.new', 'New'),
     contacted: t('platform.dashboard.page.contacted', 'Contacted'),
@@ -69,6 +135,9 @@ export function PlatformDashboardPage() {
         subtitle={t('platform.dashboard.page.subtitle', 'Tenant health, revenue, and support across the network')}
         actions={
           <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setCustomizeOpen(true)}>
+              <SlidersHorizontal className="mr-1.5 h-4 w-4" /> {t('platform.dashboard.page.customize', 'Customize')}
+            </Button>
             <Button render={<Link href="/platform/tenants/new" />}>
                 <Plus className="mr-1.5 h-4 w-4" /> {t('platform.dashboard.page.createTenant', 'Create tenant')}
               </Button>
@@ -76,38 +145,51 @@ export function PlatformDashboardPage() {
         }
       />
 
-      {/* KPI summary */}
-      <div className="flex flex-wrap gap-x-6 gap-y-2 border-y border-border/60 py-3 text-sm">
-        <p>
-          <span className="font-semibold tabular-nums">{data.totalTenants}</span>{' '}
-          <span className="text-muted-foreground">{t('platform.dashboard.page.kpiTenants', 'ISP tenants')}</span>
-          <span className="text-muted-foreground">
-            {' '}
-            · {t('platform.dashboard.page.tenantBreakdown', '{active} active · {trial} trial · {suspended} suspended', { active: data.activeTenants, trial: data.trialTenants, suspended: data.suspendedTenants })}
-          </span>
-        </p>
-        <p>
-          <span className="font-semibold tabular-nums">{data.portalsTotal}</span>{' '}
-          <span className="text-muted-foreground">{t('platform.dashboard.page.kpiPortals', 'subdomain portals')}</span>
-        </p>
-        <p>
-          <span className="font-semibold tabular-nums">৳{formatBdt(data.monthRevenue)}</span>{' '}
-          <span className="text-muted-foreground">{t('platform.dashboard.page.kpiMonth', 'collected this month')}</span>
-        </p>
-        <p>
-          <span className="font-semibold tabular-nums">{data.openTickets}</span>{' '}
-          <span className="text-muted-foreground">{t('platform.dashboard.page.kpiTickets', 'open tenant tickets')}</span>
-        </p>
-        <p>
-          <span className="font-semibold tabular-nums">{formatCount(data.totalActiveEndUsers)}</span>{' '}
-          <span className="text-muted-foreground">{t('platform.dashboard.page.kpiSubscribers', 'active subscribers')}</span>
-        </p>
-      </div>
-
-      {/* Charts & Operational Row */}
-      <div className="grid gap-6 lg:grid-cols-7">
-        {/* Revenue Trend Chart */}
-        <Card className="border-border/60 lg:col-span-4 overflow-hidden">
+      {widgets.every((w) => !w.visible) ? (
+        <EmptyState
+          title={t('platform.dashboard.page.allHiddenTitle', 'All dashboard widgets are hidden')}
+          description={t('platform.dashboard.page.allHiddenDesc', 'Use Customize to show or reorder dashboard widgets.')}
+          actionLabel={t('platform.dashboard.page.customize', 'Customize')}
+          onAction={() => setCustomizeOpen(true)}
+        />
+      ) : (
+        <div className="space-y-6">
+          {widgets
+            .filter((w) => w.visible)
+            .map((w) => {
+              if (w.id === 'kpi') {
+                return (
+                  <div key="kpi" className="flex flex-wrap gap-x-6 gap-y-2 border-y border-border/60 py-3 text-sm">
+                    <p>
+                      <span className="font-semibold tabular-nums">{data.totalTenants}</span>{' '}
+                      <span className="text-muted-foreground">{t('platform.dashboard.page.kpiTenants', 'ISP tenants')}</span>
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {t('platform.dashboard.page.tenantBreakdown', '{active} active · {trial} trial · {suspended} suspended', { active: data.activeTenants, trial: data.trialTenants, suspended: data.suspendedTenants })}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-semibold tabular-nums">{data.portalsTotal}</span>{' '}
+                      <span className="text-muted-foreground">{t('platform.dashboard.page.kpiPortals', 'subdomain portals')}</span>
+                    </p>
+                    <p>
+                      <span className="font-semibold tabular-nums">৳{formatBdt(data.monthRevenue)}</span>{' '}
+                      <span className="text-muted-foreground">{t('platform.dashboard.page.kpiMonth', 'collected this month')}</span>
+                    </p>
+                    <p>
+                      <span className="font-semibold tabular-nums">{data.openTickets}</span>{' '}
+                      <span className="text-muted-foreground">{t('platform.dashboard.page.kpiTickets', 'open tenant tickets')}</span>
+                    </p>
+                    <p>
+                      <span className="font-semibold tabular-nums">{formatCount(data.totalActiveEndUsers)}</span>{' '}
+                      <span className="text-muted-foreground">{t('platform.dashboard.page.kpiSubscribers', 'active subscribers')}</span>
+                    </p>
+                  </div>
+                );
+              }
+              if (w.id === 'trend') {
+                return (
+                  <Card key="trend" className="border-border/60 overflow-hidden">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
@@ -183,9 +265,11 @@ export function PlatformDashboardPage() {
             </div>
           </CardContent>
         </Card>
-
-        {/* Quick Hub Navigation Cards */}
-        <Card className="border-border/60 lg:col-span-3">
+                );
+              }
+              if (w.id === 'operations') {
+                return (
+                  <Card key="operations" className="border-border/60">
           <CardHeader>
             <CardTitle className="text-base font-semibold">{t('platform.dashboard.page.opsTitle', 'Super-Admin Operations')}</CardTitle>
             <CardDescription>{t('platform.dashboard.page.opsHint', 'Quick administrative actions & system monitoring')}</CardDescription>
@@ -272,12 +356,11 @@ export function PlatformDashboardPage() {
             </Link>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Tables Grid: Top Tenants & Inbound Leads */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Top Active Tenants */}
-        <Card className="border-border/60">
+                );
+              }
+              if (w.id === 'topTenants') {
+                return (
+                  <Card key="topTenants" className="border-border/60">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">{t('platform.dashboard.page.topTenants', 'Top Tenants by Revenue')}</CardTitle>
@@ -330,9 +413,11 @@ export function PlatformDashboardPage() {
             )}
           </CardContent>
         </Card>
-
-        {/* Recent Inbound Leads / Inquiries */}
-        <Card className="border-border/60">
+                );
+              }
+              if (w.id === 'recentContacts') {
+                return (
+                  <Card key="recentContacts" className="border-border/60">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">{t('platform.dashboard.page.contacts', 'Recent Inbound Contact Requests')}</CardTitle>
@@ -376,7 +461,60 @@ export function PlatformDashboardPage() {
             )}
           </CardContent>
         </Card>
-      </div>
+                );
+              }
+              return null;
+            })}
+        </div>
+      )}
+
+      <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('platform.dashboard.page.customizeTitle', 'Customize dashboard widgets')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            {widgets.map((w, idx) => (
+              <div key={w.id} className="flex items-center justify-between rounded-lg border border-border/60 p-2.5">
+                <div className="flex items-center gap-2">
+                  <Switch checked={w.visible} onCheckedChange={(v) => toggleWidget(w.id, v)} />
+                  <span className="text-sm font-medium">{widgetLabels[w.id]}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    disabled={idx === 0}
+                    onClick={() => moveWidget(idx, -1)}
+                    aria-label={t('common.moveUp', 'Move up')}
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0"
+                    disabled={idx === widgets.length - 1}
+                    onClick={() => moveWidget(idx, 1)}
+                    aria-label={t('common.moveDown', 'Move down')}
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="flex justify-between sm:justify-between">
+            <Button variant="outline" size="sm" onClick={() => updateWidgets(DEFAULT_WIDGETS)}>
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t('common.reset', 'Reset')}
+            </Button>
+            <Button size="sm" onClick={() => setCustomizeOpen(false)}>
+              {t('common.done', 'Done')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

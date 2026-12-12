@@ -2,8 +2,21 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Building2, Users, Phone, Plus, Download, Wallet, MapPin, CreditCard } from 'lucide-react';
-import { usePops, useTogglePopNegative, type PopReseller } from '../../hooks/use-pop';
+import { Building2, Users, Phone, Plus, Download, Wallet, MapPin, CreditCard, Edit, Trash2 } from 'lucide-react';
+import {
+  useDeletePop,
+  usePops,
+  useTogglePopClients,
+  useTogglePopFund,
+  useTogglePopNegative,
+  useTogglePopStatus,
+  useUpdatePop,
+  type PopReseller,
+} from '../../hooks/use-pop';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import { RegisterPopDialog } from '../../components/RegisterPopDialog';
 import { LoginAsPopDialog } from '../../components/LoginAsPopDialog';
 import { PageSkeleton } from '@/components/shared/LoadingSkeleton';
@@ -38,7 +51,16 @@ export function PopResellersPage() {
   const [selectedReseller, setSelectedReseller] = useState<PopReseller | null>(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [loginAs, setLoginAs] = useState<PopReseller | null>(null);
+  const [editTarget, setEditTarget] = useState<PopReseller | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PopReseller | null>(null);
   const toggleNegative = useTogglePopNegative();
+  const toggleStatus = useTogglePopStatus();
+  const toggleFund = useTogglePopFund();
+  const toggleClients = useTogglePopClients();
+  const updatePop = useUpdatePop();
+  const deletePop = useDeletePop();
 
   const onSearchChange = useCallback((value: string) => {
     setSearch(value);
@@ -151,8 +173,64 @@ export function PopResellersPage() {
       {
         accessorKey: 'status',
         header: t('admin.customerPayments.list.colStatus', 'Status'),
-        size: 110,
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        size: 190,
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={toggleStatus.isPending}
+                onClick={() =>
+                  toggleStatus.mutate(
+                    { popId: r.id, active: r.status !== 'active' },
+                    {
+                      onSuccess: () => toast.success(t('admin.pop.resellers.statusToggled', 'POP status updated')),
+                    },
+                  )
+                }
+                title={t('admin.pop.resellers.toggleStatus', 'Toggle POP status')}
+                className="cursor-pointer"
+              >
+                <StatusBadge status={r.status} />
+              </button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={toggleFund.isPending}
+                onClick={() =>
+                  toggleFund.mutate(
+                    { popId: r.id, fundEnabled: !r.fundEnabled },
+                    {
+                      onSuccess: () => toast.success(t('admin.pop.resellers.fundToggled', 'Funding permission updated')),
+                    },
+                  )
+                }
+                className="h-6 px-2 text-xs"
+              >
+                {r.fundEnabled ? t('admin.pop.resellers.fundOn', 'Fund On') : t('admin.pop.resellers.fundOff', 'Fund Off')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={toggleClients.isPending}
+                onClick={() =>
+                  toggleClients.mutate(
+                    { popId: r.id, status: r.clientsEnabled > 0 ? 'inactive' : 'active' },
+                    {
+                      onSuccess: () => toast.success(t('admin.pop.resellers.clientsToggled', 'Clients status updated')),
+                    },
+                  )
+                }
+                className="h-6 px-2 text-xs"
+              >
+                {t('admin.pop.resellers.toggleClients', 'Clients')}
+              </Button>
+            </div>
+          );
+        },
       },
       {
         id: 'actions',
@@ -178,11 +256,33 @@ export function PopResellersPage() {
             >
               {t('admin.pop.resellers.details', 'Details')}
             </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 text-muted-foreground hover:text-primary"
+              aria-label={t('admin.pop.resellers.edit', 'Edit POP')}
+              onClick={() => {
+                setEditTarget(row.original);
+                setEditName(row.original.name);
+                setEditPhone(row.original.mobile || '');
+              }}
+            >
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 text-destructive hover:bg-destructive/10"
+              aria-label={t('admin.pop.resellers.delete', 'Delete POP')}
+              onClick={() => setDeleteTarget(row.original)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           </div>
         ),
       },
     ],
-    [t],
+    [t, toggleClients, toggleFund, toggleStatus],
   );
 
   if (isLoading) return <PageSkeleton variant="table" rows={6} />;
@@ -402,6 +502,58 @@ export function PopResellersPage() {
 
       <RegisterPopDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} />
       <LoginAsPopDialog pop={loginAs} onClose={() => setLoginAs(null)} />
+
+      <Dialog open={Boolean(editTarget)} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('admin.pop.resellers.editTitle', 'Edit POP Reseller')}</DialogTitle>
+            <DialogDescription>{t('admin.pop.resellers.editDesc', 'Update POP name and contact phone.')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="pop-edit-name" className="text-xs font-semibold">{t('admin.pop.resellers.name', 'POP Name')}</Label>
+              <Input id="pop-edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} className="h-9 text-xs" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pop-edit-phone" className="text-xs font-semibold">{t('admin.pop.resellers.contactPhone', 'Contact Phone')}</Label>
+              <Input id="pop-edit-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="h-9 text-xs" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setEditTarget(null)}>{t('common.cancel', 'Cancel')}</Button>
+            <Button
+              size="sm"
+              disabled={!editName.trim() || updatePop.isPending}
+              onClick={async () => {
+                if (!editTarget) return;
+                await updatePop.mutateAsync({
+                  id: editTarget.id,
+                  payload: { name: editName.trim(), contact_phone: editPhone.trim() || undefined },
+                });
+                toast.success(t('admin.pop.resellers.updated', 'POP reseller updated'));
+                setEditTarget(null);
+              }}
+            >
+              {t('common.save', 'Save')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('admin.pop.resellers.deleteTitle', 'Delete POP Reseller')}
+        description={t('admin.pop.resellers.deleteDesc', 'Are you sure you want to delete "{name}"?', { name: deleteTarget?.name ?? '' })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await deletePop.mutateAsync(deleteTarget.id);
+          toast.success(t('admin.pop.resellers.deleted', 'POP reseller deleted'));
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

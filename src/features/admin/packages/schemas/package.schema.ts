@@ -17,6 +17,7 @@ export const packageSchema = z.object({
   ]),
   pricing_type: z.enum(['weekly', 'monthly', 'yearly']),
   status: z.enum(['active', 'inactive']),
+  visibility: z.enum(['visible', 'hidden']),
   mikrotik_profile: z.string().trim().max(255, 'Too long').optional(),
   /** PHP "Preview day's": days a new customer stays paid before the first bill (0 = expires now, blank = package period). */
   preview: z

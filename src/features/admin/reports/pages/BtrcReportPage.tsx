@@ -12,7 +12,9 @@ import { DataTable } from '@/features/shared/data-table';
 import { useServerTable } from '@/features/admin/routers/hooks/useServerTable';
 import { useUrlParam } from '@/hooks/use-url-state';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { usePops } from '@/features/admin/pop/hooks/use-pop';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,9 @@ export function BtrcReportPage() {
   const [statusParam, setStatusParam] = useUrlParam('status');
   const [typeParam, setTypeParam] = useUrlParam('type');
   const [areaParam, setAreaParam] = useUrlParam('area');
+  const [resellerParam, setResellerParam] = useUrlParam('reseller');
+  const [fromParam, setFromParam] = useUrlParam('from');
+  const [toParam, setToParam] = useUrlParam('to');
   const filters = useMemo<BtrcFilters>(
     () => ({
       page: table.page,
@@ -44,13 +49,17 @@ export function BtrcReportPage() {
       status: statusParam || 'all',
       clientType: typeParam || 'all',
       areaId: areaParam || 'all',
+      resellerId: resellerParam || 'all',
+      fromDate: fromParam || '',
+      toDate: toParam || '',
     }),
-    [table.page, table.pageSize, table.search, statusParam, typeParam, areaParam],
+    [table.page, table.pageSize, table.search, statusParam, typeParam, areaParam, resellerParam, fromParam, toParam],
   );
   const [exporting, setExporting] = useState<'pdf' | 'excel' | 'csv' | null>(null);
 
   const { data, isLoading, isError, error, isFetching, refetch } = useBtrcReport(filters);
   const areas = useAreaOptions();
+  const popsQuery = usePops({ page: 1, pageSize: 100 });
 
   useEffect(() => {
     if (globalTableLayout) setLayoutMode(globalTableLayout);
@@ -275,6 +284,35 @@ export function BtrcReportPage() {
                 <SelectItem value="inactive">{t('status.inactive', 'Inactive')}</SelectItem>
               </SelectContent>
             </Select>
+
+            <Select value={filters.resellerId || 'all'} onValueChange={(v) => patch(() => setResellerParam(!v || v === 'all' ? '' : v))}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label={t('admin.reports.btrc.filterReseller', 'Filter by POP / Reseller')}>
+                <SelectValue placeholder={t('admin.reports.btrc.allResellers', 'All POPs')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('admin.reports.btrc.allResellers', 'All POPs')}</SelectItem>
+                {(popsQuery.data?.items ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Input
+              type="date"
+              value={filters.fromDate || ''}
+              onChange={(e) => patch(() => setFromParam(e.target.value))}
+              aria-label={t('admin.reports.btrc.fromDate', 'From date')}
+              className="h-9 w-[135px] text-xs"
+            />
+            <Input
+              type="date"
+              value={filters.toDate || ''}
+              onChange={(e) => patch(() => setToParam(e.target.value))}
+              aria-label={t('admin.reports.btrc.toDate', 'To date')}
+              className="h-9 w-[135px] text-xs"
+            />
           </>
         }
       />

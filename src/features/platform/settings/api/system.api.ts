@@ -79,6 +79,7 @@ export interface LogQuery {
   file: string;
   level: string;
   search: string;
+  limit?: number;
 }
 
 export const systemApi = {
@@ -90,7 +91,7 @@ export const systemApi = {
           file: q.file || undefined,
           level: q.level && q.level !== 'ALL' ? q.level : undefined,
           search: q.search.trim() || undefined,
-          limit: 500,
+          limit: q.limit ?? 500,
         },
         signal,
       ),
@@ -104,8 +105,8 @@ export const systemApi = {
   database: async (signal?: AbortSignal): Promise<DatabaseStatus> =>
     mapDatabaseStatus(await http.get<unknown>('/v1/platform/system/database', undefined, signal)),
   /** Starts the dump on the server; it answers at once with `status: 'running'`. */
-  exportDatabase: async () => {
-    const res = await apiClient.post<{ data?: Raw }>('/v1/platform/system/database/export', {});
+  exportDatabase: async (opts?: { gzip?: boolean; drop_table?: boolean; structure_only?: boolean }) => {
+    const res = await apiClient.post<{ data?: Raw }>('/v1/platform/system/database/export', opts ?? {});
     return (res.data?.data ?? {}) as Raw;
   },
   deleteBackup: (file: string) => http.post<unknown>('/v1/platform/system/database/delete', { file }),

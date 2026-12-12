@@ -4,7 +4,17 @@ type Raw = Record<string, unknown>;
 
 /** Software-settings tabs of PHP `settings/software` that the platform owner edits. */
 export type SettingsSection =
-  'app_version' | 'login_portal' | 'captive_portal' | 'cronjob' | 'shop_settings';
+  | 'app_version'
+  | 'login_portal'
+  | 'captive_portal'
+  | 'cronjob'
+  | 'shop_settings'
+  | 'general'
+  | 'smtp'
+  | 'email_templates'
+  | 'sms'
+  | 'payment'
+  | 'radius';
 
 /** Flat `key → value` map of one tab, all text (PHP `getSetting()` values). */
 export type SettingValues = Record<string, string>;
@@ -28,6 +38,12 @@ const SECTIONS: SettingsSection[] = [
   'captive_portal',
   'cronjob',
   'shop_settings',
+  'general',
+  'smtp',
+  'email_templates',
+  'sms',
+  'payment',
+  'radius',
 ];
 
 function flattenGroup(raw: unknown): SettingValues {

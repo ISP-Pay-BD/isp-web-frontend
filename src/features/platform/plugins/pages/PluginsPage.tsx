@@ -5,7 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Puzzle, Search, Plus, Pencil, Trash2 } from 'lucide-react';
+import { Puzzle, Search, Plus, Pencil, Trash2, Upload } from 'lucide-react';
 import { platformService } from '@/lib/api/services/platform.service';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { PlatformPageHeader } from '@/features/platform/shared';
@@ -26,6 +26,14 @@ import type { PlatformPluginItem, PluginInput } from '@/features/platform/types'
 import { pluginFormSchema, type PluginFormValues } from '../schemas/plugin.schema';
 
 const PER_PAGE = 30;
+const STANDARD_PLUGIN_CATEGORIES = [
+  'Mobile Applications',
+  'VAS',
+  'Network & Monitoring',
+  'SMS Gateway API',
+  'Payment Gateway API',
+  'Hardware Integration',
+];
 
 const EMPTY: PluginFormValues = {
   name: '',
@@ -53,9 +61,12 @@ function PluginDialog({
   const { t, te } = useLocale();
   const qc = useQueryClient();
   const form = useForm<PluginFormValues>({ resolver: zodResolver(pluginFormSchema), defaultValues: EMPTY });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const allCategories = Array.from(new Set([...STANDARD_PLUGIN_CATEGORIES, ...categories]));
 
   useEffect(() => {
     if (!open) return;
+    setImageFile(null);
     form.reset(
       editing
         ? {
@@ -74,7 +85,12 @@ function PluginDialog({
   }, [open, editing, form]);
 
   const save = useMutation({
-    mutationFn: (v: PluginFormValues) => {
+    mutationFn: async (v: PluginFormValues) => {
+      let image = v.image;
+      if (imageFile) {
+        const uploaded = await platformService.uploadMedia(imageFile);
+        image = uploaded.url;
+      }
       const payload: Partial<PluginInput> = {
         name: v.name,
         slug: v.slug || undefined,
@@ -85,7 +101,7 @@ function PluginDialog({
         billing_cycle: v.billing_cycle,
         status: v.published ? 1 : 0,
       };
-      if (v.image) payload.image = v.image;
+      if (image) payload.image = image;
       return editing
         ? platformService.updatePlugin(editing.id, payload)
         : platformService.createPlugin(payload as PluginInput);
@@ -125,7 +141,7 @@ function PluginDialog({
             <Label htmlFor="pl-category">{t('platform.plugins.page.fieldCategory', 'Category')}</Label>
             <Input id="pl-category" list="plugin-categories" {...form.register('category')} />
             <datalist id="plugin-categories">
-              {categories.map((c) => (
+              {allCategories.map((c) => (
                 <option key={c} value={c} />
               ))}
             </datalist>
@@ -151,7 +167,24 @@ function PluginDialog({
             <Label htmlFor="pl-image">
               {t('platform.plugins.page.fieldImage', 'Image path or URL')} {editing ? t('platform.plugins.page.keepImage', '(leave empty to keep)') : ''}
             </Label>
-            <Input id="pl-image" {...form.register('image')} className="font-mono text-xs" />
+            <div className="flex gap-2">
+              <Input id="pl-image" {...form.register('image')} className="font-mono text-xs" />
+              <label
+                htmlFor="pl-image-file"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-accent"
+                title={t('platform.plugins.page.uploadImage', 'Upload image')}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {imageFile ? imageFile.name.slice(0, 12) : t('common.upload', 'Upload')}
+              </label>
+              <input
+                id="pl-image-file"
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+                className="sr-only"
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
             {errorOf('image')}
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/40 p-3 sm:col-span-2">

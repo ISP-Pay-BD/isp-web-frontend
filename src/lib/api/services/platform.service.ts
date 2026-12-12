@@ -27,6 +27,8 @@ import type {
   PluginSummary,
   ProductShowcaseItem,
   ShowcaseInput,
+  ShowcaseImageItem,
+  ShowcaseIntegrationItem,
   SlaRow,
   SupportTicketDetail,
   SupportTicketRow,
@@ -122,23 +124,26 @@ function mapContact(r: Raw): PlatformContact {
     status: (str(c.status, 'new') as PlatformContact['status']) || 'new',
     message: str(c.message),
     createdAt: str(c.createdAt),
+    updatedAt: nullableStr(c.updatedAt),
   };
 }
 
 function mapTenant(r: Raw): PlatformTenantDetail {
   const t = camelizeKeys<Raw>(r);
+  const b = (t.brandingJson && typeof t.brandingJson === 'object' ? t.brandingJson : {}) as Raw;
   return {
     id: str(t.id),
     name: str(t.name),
     slug: str(t.slug),
     domain: str(t.domain),
     portalUrl: str(t.portalUrl),
-    plan: nullableStr(t.plan),
+    plan: nullableStr(t.plan ?? b.plan),
     status: str(t.status) === 'suspended' ? 'suspended' : 'active',
-    primaryColor: nullableStr(t.primaryColor),
-    secondaryColor: nullableStr(t.secondaryColor),
-    logoUrl: nullableStr(t.logoUrl),
-    notes: nullableStr(t.notes),
+    primaryColor: nullableStr(t.primaryColor ?? b.primaryColor),
+    secondaryColor: nullableStr(t.secondaryColor ?? b.secondaryColor),
+    logoUrl: nullableStr(t.logoUrl ?? b.logoUrl),
+    notes: nullableStr(t.notes ?? b.notes),
+    loginPortal: (b.loginPortal && typeof b.loginPortal === 'object' ? (b.loginPortal as Record<string, unknown>) : null),
     ownerUserId: nullableNum(t.ownerUserId),
     ownerName: nullableStr(t.ownerName),
     ownerEmail: nullableStr(t.ownerEmail),
@@ -186,12 +191,20 @@ function mapAdmin(r: Raw): PlatformAdminUser {
 
 function mapPackage(r: Raw): AdminPackageTier {
   const p = camelizeKeys<Raw>(r);
-  const features = Array.isArray(p.features) ? (p.features as Raw[]) : [];
+  const rawFeatures = Array.isArray(p.features) ? p.features : [];
+  const features = rawFeatures.map((f) =>
+    typeof f === 'string'
+      ? { label: f.replace(/^[+-]\s*/, ''), included: !f.trim().startsWith('-') }
+      : { label: str((f as Raw).label), included: Boolean((f as Raw).included) },
+  );
+  const featuresText =
+    str(p.featuresText) ||
+    features.map((f) => `${f.included ? '+' : '-'} ${f.label}`).join('\n');
   return {
     id: str(p.id),
     name: str(p.name),
     priceBdt: num(p.priceBdt),
-    pricingType: (str(p.pricingType, 'monthly') as AdminPackageTier['pricingType']) || 'monthly',
+    pricingType: (str(p.pricingType ?? p.billingCycle, 'monthly') as AdminPackageTier['pricingType']) || 'monthly',
     planType: (str(p.planType, 'fixed') as AdminPackageTier['planType']) || 'fixed',
     maxCustomers: num(p.maxCustomers),
     previewDays: num(p.previewDays),
@@ -203,8 +216,8 @@ function mapPackage(r: Raw): AdminPackageTier {
     isActive: Boolean(p.isActive),
     sortOrder: num(p.sortOrder),
     assignedUserId: nullableNum(p.assignedUserId),
-    features: features.map((f) => ({ label: str(f.label), included: Boolean(f.included) })),
-    featuresText: str(p.featuresText),
+    features,
+    featuresText,
     tenantCount: num(p.tenantCount),
   };
 }
@@ -237,6 +250,16 @@ function mapBilling(r: Raw): AdminBilling {
     willExpire: nullableStr(b.willExpire),
     trialEndsAt: nullableStr(b.trialEndsAt),
     wallet: wallet ? { balanceBdt: num(wallet.balanceBdt), graceUntil: nullableStr(wallet.graceUntil) } : null,
+    walletTransactions: Array.isArray(b.walletTransactions)
+      ? (b.walletTransactions as Raw[]).map((tx) => ({
+          id: str(tx.id),
+          date: str(tx.date),
+          type: str(tx.type),
+          amountBdt: num(tx.amountBdt),
+          balanceBdt: num(tx.balanceBdt),
+          description: str(tx.description),
+        }))
+      : [],
     paygEstimate: est
       ? {
           baseFee: num(est.baseFee),
@@ -417,7 +440,7 @@ export const platformService = {
     const raw = await http.get<Raw>(`/v1/platform/tenants/${id}`, undefined, signal);
     const tickets = Array.isArray(raw.tickets) ? (raw.tickets as Raw[]) : [];
     return {
-      tenant: mapTenant((raw.tenant ?? {}) as Raw),
+      tenant: mapTenant(((raw.tenant as Raw | undefined) ?? raw) as Raw),
       tickets: tickets.map((t) => {
         const c = camelizeKeys<Raw>(t);
         return {
@@ -462,6 +485,12 @@ export const platformService = {
     http.patch(`/v1/platform/tenants/${id}/status`, { status }),
 
   deleteTenant: (id: string) => http.delete(`/v1/platform/tenants/${id}`),
+
+  uploadTenantLogo: (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('logo', file);
+    return http.upload<{ logo?: string; logo_url?: string }>(`/v1/platform/tenants/${id}/logo`, fd);
+  },
 
   getTenantHealth: async (tenantId: string, signal?: AbortSignal): Promise<TenantHealth> => {
     const h = camelizeKeys<Raw>(await http.get<Raw>(`/v1/platform/tenants/${tenantId}/health`, undefined, signal));
@@ -510,13 +539,7 @@ export const platformService = {
 
   // Packages -------------------------------------------------------------
   getAdminPackages: async (signal?: AbortSignal): Promise<AdminPackagesPayload> => {
-    let d: Raw;
-    try {
-      d = await http.get<Raw>('/v1/platform/admin-packages', undefined, signal);
-    } catch {
-      const items = await http.get<Raw[]>('/v1/platform/plans', undefined, signal);
-      d = { items: Array.isArray(items) ? items : [], total: Array.isArray(items) ? items.length : 0 };
-    }
+    const d = await http.get<Raw>('/v1/platform/packages', undefined, signal);
     const rawItems = Array.isArray(d.items) ? (d.items as Raw[]) : (Array.isArray(d) ? (d as unknown as Raw[]) : []);
     return {
       items: rawItems.map(mapPackage),
@@ -525,10 +548,10 @@ export const platformService = {
       yearlyDiscountPercent: num(d.yearly_discount_percent),
     };
   },
-  createAdminPackage: (payload: AdminPackageInput) => http.post<Raw>('/v1/platform/admin-packages', payload),
+  createAdminPackage: (payload: AdminPackageInput) => http.post<Raw>('/v1/platform/packages', payload),
   updateAdminPackage: (id: string, payload: Partial<AdminPackageInput>) =>
-    http.put<Raw>(`/v1/platform/admin-packages/${id}`, payload),
-  deleteAdminPackage: (id: string) => http.delete(`/v1/platform/admin-packages/${id}`),
+    http.put<Raw>(`/v1/platform/packages/${id}`, payload),
+  deleteAdminPackage: (id: string) => http.delete(`/v1/platform/packages/${id}`),
   savePricingSettings: (payload: { yearly_discount_months: number; yearly_discount_percent: number }) =>
     http.post('/v1/platform/pricing-settings', payload),
 
@@ -551,6 +574,11 @@ export const platformService = {
   updatePlugin: (id: string, payload: Partial<PluginInput>) => http.put<Raw>(`/v1/platform/plugins/${id}`, payload),
   setPluginStatus: (id: string, status: 0 | 1) => http.put(`/v1/platform/plugins/${id}/status`, { status }),
   deletePlugin: (id: string) => http.delete(`/v1/platform/plugins/${id}`),
+  uploadMedia: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return http.upload<{ url: string; name: string }>('/v1/platform/media', fd);
+  },
 
   // Showcase ---------------------------------------------------------------
   getShowcaseSections: async (signal?: AbortSignal): Promise<{ items: ProductShowcaseItem[]; total: number }> => {
@@ -562,6 +590,55 @@ export const platformService = {
   createShowcase: (payload: ShowcaseInput) => http.post<Raw>('/v1/platform/showcase', payload),
   updateShowcase: (id: string, payload: Partial<ShowcaseInput>) => http.put<Raw>(`/v1/platform/showcase/${id}`, payload),
   deleteShowcase: (id: string) => http.delete(`/v1/platform/showcase/${id}`),
+  getShowcaseImages: async (id: string, signal?: AbortSignal): Promise<ShowcaseImageItem[]> => {
+    const rows = await http.get<Raw[]>(`/v1/platform/showcase/${id}/images`, undefined, signal);
+    return (Array.isArray(rows) ? rows : []).map((r) => {
+      const c = camelizeKeys<Raw>(r);
+      return {
+        id: num(c.id),
+        showcaseItemId: num(c.showcaseItemId),
+        filename: str(c.filename),
+        contentType: str(c.contentType),
+        caption: nullableStr(c.caption),
+        sortOrder: num(c.sortOrder),
+        url: str(c.url),
+      };
+    });
+  },
+  uploadShowcaseImage: (payload: {
+    showcase_item_id: number;
+    filename: string;
+    content_type: string;
+    content_base64: string;
+    caption?: string;
+    sort_order?: number;
+  }) => http.post<Raw>('/v1/platform/showcase/images', payload),
+  reorderShowcaseImages: (showcaseItemId: number, orderedIds: number[]) =>
+    http.post<Raw[]>('/v1/platform/showcase/images/reorder', {
+      showcase_item_id: showcaseItemId,
+      ordered_ids: orderedIds,
+    }),
+  deleteShowcaseImage: (imageId: number) => http.delete(`/v1/platform/showcase/images/${imageId}`),
+  getShowcaseIntegrations: async (signal?: AbortSignal): Promise<ShowcaseIntegrationItem[]> => {
+    const d = await http.get<Raw>('/v1/platform/showcase-integrations', undefined, signal);
+    const rows = Array.isArray(d.items) ? (d.items as Raw[]) : [];
+    return rows.map((r) => {
+      const c = camelizeKeys<Raw>(r);
+      return {
+        id: str(c.id),
+        name: str(c.name),
+        tier: str(c.tier) === 'also' ? 'also' : 'core',
+        description: str(c.description),
+        iconClass: str(c.iconClass),
+        logoUrl: str(c.logoUrl),
+        sortOrder: num(c.sortOrder),
+        status: str(c.status) === 'inactive' ? 'inactive' : 'active',
+      };
+    });
+  },
+  createShowcaseIntegration: (fd: FormData) => http.upload<Raw>('/v1/platform/showcase-integrations', fd),
+  updateShowcaseIntegration: (id: string, fd: FormData) => http.upload<Raw>(`/v1/platform/showcase-integrations/${id}`, fd),
+  deleteShowcaseIntegration: (id: string) => http.delete(`/v1/platform/showcase-integrations/${id}`),
 
   // Leads ----------------------------------------------------------------
   getLeads: (params?: ListParams & { status?: string }, signal?: AbortSignal) =>
@@ -578,6 +655,7 @@ export const platformService = {
     }),
   updateLeadStatus: (id: string, status: PlatformContact['status']) =>
     http.patch(`/v1/platform/contacts/${id}/status`, { status }),
+  deleteLead: (id: string) => http.delete(`/v1/platform/contacts/${id}`),
 
   // Revenue / usage -------------------------------------------------------
   getPlatformRevenue: async (signal?: AbortSignal): Promise<PlatformRevenue> => {
@@ -607,6 +685,70 @@ export const platformService = {
         tenants: num(t.tenants),
         mrrBdt: num(t.mrrBdt),
       })),
+    };
+  },
+
+  getPlatformRevenueRecords: async (
+    params?: {
+      search?: string;
+      admin_id?: string;
+      package_id?: string;
+      exclude_payg?: boolean;
+      month?: string;
+      year?: string;
+      status?: string;
+      payment_type?: string;
+    },
+    signal?: AbortSignal,
+  ) => {
+    const q: Record<string, unknown> = {};
+    if (params?.search) q.search = params.search;
+    if (params?.admin_id) q.admin_id = params.admin_id;
+    if (params?.package_id) q.package_id = params.package_id;
+    if (params?.exclude_payg) q.exclude_payg = '1';
+    if (params?.month) q.month = params.month;
+    if (params?.year) q.year = params.year;
+    if (params?.status) q.status = params.status;
+    if (params?.payment_type) q.payment_type = params.payment_type;
+    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/revenue/records', q, signal));
+    return {
+      items: (Array.isArray(d.items) ? (d.items as Raw[]) : []).map((r) => ({
+        id: str(r.id),
+        invoice: str(r.invoice),
+        admin: str(r.admin),
+        email: str(r.email),
+        packageName: str(r.package),
+        month: str(r.month),
+        amountBdt: num(r.amountBdt),
+        paidVia: str(r.paidVia),
+        status: str(r.status),
+        paidAt: str(r.paidAt),
+      })),
+      totalCount: num(d.totalCount),
+      totalAmountBdt: num(d.totalAmountBdt),
+    };
+  },
+
+  getPlatformRevenuePackageStats: async (
+    params?: { from_ym?: string; to_ym?: string; status?: string },
+    signal?: AbortSignal,
+  ) => {
+    const q: Record<string, unknown> = {};
+    if (params?.from_ym) q.from_ym = params.from_ym;
+    if (params?.to_ym) q.to_ym = params.to_ym;
+    if (params?.status) q.status = params.status;
+    const d = camelizeKeys<Raw>(await http.get<Raw>('/v1/platform/revenue/package-stats', q, signal));
+    return {
+      items: (Array.isArray(d.items) ? (d.items as Raw[]) : []).map((r) => ({
+        packageId: str(r.packageId),
+        packageName: str(r.packageName),
+        occupiedNow: num(r.occupiedNow),
+        periodPayments: num(r.periodPayments),
+        adminsPaid: num(r.adminsPaid),
+        periodAmountBdt: num(r.periodAmountBdt),
+      })),
+      totalPayments: num(d.totalPayments),
+      totalAmountBdt: num(d.totalAmountBdt),
     };
   },
 
@@ -685,6 +827,23 @@ export const platformService = {
     mapTicketDetail(await http.post<Raw>(`/v1/platform/support-tickets/${id}/reply`, status ? { body, status } : { body })),
   setSupportTicketStatus: (id: string, status: SupportTicketRow['status']) =>
     http.patch(`/v1/platform/support-tickets/${id}/status`, { status }),
+  createSupportTicket: (payload: {
+    subject: string;
+    category: string;
+    priority: string;
+    message: string;
+    tenant_id?: number;
+    user_id?: number;
+  }) => http.post<Raw>('/v1/platform/support-tickets', payload),
+  updateSupportTicket: (
+    id: string,
+    payload: { subject?: string; category?: string; priority?: string; remarks?: string; status?: string },
+  ) => http.put<Raw>(`/v1/platform/support-tickets/${id}`, payload),
+  deleteSupportTicket: (id: string) => http.delete(`/v1/platform/support-tickets/${id}`),
+  bulkDeleteSupportTickets: (ids: number[]) =>
+    http.post('/v1/platform/support-tickets/bulk-delete', { ids }),
+  transferSupportTickets: (payload: { ids: number[]; user_id?: number; tenant_id?: number; note?: string }) =>
+    http.post('/v1/platform/support-tickets/transfer', payload),
 
   // Settings / maintenance -----------------------------------------------
   getSoftwareSettings: async (signal?: AbortSignal): Promise<PlatformSoftwareSettings> =>

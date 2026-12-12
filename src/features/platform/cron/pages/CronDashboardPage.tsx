@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, Unlock } from 'lucide-react';
 import { formatCount } from '@/lib/format';
 import { PlatformPageHeader, platformDateTime } from '@/features/platform/shared';
@@ -18,6 +18,15 @@ export function CronDashboardPage() {
   const { data, isLoading, error, refetch, isFetching } = useCronStatus();
   const { reset, run } = useCronActions();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [liveRefresh, setLiveRefresh] = useState(false);
+
+  useEffect(() => {
+    if (!liveRefresh) return;
+    const id = setInterval(() => {
+      void refetch();
+    }, 4000);
+    return () => clearInterval(id);
+  }, [liveRefresh, refetch]);
 
   const header = (
     <PlatformPageHeader
@@ -33,6 +42,13 @@ export function CronDashboardPage() {
       actions={
         data ? (
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant={liveRefresh ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setLiveRefresh((v) => !v)}
+            >
+              {liveRefresh ? t('platform.cron.liveOn', 'Live (4s)') : t('platform.cron.liveOff', 'Auto refresh')}
+            </Button>
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
               {t('platform.cron.refresh', 'Refresh')}

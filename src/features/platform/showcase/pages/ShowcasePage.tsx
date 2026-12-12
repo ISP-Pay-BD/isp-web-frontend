@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { ImageIcon, Plus, Pencil, Trash2 } from 'lucide-react';
+import { ImageIcon, Plus, Pencil, Trash2, Images } from 'lucide-react';
+import { ShowcaseImagesDialog } from '../components/ShowcaseImagesDialog';
+import { ShowcaseIntegrationsTab } from '../components/ShowcaseIntegrationsTab';
 import { platformService } from '@/lib/api/services/platform.service';
 import { handleApiError } from '@/lib/api/utils/error-handler';
 import { PlatformPageHeader, platformDate } from '@/features/platform/shared';
@@ -126,11 +128,12 @@ function ShowcaseDialog({
 export function ShowcasePage() {
   const t = useTranslations();
   const qc = useQueryClient();
-  const [target, setTarget] = useState<'all' | 'website' | 'mobile'>('all');
+  const [target, setTarget] = useState<'all' | 'website' | 'mobile' | 'integrations'>('all');
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProductShowcaseItem | null>(null);
   const [deleting, setDeleting] = useState<ProductShowcaseItem | null>(null);
+  const [imagesSection, setImagesSection] = useState<ProductShowcaseItem | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'showcase'],
@@ -206,7 +209,7 @@ export function ShowcasePage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
-          {(['all', 'website', 'mobile'] as const).map((tab) => (
+          {(['all', 'website', 'mobile', 'integrations'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -217,24 +220,34 @@ export function ShowcasePage() {
                   : 'bg-card border border-border/70 hover:bg-muted text-muted-foreground'
               }`}
             >
-              {tab === 'all' ? t('platform.showcase.page.tabAll', 'All') : tab === 'website' ? t('platform.showcase.page.website', 'Website') : t('platform.showcase.page.tabMobile', 'Mobile')}
+              {tab === 'all'
+                ? t('platform.showcase.page.tabAll', 'All')
+                : tab === 'website'
+                  ? t('platform.showcase.page.website', 'Website')
+                  : tab === 'mobile'
+                    ? t('platform.showcase.page.tabMobile', 'Mobile')
+                    : t('platform.showcase.page.tabIntegrations', 'Integrations')}
             </button>
           ))}
         </div>
 
-        <div className="max-w-xs w-full">
-          <input
-            type="search"
-            placeholder={t('platform.showcase.page.searchPlaceholder', 'Search sections...')}
-            aria-label={t('platform.showcase.page.searchLabel', 'Search sections')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-8 px-3 rounded-lg border border-border/70 bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        {target !== 'integrations' ? (
+          <div className="max-w-xs w-full">
+            <input
+              type="search"
+              placeholder={t('platform.showcase.page.searchPlaceholder', 'Search sections...')}
+              aria-label={t('platform.showcase.page.searchLabel', 'Search sections')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full h-8 px-3 rounded-lg border border-border/70 bg-card text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        ) : null}
       </div>
 
-      {filteredItems.length === 0 ? (
+      {target === 'integrations' ? (
+        <ShowcaseIntegrationsTab />
+      ) : filteredItems.length === 0 ? (
         <EmptyState
           title={data.items.length === 0 ? t('platform.showcase.page.emptyNone', 'No showcase sections yet') : t('platform.showcase.page.emptyFiltered', 'No sections match')}
           description={data.items.length === 0 ? t('platform.showcase.page.emptyHint', 'Create a section, then upload its screenshots from the classic admin.') : undefined}
@@ -293,6 +306,16 @@ export function ShowcasePage() {
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs"
+                    title={t('platform.showcase.images.manage', 'Manage screenshots')}
+                    aria-label={t('platform.showcase.images.manage', 'Manage screenshots')}
+                    onClick={() => setImagesSection(item)}
+                  >
+                    <Images className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
                     aria-label={t('platform.showcase.page.edit', 'Edit section')}
                     onClick={() => {
                       setEditing(item);
@@ -318,6 +341,7 @@ export function ShowcasePage() {
       )}
 
       <ShowcaseDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+      <ShowcaseImagesDialog section={imagesSection} onClose={() => setImagesSection(null)} />
 
       <ConfirmDialog
         open={Boolean(deleting)}

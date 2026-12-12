@@ -43,6 +43,7 @@ export function useCustomerListUrl() {
       ? (status as QuickStatus)
       : ('all' as QuickStatus),
     area: read('area'),
+    subArea: read('subArea'),
     pkg: read('package'),
     router: read('router'),
     conn: read('conn'),

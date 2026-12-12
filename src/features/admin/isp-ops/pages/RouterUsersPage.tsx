@@ -61,6 +61,16 @@ export function RouterUsersPage() {
         ),
       },
       {
+        accessorKey: 'service',
+        header: t('admin.ops.routerUsers.colService', 'Service'),
+        cell: ({ row }) => <span className="font-mono text-xs uppercase">{row.original.service || 'pppoe'}</span>,
+      },
+      {
+        accessorKey: 'sessionId',
+        header: t('admin.ops.routerUsers.colSessionId', 'Session ID'),
+        cell: ({ row }) => <span className="font-mono text-xs text-muted-foreground">{row.original.sessionId || '—'}</span>,
+      },
+      {
         accessorKey: 'active',
         header: t('admin.ops.routerUsers.colStatus', 'Status'),
         cell: ({ row }) => <StatusBadge status={row.original.active ? 'online' : 'offline'} />,

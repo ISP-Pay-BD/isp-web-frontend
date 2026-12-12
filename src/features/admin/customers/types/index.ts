@@ -144,6 +144,7 @@ export interface CustomerListFilters {
   connStatus?: 'conn' | 'disconn';
   expiry?: string;
   areaId?: string;
+  subAreaId?: string;
   packageId?: string;
   routerId?: string;
   accessType?: ConnectionType;

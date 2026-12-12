@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { usePackageMutations, usePackageSummary, usePackages } from '../hooks/use-packages';
 import { usePackageFormDialog } from '../hooks/use-package-form-dialog';
 import { usePackageLabels } from '../hooks/use-package-labels';
 import type { IspPackage } from '../types';
-import type { PackageViewMode, StatusFilter } from '../components/package-helpers';
+import type { PackageViewMode, StatusFilter, VisibilityFilter } from '../components/package-helpers';
 import { buildPackageColumns } from '../components/package-columns';
 import { PackageKpiRibbon } from '../components/PackageKpiRibbon';
 import { PackagesToolbar } from '../components/PackagesToolbar';
@@ -31,11 +31,12 @@ export function PackagesPage() {
   const { t } = useLocale();
   const { cycleLabel, statusLabel } = usePackageLabels();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('all');
   const [viewMode, setViewMode] = useState<PackageViewMode>('table');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim());
   const [pageSize, setPageSize] = useState(20);
-  const pageKey = `${statusFilter}|${debouncedSearch}|${pageSize}`;
+  const pageKey = `${statusFilter}|${visibilityFilter}|${debouncedSearch}|${pageSize}`;
   const [pageState, setPageState] = useState({ key: pageKey, page: 1 });
   const page = pageState.key === pageKey ? pageState.page : 1;
 
@@ -44,12 +45,15 @@ export function PackagesPage() {
     perPage: pageSize,
     search: debouncedSearch,
     status: statusFilter,
+    visibility: visibilityFilter,
   });
   const summaryQuery = usePackageSummary();
   const m = usePackageMutations();
 
   const [selectedPkg, setSelectedPkg] = useState<IspPackage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IspPackage | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const { form, dialogOpen, setDialogOpen, editPkg, openCreate, openEdit, onSubmit } =
     usePackageFormDialog(m);
@@ -61,9 +65,10 @@ export function PackagesPage() {
     formState: { errors, isSubmitting },
   } = form;
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data?.items]);
   const summary = summaryQuery.data;
   const kpi = (n: number | undefined) => (summary ? (n ?? 0) : '…');
+  const allVisibleSelected = items.length > 0 && items.every((p) => selectedIds.includes(p.id));
 
   const columns = useMemo<LegacyColumnDef<IspPackage, unknown>[]>(
     () =>
@@ -73,8 +78,13 @@ export function PackagesPage() {
         onSelect: setSelectedPkg,
         onEdit: openEdit,
         onDelete: setDeleteTarget,
+        selectedIds,
+        allVisibleSelected,
+        onToggleAll: (checked) => setSelectedIds(checked ? items.map((p) => p.id) : []),
+        onToggleOne: (id, checked) =>
+          setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((x) => x !== id))),
       }),
-    [openEdit, t, cycleLabel],
+    [allVisibleSelected, cycleLabel, items, openEdit, selectedIds, t],
   );
 
   if (isLoading) return <PageSkeleton variant="cards" rows={6} />;
@@ -108,15 +118,29 @@ export function PackagesPage() {
           { label: t('nav.packages', 'Packages') },
         ]}
         actions={
-          <Can menu="packages" action="create">
-            <Button
-              size="sm"
-              onClick={openCreate}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold shadow-sm"
-            >
-              <Plus className="h-3.5 w-3.5" /> {t('admin.packages.page.add', 'Add Package')}
-            </Button>
-          </Can>
+          <div className="flex items-center gap-2">
+            {selectedIds.length > 0 && (
+              <Can menu="packages" action="delete">
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  className="gap-1.5 text-xs font-semibold shadow-sm"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> {t('admin.packages.page.deleteSelected', 'Delete ({n})', { n: selectedIds.length })}
+                </Button>
+              </Can>
+            )}
+            <Can menu="packages" action="create">
+              <Button
+                size="sm"
+                onClick={openCreate}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('admin.packages.page.add', 'Add Package')}
+              </Button>
+            </Can>
+          </div>
         }
       />
 
@@ -129,6 +153,8 @@ export function PackagesPage() {
         onSearchChange={setSearch}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
+        visibilityFilter={visibilityFilter}
+        onVisibilityFilterChange={setVisibilityFilter}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         summary={summary}
@@ -216,6 +242,7 @@ export function PackagesPage() {
         setValue={setValue}
         pricingType={watch('pricing_type')}
         status={watch('status')}
+        visibility={watch('visibility')}
         errors={errors}
         isSubmitting={isSubmitting}
         cycleLabel={cycleLabel}
@@ -243,6 +270,20 @@ export function PackagesPage() {
             await m.remove.mutateAsync(deleteTarget.id);
             setDeleteTarget(null);
           }
+        }}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={t('admin.packages.page.bulkDeleteTitle', 'Delete Selected Packages')}
+        description={t('admin.packages.page.bulkDeleteDesc', 'Are you sure you want to delete {n} selected package(s)?', { n: selectedIds.length })}
+        confirmLabel={t('common.delete', 'Delete')}
+        destructive
+        onConfirm={async () => {
+          await m.bulkRemove.mutateAsync(selectedIds);
+          setSelectedIds([]);
+          setBulkDeleteOpen(false);
         }}
       />
     </div>

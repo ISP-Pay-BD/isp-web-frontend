@@ -29,6 +29,7 @@ export interface PlatformContact {
   status: 'new' | 'contacted' | 'qualified' | 'won' | 'lost';
   message: string;
   createdAt: string;
+  updatedAt?: string | null;
 }
 
 export interface ContactSummary {
@@ -91,6 +92,7 @@ export interface PlatformTenant {
   secondaryColor: string | null;
   logoUrl: string | null;
   notes: string | null;
+  loginPortal?: Record<string, unknown> | null;
   ownerUserId: number | null;
   ownerName: string | null;
   ownerEmail: string | null;
@@ -235,6 +237,15 @@ export interface BillingPackageOption {
   previewDays: number;
 }
 
+export interface WalletTransactionRow {
+  id: string;
+  date: string;
+  type: string;
+  amountBdt: number;
+  balanceBdt: number;
+  description: string;
+}
+
 export interface AdminBilling {
   adminId: string;
   name: string;
@@ -247,6 +258,7 @@ export interface AdminBilling {
   willExpire: string | null;
   trialEndsAt: string | null;
   wallet: { balanceBdt: number; graceUntil: string | null } | null;
+  walletTransactions?: WalletTransactionRow[];
   paygEstimate: {
     baseFee: number;
     perUserRate: number;
@@ -370,6 +382,27 @@ export interface PluginInput {
 }
 
 /** Kept compatible with the admin product-showcase screen (title/subtitle/views…). */
+export interface ShowcaseImageItem {
+  id: number;
+  showcaseItemId: number;
+  filename: string;
+  contentType: string;
+  caption: string | null;
+  sortOrder: number;
+  url: string;
+}
+
+export interface ShowcaseIntegrationItem {
+  id: string;
+  name: string;
+  tier: 'core' | 'also';
+  description: string;
+  iconClass: string;
+  logoUrl: string;
+  sortOrder: number;
+  status: 'active' | 'inactive';
+}
+
 export interface ProductShowcaseItem {
   id: string;
   title: string;

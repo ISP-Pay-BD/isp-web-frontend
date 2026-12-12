@@ -25,6 +25,7 @@ import { ChartTooltip } from '@/components/shared/charts/ChartTooltip';
 import { DataTable } from '@/features/shared/data-table';
 import { formatBdt } from '@/lib/format';
 import { useTranslations } from '@/i18n/locale-context';
+import { RevenueTabsSection } from '../components/RevenueTabsSection';
 
 const COLORS = ['#e85a1a', '#2563eb', '#16a34a', '#9333ea'];
 
@@ -247,6 +248,8 @@ export function RevenuePage() {
           />
         </CardContent>
       </Card>
+
+      <RevenueTabsSection />
     </div>
   );
 }

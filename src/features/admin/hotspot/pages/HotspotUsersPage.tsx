@@ -64,6 +64,7 @@ import {
   Ban,
   Power,
   Loader2,
+  Printer,
 } from 'lucide-react';
 
 const ALL_PROFILES = '__all__';
@@ -128,6 +129,7 @@ function UsersBody({
   const table = useServerTable();
   const { page, pageSize, search } = table;
   const [profileFilter, setProfileFilter] = useState('');
+  const [serverFilter, setServerFilter] = useState('');
   const [extendTarget, setExtendTarget] = useState<HotspotUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HotspotUser | null>(null);
 
@@ -346,7 +348,11 @@ function UsersBody({
 
       <DataTable urlState
         columns={columns}
-        data={users.data?.items ?? []}
+        data={
+          serverFilter
+            ? (users.data?.items ?? []).filter((u) => (u.server || '') === serverFilter)
+            : (users.data?.items ?? [])
+        }
         isLoading={users.isLoading}
         emptyTitle={
           search || profileFilter
@@ -357,27 +363,54 @@ function UsersBody({
         searchPlaceholder={t('admin.hotspot.users.searchPlaceholder', 'Search by username or comment...')}
         getRowId={(r) => r.id}
         toolbarActions={
-          profiles.length > 0 ? (
-            <Select
-              value={profileFilter || ALL_PROFILES}
-              onValueChange={(v) => {
-                setProfileFilter(!v || v === ALL_PROFILES ? '' : String(v));
-                table.resetPage();
-              }}
-            >
-              <SelectTrigger className="h-9 min-w-40" aria-label={t('admin.hotspot.users.filterProfile', 'Filter by profile')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_PROFILES}>{t('admin.hotspot.users.allProfiles', 'All profiles')}</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id || p.name} value={p.name}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {profiles.length > 0 ? (
+              <Select
+                value={profileFilter || ALL_PROFILES}
+                onValueChange={(v) => {
+                  setProfileFilter(!v || v === ALL_PROFILES ? '' : String(v));
+                  table.resetPage();
+                }}
+              >
+                <SelectTrigger className="h-9 min-w-40" aria-label={t('admin.hotspot.users.filterProfile', 'Filter by profile')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_PROFILES}>{t('admin.hotspot.users.allProfiles', 'All profiles')}</SelectItem>
+                  {profiles.map((p) => (
+                    <SelectItem key={p.id || p.name} value={p.name}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            {servers.length > 0 ? (
+              <Select
+                value={serverFilter || ALL_PROFILES}
+                onValueChange={(v) => {
+                  setServerFilter(!v || v === ALL_PROFILES ? '' : String(v));
+                  table.resetPage();
+                }}
+              >
+                <SelectTrigger className="h-9 min-w-36" aria-label={t('admin.hotspot.users.filterServer', 'Filter by server')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_PROFILES}>{t('admin.hotspot.users.allServers', 'All servers')}</SelectItem>
+                  {servers.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => window.print()} className="h-9">
+              <Printer className="mr-1.5 h-4 w-4" />
+              {t('common.print', 'Print')}
+            </Button>
+          </div>
         }
         server={table.server(total)}
       />

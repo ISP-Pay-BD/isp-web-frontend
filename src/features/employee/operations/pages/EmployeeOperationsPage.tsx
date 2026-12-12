@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -10,10 +11,12 @@ import {
   CheckCircle2,
   ClipboardList,
   HardHat,
+  MapPin,
   RefreshCw,
   Ticket,
   Wallet,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { StatCard } from '@/components/shared/StatCard';
 import { CurrencyDisplay } from '@/components/shared/CurrencyDisplay';
 import { Button } from '@/components/ui/button';
@@ -27,6 +30,8 @@ import {
   EmployeeEmptyState,
 } from '@/features/employee/shared';
 import { formatMonthName } from '@/features/employee/shared/lib/datetime';
+import { employeeService } from '@/lib/api/services/employee.service';
+import { useEmployeeProfile } from '@/features/employee/profile/hooks/use-employee-profile';
 import { useEmployeeOperations } from '../hooks/use-employee-operations';
 import type { EmployeeOperations } from '../lib/map-operations';
 import {
@@ -91,6 +96,48 @@ const PERMISSION_ACTIONS = [
 export function EmployeeOperationsPage() {
   const t = useTranslations();
   const { data, isLoading, isError, error, refetch, isFetching } = useEmployeeOperations();
+  const { data: profile } = useEmployeeProfile();
+  const [pingingLocation, setPingingLocation] = useState(false);
+  const [lastPingAt, setLastPingAt] = useState<string | null>(null);
+
+  const sendLocationPing = useCallback(
+    (silent = false) => {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        if (!silent) toast.error(t('employee.operations.gpsUnsupported', 'GPS location is not supported in this browser'));
+        return;
+      }
+      setPingingLocation(true);
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            await employeeService.recordLocation({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+            });
+            setLastPingAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            if (!silent) toast.success(t('employee.operations.gpsSent', 'Location updated'));
+          } catch {
+            if (!silent) toast.error(t('employee.operations.gpsFailed', 'Could not update location'));
+          } finally {
+            setPingingLocation(false);
+          }
+        },
+        () => {
+          setPingingLocation(false);
+          if (!silent) toast.error(t('employee.operations.gpsDenied', 'Location permission denied'));
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      );
+    },
+    [t],
+  );
+
+  useEffect(() => {
+    if (!profile?.locationRequired) return;
+    const intervalSec = profile.locationInterval > 0 ? profile.locationInterval : 300;
+    const id = window.setInterval(() => sendLocationPing(true), intervalSec * 1000);
+    return () => window.clearInterval(id);
+  }, [profile?.locationRequired, profile?.locationInterval, sendLocationPing]);
   const title = t('employee.operations.title', 'My operations');
   const breadcrumbs = [
     { label: t('employee.common.breadcrumb', 'Employee'), href: '/employee/dashboard' },
@@ -148,6 +195,35 @@ export function EmployeeOperationsPage() {
       }
     >
       <div className="space-y-6">
+        {profile?.locationRequired && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2.5">
+              <MapPin className="h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <span className="font-semibold text-foreground">
+                  {t('employee.operations.gpsRequired', 'GPS location tracking is enabled')}
+                </span>
+                {lastPingAt ? (
+                  <span className="text-muted-foreground ml-2">
+                    {t('employee.operations.gpsLastPing', 'Last updated at {time}', { time: lastPingAt })}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => sendLocationPing(false)}
+              disabled={pingingLocation}
+            >
+              {pingingLocation
+                ? t('employee.operations.gpsSending', 'Updating…')
+                : t('employee.operations.gpsPingNow', 'Update Location')}
+            </Button>
+          </div>
+        )}
+
         <nav
           aria-label={t('employee.operations.quickActions', 'Quick actions')}
           className="grid grid-cols-2 gap-2 sm:grid-cols-4"

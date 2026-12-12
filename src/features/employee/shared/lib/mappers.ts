@@ -21,15 +21,22 @@ const oneOf = <T extends string>(value: string, allowed: readonly T[], fallback:
   (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 
 export function mapSalary(r: RawRow): EmployeeSalary {
+  const fromCents =
+    r.amount_cents !== undefined && r.amount_cents !== null && r.amount_cents !== ''
+      ? Number(r.amount_cents) / 100
+      : 0;
+  const amountVal = num(r.net_amount ?? r.amount ?? fromCents);
+  const grossVal = num(r.gross_salary ?? r.amount ?? fromCents);
+  const rawStatus = str(r.status) || (str(r.paid_at) ? 'successful' : 'pending');
   return {
     id: str(r.id),
     invoice: str(r.invoice),
     month: str(r.month),
     year: optNum(r.year),
-    netAmount: num(r.net_amount ?? r.amount),
+    netAmount: amountVal,
     advanceDeducted: num(r.advance_deducted),
-    grossSalary: num(r.gross_salary ?? r.amount),
-    status: oneOf<SalaryStatus>(str(r.status), ['successful', 'pending', 'failed'], 'pending'),
+    grossSalary: grossVal,
+    status: oneOf<SalaryStatus>(rawStatus, ['successful', 'pending', 'failed'], 'pending'),
     paidVia: str(r.paid_via),
     paidAt: str(r.paid_at),
     createdAt: str(r.created_at),
@@ -37,13 +44,17 @@ export function mapSalary(r: RawRow): EmployeeSalary {
 }
 
 export function mapAdvance(r: RawRow): EmployeeAdvanceRequest {
+  const fromCents =
+    r.amount_cents !== undefined && r.amount_cents !== null && r.amount_cents !== ''
+      ? Number(r.amount_cents) / 100
+      : 0;
   return {
     id: str(r.id),
-    amount: num(r.amount),
+    amount: num(r.amount ?? fromCents),
     reason: str(r.reason),
     status: oneOf<AdvanceStatus>(str(r.status), ['pending', 'approved', 'rejected', 'deducted'], 'pending'),
-    requestedAt: str(r.created_at),
-    approvedAt: str(r.approved_at),
+    requestedAt: str(r.created_at || r.requested_at),
+    approvedAt: str(r.approved_at || r.decided_at),
     deductMonth: str(r.deduct_month),
     rejectionReason: str(r.rejection_reason),
   };
@@ -73,8 +84,19 @@ export function mapSummary(r: RawRow): EmployeeSummary {
   const last = (r.last_location ?? null) as RawRow | null;
   const lat = last ? optNum(last.latitude) : null;
   const lng = last ? optNum(last.longitude) : null;
+  const emp = (r.employee ?? null) as RawRow | null;
+  const recentPayments = Array.isArray(r.recent_payments) ? (r.recent_payments as RawRow[]) : [];
+  const pendingAdvances = Array.isArray(r.pending_advances) ? (r.pending_advances as RawRow[]) : [];
+  const computedSalaryReceived = recentPayments.reduce(
+    (sum, p) => sum + num(p.net_amount ?? p.amount ?? (p.amount_cents ? Number(p.amount_cents) / 100 : 0)),
+    0,
+  );
+  const computedAdvancePending = pendingAdvances.filter((a) => str(a.status) === 'pending').length;
+  const computedAdvanceApproved = pendingAdvances
+    .filter((a) => str(a.status) === 'approved')
+    .reduce((sum, a) => sum + num(a.amount ?? (a.amount_cents ? Number(a.amount_cents) / 100 : 0)), 0);
   return {
-    employeeName: str(r.employee_name),
+    employeeName: str(r.employee_name || emp?.name),
     checkedInToday: flag(r.checked_in_today),
     checkedOutToday: flag(r.checked_out_today),
     todayCheckIn: today ? str(today.check_in) : '',
@@ -83,10 +105,12 @@ export function mapSummary(r: RawRow): EmployeeSummary {
       last && lat !== null && lng !== null
         ? { latitude: lat, longitude: lng, address: str(last.address), createdAt: str(last.created_at) }
         : null,
-    salaryReceived: num(r.salary_received),
+    salaryReceived: r.salary_received !== undefined ? num(r.salary_received) : computedSalaryReceived,
     salaryPending: num(r.salary_pending),
-    advancePendingCount: num(r.advance_salary_pending_count),
-    advanceApprovedTotal: num(r.advance_salary_approved_total),
+    advancePendingCount:
+      r.advance_salary_pending_count !== undefined ? num(r.advance_salary_pending_count) : computedAdvancePending,
+    advanceApprovedTotal:
+      r.advance_salary_approved_total !== undefined ? num(r.advance_salary_approved_total) : computedAdvanceApproved,
   };
 }
 

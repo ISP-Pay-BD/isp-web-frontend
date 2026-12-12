@@ -1,0 +1,246 @@
+{
+  "common": {
+    "print": "প্রিন্ট",
+    "header": {
+      "resellerBalance": "রিসেলার ওয়ালেট ব্যালেন্স",
+      "supportTickets": "সাপোর্ট টিকিট"
+    }
+  },
+  "admin": {
+    "areas": {
+      "toast": {
+        "bulkDeleted": "নির্বাচিত সার্ভিস এরিয়াগুলো মুছে ফেলা হয়েছে",
+        "subBulkDeleted": "নির্বাচিত সাব-এরিয়াগুলো মুছে ফেলা হয়েছে"
+      },
+      "page": {
+        "selectAllSubs": "সব সাব-এরিয়া নির্বাচন করুন",
+        "selectSub": "{name} নির্বাচন করুন",
+        "deleteSelected": "মুছে ফেলুন ({n})",
+        "selectArea": "{name} নির্বাচন করুন",
+        "bulkDeleteTitle": "নির্বাচিত এরিয়াগুলো মুছে ফেলুন",
+        "bulkDeleteDesc": "আপনি কি নিশ্চিত যে {n}টি নির্বাচিত সার্ভিস এরিয়া মুছে ফেলতে চান?",
+        "bulkDeleteSubTitle": "নির্বাচিত সাব-এরিয়াগুলো মুছে ফেলুন",
+        "bulkDeleteSubDesc": "আপনি কি নিশ্চিত যে {n}টি নির্বাচিত সাব-এরিয়া মুছে ফেলতে চান?"
+      }
+    },
+    "customerBilling": {
+      "packageChanged": "প্যাকেজ আপডেট হয়েছে",
+      "routerChanged": "রাউটার আপডেট হয়েছে",
+      "connDateChanged": "সংযোগের তারিখ আপডেট হয়েছে",
+      "changesTitle": "প্যাকেজ, রাউটার ও সংযোগের তারিখ",
+      "changePackage": "প্যাকেজ পরিবর্তন করুন",
+      "selectPackage": "প্যাকেজ নির্বাচন করুন",
+      "changeRouter": "রাউটার পরিবর্তন করুন",
+      "selectRouter": "রাউটার নির্বাচন করুন",
+      "editConnDate": "সংযোগের তারিখ পরিবর্তন করুন"
+    },
+    "customerPayments": {
+      "list": {
+        "invoicesGenerated": "মাসিক ইনভয়েস তৈরি হয়েছে",
+        "colMonth": "মাস",
+        "generateInvoices": "ইনভয়েস তৈরি করুন"
+      }
+    },
+    "customers": {
+      "form": {
+        "latitude": "অক্ষাংশ (Latitude GPS)",
+        "longitude": "দ্রাঘিমাংশ (Longitude GPS)",
+        "cableRequirement": "কেবল প্রয়োজন (মিটার)",
+        "fiberCode": "ফাইবার / TJ কোড",
+        "numberOfCore": "কোর সংখ্যা",
+        "coreColor": "কোরের রঙ",
+        "otc": "OTC চার্জ (৳)"
+      },
+      "list": {
+        "subscriptionLink": "সাবস্ক্রিপশন লিংক",
+        "copySubLink": "সাবস্ক্রিপশন লিংক কপি করুন",
+        "allSubAreas": "সব সাব-এরিয়া"
+      }
+    },
+    "dashboard": {
+      "customize": "কাস্টমাইজ",
+      "widgets": "ড্যাশবোর্ড উইজেট",
+      "primaryKpis": "মূল KPI সমূহ",
+      "uplinks": "আপলিংক",
+      "reseller": {
+        "remainingFund": "অবশিষ্ট তহবিল",
+        "viewLedger": "ফান্ডিং লেজার",
+        "addFund": "সেল্ফ রিচার্জ"
+      }
+    },
+    "hotspot": {
+      "reports": {
+        "thisYear": "এই বছর"
+      },
+      "users": {
+        "filterServer": "সার্ভার অনুযায়ী ফিল্টার করুন",
+        "allServers": "সব সার্ভার"
+      }
+    },
+    "hr": {
+      "attendance": {
+        "colDuration": "সময়কাল"
+      },
+      "employees": {
+        "colNid": "জাতীয় পরিচয়পত্র (NID)",
+        "nidVerified": "যাচাইকৃত",
+        "selectAll": "সব কর্মচারী নির্বাচন করুন",
+        "selectOne": "{name} নির্বাচন করুন",
+        "deleteSelected": "মুছে ফেলুন ({n})",
+        "bulkDeleteTitle": "নির্বাচিত কর্মচারীদের মুছে ফেলুন",
+        "bulkDeleteDesc": "আপনি কি নিশ্চিত যে {n}জন নির্বাচিত কর্মচারীকে মুছে ফেলতে চান?",
+        "bulkDeleted": "নির্বাচিত কর্মচারীদের মুছে ফেলা হয়েছে"
+      }
+    },
+    "ops": {
+      "routerUsers": {
+        "colService": "সার্ভিস",
+        "colSessionId": "সেশন আইডি"
+      }
+    },
+    "packages": {
+      "page": {
+        "selectAll": "সব প্যাকেজ নির্বাচন করুন",
+        "selectOne": "{name} নির্বাচন করুন",
+        "visibility": "কাস্টমারের কাছে দৃশ্যমানতা",
+        "hiddenShort": "লুকানো",
+        "visibleShort": "দৃশ্যমান",
+        "visible": "কাস্টমারের কাছে দৃশ্যমান",
+        "hidden": "কাস্টমারের কাছ থেকে লুকানো",
+        "visAll": "সব দৃশ্যমানতা",
+        "deleteSelected": "মুছে ফেলুন ({n})",
+        "bulkDeleteTitle": "নির্বাচিত প্যাকেজগুলো মুছে ফেলুন",
+        "bulkDeleteDesc": "আপনি কি নিশ্চিত যে {n}টি নির্বাচিত প্যাকেজ মুছে ফেলতে চান?"
+      },
+      "toast": {
+        "bulkDeleted": "নির্বাচিত প্যাকেজগুলো মুছে ফেলা হয়েছে"
+      }
+    },
+    "pop": {
+      "funding": {
+        "deleteEntry": "ফান্ডিং এন্ট্রি মুছে ফেলুন",
+        "deleteTitle": "ফান্ডিং এন্ট্রি মুছে ফেলুন",
+        "deleteDesc": "আপনি কি নিশ্চিত যে এই ফান্ডিং এন্ট্রিটি মুছে ফেলতে চান?",
+        "deleted": "ফান্ডিং এন্ট্রি মুছে ফেলা হয়েছে"
+      },
+      "resellers": {
+        "statusToggled": "POP স্ট্যাটাস আপডেট হয়েছে",
+        "toggleStatus": "POP স্ট্যাটাস পরিবর্তন করুন",
+        "fundToggled": "ফান্ডিং অনুমতি আপডেট হয়েছে",
+        "fundOn": "ফান্ড চালু",
+        "fundOff": "ফান্ড বন্ধ",
+        "clientsToggled": "ক্লায়েন্টদের স্ট্যাটাস আপডেট হয়েছে",
+        "toggleClients": "ক্লায়েন্ট",
+        "edit": "POP এডিট করুন",
+        "delete": "POP মুছে ফেলুন",
+        "editTitle": "POP রিসেলার এডিট করুন",
+        "editDesc": "POP-এর নাম এবং যোগাযোগের নম্বর আপডেট করুন।",
+        "name": "POP নাম",
+        "updated": "POP রিসেলার আপডেট হয়েছে",
+        "deleteTitle": "POP রিসেলার মুছে ফেলুন",
+        "deleteDesc": "আপনি কি নিশ্চিত যে \"{name}\" মুছে ফেলতে চান?",
+        "deleted": "POP রিসেলার মুছে ফেলা হয়েছে"
+      }
+    },
+    "recycleBin": {
+      "page": {
+        "selectAll": "সব আইটেম নির্বাচন করুন",
+        "selectOne": "{name} নির্বাচন করুন",
+        "restoreSelected": "পুনরুদ্ধার করুন ({n})",
+        "deleteSelected": "মুছে ফেলুন ({n})",
+        "toast": {
+          "bulkRestored": "{n}টি আইটেম পুনরুদ্ধার করা হয়েছে",
+          "bulkDeleted": "{n}টি আইটেম স্থায়ীভাবে মুছে ফেলা হয়েছে"
+        },
+        "confirm": {
+          "bulkRestoreDesc": "নির্বাচিত {n}টি আইটেম পুনরুদ্ধার করবেন?",
+          "bulkDeleteDesc": "নির্বাচিত {n}টি আইটেম স্থায়ীভাবে মুছে ফেলবেন? এটি আর ফেরত আনা যাবে না।"
+        }
+      }
+    },
+    "reports": {
+      "btrc": {
+        "filterReseller": "POP / রিসেলার অনুযায়ী ফিল্টার করুন",
+        "allResellers": "সব POP",
+        "fromDate": "শুরুর তারিখ",
+        "toDate": "শেষের তারিখ"
+      }
+    },
+    "routers": {
+      "list": {
+        "selectAll": "সব রাউটার নির্বাচন করুন",
+        "selectOne": "{name} নির্বাচন করুন",
+        "disableSelected": "নিষ্ক্রিয় করুন ({n})",
+        "uplinkAlerts": "আপলিংক অ্যালার্ট",
+        "bulkDisableTitle": "নির্বাচিত রাউটারগুলো নিষ্ক্রিয় করবেন?",
+        "bulkDisableDesc": "নির্বাচিত {n}টি রাউটার নিষ্ক্রিয় করবেন?",
+        "bulkDisabled": "নির্বাচিত রাউটারগুলো নিষ্ক্রিয় করা হয়েছে"
+      }
+    },
+    "sms": {
+      "page": {
+        "logsDeleted": "নির্বাচিত SMS লগগুলো মুছে ফেলা হয়েছে",
+        "selectAllLogs": "সব লগ নির্বাচন করুন",
+        "selectLog": "SMS লগ নির্বাচন করুন",
+        "deleteSelected": "মুছে ফেলুন ({n})"
+      }
+    },
+    "support": {
+      "toast": {
+        "bulkDeleted": "নির্বাচিত টিকিটগুলো মুছে ফেলা হয়েছে",
+        "transferred": "নির্বাচিত টিকিটগুলো হস্তান্তর করা হয়েছে"
+      },
+      "col": {
+        "selectAll": "সব টিকিট নির্বাচন করুন",
+        "selectOne": "টিকিট #{id} নির্বাচন করুন"
+      },
+      "bulkTransfer": "হস্তান্তর ({n})",
+      "bulkDelete": "মুছে ফেলুন ({n})",
+      "transferTitle": "নির্বাচিত টিকিট হস্তান্তর করুন",
+      "transferDesc": "নির্বাচিত {n}টি টিকিট একজন কর্মচারীর কাছে বরাদ্দ করুন।",
+      "assignEmployee": "কর্মচারী",
+      "selectEmployee": "কর্মচারী নির্বাচন করুন",
+      "confirmTransfer": "হস্তান্তর করুন",
+      "bulkDeleteTitle": "নির্বাচিত টিকিটগুলো মুছে ফেলুন",
+      "bulkDeleteDesc": "আপনি কি নিশ্চিত যে {n}টি নির্বাচিত টিকিট মুছে ফেলতে চান?"
+    },
+    "voiceSms": {
+      "page": {
+        "gatewaySaved": "ভয়েস গেটওয়ে আপডেট হয়েছে",
+        "balanceFetched": "ব্যালেন্স: {val}",
+        "checking": "যাচাই হচ্ছে…",
+        "checkBalance": "ব্যালেন্স দেখুন",
+        "balanceLabel": "ব্যালেন্স: {val}"
+      }
+    }
+  },
+  "employee": {
+    "operations": {
+      "gpsUnsupported": "এই ব্রাউজারে জিপিএস লোকেশন সমর্থিত নয়",
+      "gpsSent": "লোকেশন আপডেট করা হয়েছে",
+      "gpsFailed": "লোকেশন আপডেট করা যায়নি",
+      "gpsDenied": "লোকেশন অনুমতি প্রত্যাখ্যান করা হয়েছে",
+      "gpsRequired": "জিপিএস লোকেশন ট্র্যাকিং চালু আছে",
+      "gpsLastPing": "সর্বশেষ আপডেট {time}",
+      "gpsSending": "আপডেট হচ্ছে…",
+      "gpsPingNow": "লোকেশন আপডেট করুন"
+    },
+    "changePassword": {
+      "title": "পাসওয়ার্ড পরিবর্তন",
+      "subtitle": "আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে পাসওয়ার্ড আপডেট করুন",
+      "breadcrumb": "পাসওয়ার্ড পরিবর্তন",
+      "cardTitle": "অ্যাকাউন্ট নিরাপত্তা",
+      "cardDesc": "কমপক্ষে ৮ অক্ষরের একটি শক্তিশালী পাসওয়ার্ড নির্বাচন করুন",
+      "current": "বর্তমান পাসওয়ার্ড",
+      "next": "নতুন পাসওয়ার্ড",
+      "confirm": "নতুন পাসওয়ার্ড নিশ্চিত করুন",
+      "toggleCurrent": "বর্তমান পাসওয়ার্ড দেখুন বা লুকান",
+      "toggleNext": "নতুন পাসওয়ার্ড দেখুন বা লুকান",
+      "toggleConfirm": "নিশ্চিতকরণ পাসওয়ার্ড দেখুন বা লুকান",
+      "saving": "আপডেট হচ্ছে…",
+      "submit": "পাসওয়ার্ড আপডেট করুন",
+      "success": "পাসওয়ার্ড সফলভাবে আপডেট হয়েছে",
+      "error": "পাসওয়ার্ড আপডেট করা যায়নি"
+    }
+  }
+}

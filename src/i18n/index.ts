@@ -58,6 +58,7 @@ import bnGuestExperience from './messages/bn/guest-experience.json';
 import bnSupportAssist from './messages/bn/support-assist.json';
 import bnNetworkWatch from './messages/bn/network-watch.json';
 import bnNetworkControl from './messages/bn/network-control.json';
+import bnAdminParity from './messages/bn/admin-parity.json';
 import type { AppLocale } from './config';
 
 type Tree = { [key: string]: string | Tree };
@@ -134,6 +135,7 @@ const bn = [
   bnSupportAssist,
   bnNetworkWatch,
   bnNetworkControl,
+  bnAdminParity,
   bnShared,
 ].reduce<Tree>((acc, part) => merge(acc, part as Tree), structuredClone(bnBase) as Tree);
 

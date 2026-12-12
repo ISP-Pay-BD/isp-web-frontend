@@ -26,6 +26,13 @@ export const platformNavigation: NavItem[] = [
     section: 'System',
   },
   {
+    id: 'platform-free-requests',
+    label: 'Free User Requests',
+    href: '/platform/free-requests',
+    icon: 'UserCheck',
+    roles: ['super_admin'],
+  },
+  {
     id: 'platform-hierarchy',
     label: 'Hierarchy',
     href: '/platform/hierarchy',
@@ -185,6 +192,20 @@ export const platformNavigation: NavItem[] = [
     label: 'Redis & Logs',
     href: '/platform/redis-logs',
     icon: 'Database',
+    roles: ['super_admin'],
+  },
+  {
+    id: 'platform-theme-studio',
+    label: 'Theme Studio',
+    href: '/platform/theme-studio',
+    icon: 'Palette',
+    roles: ['super_admin'],
+  },
+  {
+    id: 'platform-profile',
+    label: 'My Profile',
+    href: '/platform/profile',
+    icon: 'User',
     roles: ['super_admin'],
   },
   {

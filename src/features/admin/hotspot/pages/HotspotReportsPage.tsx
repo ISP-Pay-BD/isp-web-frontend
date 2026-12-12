@@ -19,9 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { formatBdtWithSymbol } from '@/lib/format/currency';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale } from '@/i18n/locale-context';
-import { CalendarRange, Download, Loader2, Receipt, Ticket, TrendingUp, User } from 'lucide-react';
+import { CalendarRange, Download, Loader2, Printer, Receipt, Ticket, TrendingUp, User } from 'lucide-react';
 
-type Period = 'today' | '7d' | 'month' | 'all';
+type Period = 'today' | '7d' | 'month' | 'year' | 'all';
 
 type Translate = ReturnType<typeof useLocale>['t'];
 
@@ -29,6 +29,7 @@ const periods = (t: Translate): { value: Period; label: string }[] => [
   { value: 'today', label: t('admin.hotspot.reports.today', 'Today') },
   { value: '7d', label: t('admin.hotspot.reports.last7', 'Last 7 days') },
   { value: 'month', label: t('admin.hotspot.reports.thisMonth', 'This month') },
+  { value: 'year', label: t('admin.hotspot.reports.thisYear', 'This year') },
   { value: 'all', label: t('admin.hotspot.reports.allTime', 'All time') },
 ];
 
@@ -37,6 +38,7 @@ function periodRange(period: Period): { from?: string; to?: string } {
   if (period === 'all') return {};
   if (period === 'today') return { from: ymd(now), to: ymd(now) };
   if (period === '7d') return { from: ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)), to: ymd(now) };
+  if (period === 'year') return { from: ymd(new Date(now.getFullYear(), 0, 1)), to: ymd(now) };
   return { from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to: ymd(now) };
 }
 
@@ -226,10 +228,16 @@ function ReportBody({ routerId, routerName, period }: { routerId: string; router
         )}
         getRowId={(r) => `${r.no}-${r.username}`}
         toolbarActions={
-          <Button variant="outline" size="sm" onClick={() => void handleExport()} disabled={exporting || !d?.count} className="h-9">
-            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            {t('admin.hotspot.reports.exportCsv', 'Export Sales CSV')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => window.print()} className="h-9">
+              <Printer className="mr-2 h-4 w-4" />
+              {t('common.print', 'Print')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void handleExport()} disabled={exporting || !d?.count} className="h-9">
+              {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {t('admin.hotspot.reports.exportCsv', 'Export Sales CSV')}
+            </Button>
+          </div>
         }
         // The report endpoint has no text search — paging only.
         server={{ ...table.server(d?.meta.total ?? 0), search: undefined, onSearchChange: undefined }}

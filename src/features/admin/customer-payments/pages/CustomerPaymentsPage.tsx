@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDateTime } from '@/lib/format';
+import { http } from '@/lib/api/client';
 import { errorMessage } from '@/lib/api/utils/error-handler';
 import { useLocale, useTranslations } from '@/i18n/locale-context';
 import { usePaymentsBasePath } from '@/features/admin/customer-payments/lib/base-path';
@@ -81,6 +82,7 @@ export function CustomerPaymentsPage() {
   const [deleteTarget, setDeleteTarget] = useState<CustomerPaymentRow | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [generatingInvoices, setGeneratingInvoices] = useState(false);
   // Selection survives paging so a bulk delete can span pages.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const rowSelection = useMemo<RowSelectionState>(() => Object.fromEntries([...selectedIds].map((id) => [id, true])), [selectedIds]);
@@ -108,6 +110,19 @@ export function CustomerPaymentsPage() {
       toast.error(errorMessage(err));
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleGenerateInvoices = async () => {
+    setGeneratingInvoices(true);
+    try {
+      await http.post('/v1/payments/generate-invoices');
+      toast.success(t('admin.customerPayments.list.invoicesGenerated', 'Monthly invoices generated'));
+      refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setGeneratingInvoices(false);
     }
   };
 
@@ -171,6 +186,16 @@ export function CustomerPaymentsPage() {
               {row.original.customerMobile ? ` · ${row.original.customerMobile}` : ''}
             </div>
           </div>
+        ),
+      },
+      {
+        accessorKey: 'billingMonth',
+        header: t('admin.customerPayments.list.colMonth', 'Month'),
+        size: 110,
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-muted-foreground">
+            {row.original.billingMonth || '—'}
+          </span>
         ),
       },
       {
@@ -310,6 +335,18 @@ export function CustomerPaymentsPage() {
                   <Download className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
                 )}
                 {t('admin.customerPayments.list.exportCsv', 'Export CSV')}
+              </Button>
+            </Can>
+            <Can menu="customer_payment" action="create">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleGenerateInvoices}
+                disabled={generatingInvoices}
+                className="text-xs gap-1.5 border-border/80"
+              >
+                {generatingInvoices ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Receipt className="h-3.5 w-3.5" />}
+                {t('admin.customerPayments.list.generateInvoices', 'Generate Invoices')}
               </Button>
             </Can>
             <Can menu="customer_payment" action="create">
